@@ -186,6 +186,7 @@ export async function sendEmail({
     });
 
     if (result.error) {
+      console.error('[Notifications] Resend API error:', result.error.message);
       return { sent: false, error: result.error.message };
     }
 

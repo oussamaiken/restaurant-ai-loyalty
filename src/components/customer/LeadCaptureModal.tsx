@@ -25,6 +25,7 @@ interface LeadSuccessState {
   customer: Customer;
   rewards: Reward[];
   passUrl: string;
+  emailError?: string | null;
 }
 
 interface LeadCaptureModalProps {
@@ -87,6 +88,10 @@ export function LeadCaptureModal({
         customer: data.customer,
         rewards: data.rewards || [],
         passUrl: data.passUrl,
+        emailError:
+          data.notifications?.email && !data.notifications.email.sent
+            ? data.notifications.email.error || 'Email delivery skipped'
+            : null,
       });
 
       onSuccess(data.customer.access_token, data.customer.full_name);
@@ -157,8 +162,15 @@ export function LeadCaptureModal({
                 <p className="mt-1 text-sm text-stone-600">
                   {result.isExisting
                     ? 'We found your existing VIP profile and loaded your rewards.'
-                    : 'Your reward code and digital pass are ready — we also emailed a copy to you.'}
+                    : result.emailError
+                      ? 'Your reward code and digital pass are ready below!'
+                      : 'Your reward code and digital pass are ready — we also emailed a copy to you.'}
                 </p>
+                {result.emailError && (
+                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Email not delivered: {result.emailError}
+                  </p>
+                )}
               </div>
 
               {activeRewards.length > 0 ? (
