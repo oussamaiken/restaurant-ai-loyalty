@@ -1,0 +1,551 @@
+'use client';
+
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
+import type { MenuItem } from '@/types/database';
+
+interface MenuManagerProps {
+  initialItems: MenuItem[];
+}
+
+function splitCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function parseMenuImportText(rawText: string) {
+  const trimmed = rawText.trim();
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    const parsed = JSON.parse(trimmed);
+    const list = Array.isArray(parsed) ? parsed : parsed.items;
+    if (!Array.isArray(list)) {
+      throw new Error('JSON must be an array of dishes or { "items": [...] }');
+    }
+    return list.map((item) => ({
+      category: String(item.category || 'Mains'),
+      name: String(item.name || '').trim(),
+      description: String(item.description || ''),
+      price: Number(item.price || 0),
+      ingredients: String(item.ingredients || ''),
+      allergens: Array.isArray(item.allergens)
+        ? item.allergens.map(String)
+        : String(item.allergens || '')
+            .split(/[;|]/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+      dietary_tags: Array.isArray(item.dietary_tags)
+        ? item.dietary_tags.map(String)
+        : String(item.dietary_tags || '')
+            .split(/[;|]/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+      is_available: item.is_available !== false,
+    }));
+  }
+
+  // Parse CSV: category,name,description,price,ingredients,allergens,dietary_tags
+  const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    throw new Error('CSV must contain a header row and at least one dish row.');
+  }
+
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const idx = (key: string) => headers.indexOf(key);
+
+  return lines.slice(1).map((line) => {
+    const cols = splitCsvLine(line);
+    const get = (key: string) => {
+      const i = idx(key);
+      return i >= 0 ? cols[i] ?? '' : '';
+    };
+    return {
+      category: get('category') || 'Mains',
+      name: get('name'),
+      description: get('description'),
+      price: Number(get('price') || 0),
+      ingredients: get('ingredients'),
+      allergens: get('allergens')
+        .split(/[;|]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      dietary_tags: get('dietary_tags')
+        .split(/[;|]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      is_available: true,
+    };
+  });
+}
+
+export function MenuManager({ initialItems }: MenuManagerProps) {
+  const [items, setItems] = useState<MenuItem[]>(initialItems);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [category, setCategory] = useState('Appetizers');
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [description, setDescription] = useState('');
+  const [ingredients, setIngredients] = useState('');
+  const [allergensText, setAllergensText] = useState('');
+  const [dietaryText, setDietaryText] = useState('');
+  const [isAvailable, setIsAvailable] = useState(true);
+
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  function resetForm() {
+    setEditingId(null);
+    setCategory('Appetizers');
+    setName('');
+    setPrice('');
+    setDescription('');
+    setIngredients('');
+    setAllergensText('');
+    setDietaryText('');
+    setIsAvailable(true);
+  }
+
+  function startEdit(item: MenuItem) {
+    setEditingId(item.id);
+    setCategory(item.category);
+    setName(item.name);
+    setPrice(String(item.price));
+    setDescription(item.description);
+    setIngredients(item.ingredients);
+    setAllergensText(item.allergens.join(', '));
+    setDietaryText(item.dietary_tags.join(', '));
+    setIsAvailable(item.is_available);
+    setError(null);
+  }
+
+  async function handleSaveItem(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setStatusMsg(null);
+    setSaving(true);
+
+    const payload = {
+      ...(editingId ? { id: editingId } : {}),
+      category,
+      name,
+      description,
+      price: Number(price),
+      ingredients,
+      allergens: allergensText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      dietary_tags: dietaryText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      is_available: isAvailable,
+    };
+
+    try {
+      const res = await fetch('/api/admin/menu', {
+        method: editingId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to save dish');
+        return;
+      }
+
+      if (editingId) {
+        setItems((prev) => prev.map((it) => (it.id === editingId ? data.item : it)));
+        setStatusMsg(`Updated "${data.item.name}"`);
+      } else {
+        setItems((prev) => [...prev, data.item]);
+        setStatusMsg(`Added "${data.item.name}"`);
+      }
+      resetForm();
+    } catch {
+      setError('Network error saving menu item');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleToggleAvailability(item: MenuItem) {
+    const res = await fetch('/api/admin/menu', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: item.id, is_available: !item.is_available }),
+    });
+    const data = await res.json();
+    if (res.ok && data.item) {
+      setItems((prev) => prev.map((it) => (it.id === item.id ? data.item : it)));
+    }
+  }
+
+  async function handleDelete(id: string) {
+    const res = await fetch(`/api/admin/menu?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setItems((prev) => prev.filter((it) => it.id !== id));
+    }
+  }
+
+  async function handleBulkFileUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setBulkText(text);
+  }
+
+  async function handleBulkImport() {
+    setError(null);
+    setStatusMsg(null);
+    setSaving(true);
+    try {
+      const parsedItems = parseMenuImportText(bulkText);
+      const res = await fetch('/api/admin/menu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: parsedItems }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Bulk import failed');
+        return;
+      }
+      setItems((prev) => [...prev, ...(data.items || [])]);
+      setStatusMsg(`Imported ${data.items?.length ?? 0} menu items!`);
+      setBulkText('');
+      setBulkOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid CSV/JSON format');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Add / Edit Dish Form */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold text-stone-900">
+            {editingId ? 'Edit Menu Item' : 'Add New Menu Item'}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setBulkOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Bulk Import CSV / JSON
+          </button>
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
+        {statusMsg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+            {statusMsg}
+          </div>
+        )}
+
+        {bulkOpen && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-stone-700">
+                Upload a <code>.csv</code> or <code>.json</code> file, or paste below. CSV columns:{' '}
+                <code>category,name,description,price,ingredients,allergens,dietary_tags</code>{' '}
+                (separate multiple allergens/tags with <code>;</code>).
+              </p>
+              <input
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                onChange={(e) => void handleBulkFileUpload(e)}
+                className="text-xs text-stone-600"
+              />
+            </div>
+            <textarea
+              rows={5}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={`category,name,description,price,ingredients,allergens,dietary_tags\nAppetizers,Crispy Calamari,Served with lemon aioli,14.50,"squid, flour, egg, lemon",shellfish;gluten;eggs,\nMains,Roasted Cauliflower Bowl,Tahini herb drizzle,18.00,"cauliflower, chickpeas, tahini",sesame,vegan;gluten-free`}
+              className="w-full rounded-xl border border-stone-300 bg-white p-3 font-mono text-xs text-stone-800"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBulkOpen(false)}
+                className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={saving || !bulkText.trim()}
+                onClick={() => void handleBulkImport()}
+                className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+              >
+                {saving ? 'Importing...' : 'Import Dishes'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSaveItem} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Category</label>
+            <input
+              type="text"
+              required
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Appetizers, Mains, Drinks"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Dish Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Truffle Mushroom Risotto"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Price ($)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder="19.50"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="flex items-end pb-2">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isAvailable}
+                onChange={(e) => setIsAvailable(e.target.checked)}
+                className="h-4 w-4 rounded border-stone-300"
+              />
+              Available on live menu
+            </label>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Description</label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Creamy arborio rice with wild mushrooms & aged parmesan"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">Ingredients</label>
+            <input
+              type="text"
+              value={ingredients}
+              onChange={(e) => setIngredients(e.target.value)}
+              placeholder="arborio rice, mushrooms, butter, parmesan, truffle oil"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              Allergens (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={allergensText}
+              onChange={(e) => setAllergensText(e.target.value)}
+              placeholder="dairy, nuts, gluten, shellfish"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              Dietary Tags (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={dietaryText}
+              onChange={(e) => setDietaryText(e.target.value)}
+              placeholder="vegan, gluten-free, halal, spicy"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-1">
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 px-4 py-2 text-xs font-semibold text-stone-600"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancel Edit
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : editingId ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              {editingId ? 'Save Changes' : 'Add Dish to Menu'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Menu Table */}
+      <div className="rounded-2xl border border-stone-200 bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-stone-200 px-5 py-3.5 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-stone-900">
+            Menu Knowledge Base ({items.length} dishes)
+          </h3>
+          <span className="text-xs text-stone-500">
+            AI Menu Assistant reads only available items
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-stone-50 text-stone-500 uppercase">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Dish</th>
+                <th className="px-4 py-3 font-semibold">Category</th>
+                <th className="px-4 py-3 font-semibold">Price</th>
+                <th className="px-4 py-3 font-semibold">Allergens &amp; Tags</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {items.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                    No dishes added yet. Add dishes above or bulk import via CSV/JSON.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => (
+                  <tr key={item.id} className="hover:bg-stone-50/70">
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-stone-900">{item.name}</div>
+                      {item.ingredients && (
+                        <div className="text-[11px] text-stone-500 line-clamp-1">
+                          {item.ingredients}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-stone-700">{item.category}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-stone-900">
+                      ${Number(item.price).toFixed(2)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {item.allergens.map((a) => (
+                          <span
+                            key={a}
+                            className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                          >
+                            {a}
+                          </span>
+                        ))}
+                        {item.dietary_tags.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleAvailability(item)}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          item.is_available
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-stone-200 text-stone-600'
+                        }`}
+                      >
+                        {item.is_available ? 'Available' : 'Hidden'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        className="inline-flex items-center rounded-lg p-1.5 text-stone-600 hover:bg-stone-100"
+                        title="Edit dish"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(item.id)}
+                        className="inline-flex items-center rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                        title="Delete dish"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

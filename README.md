@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TablePulse AI — Restaurant Marketing & Loyalty Automation System
 
-## Getting Started
+Production-ready full-stack AI restaurant marketing, allergen-aware menu concierge, staff reward redemption, and automated SMS/WhatsApp/Email lifecycle platform.
 
-First, run the development server:
+## Tech Stack
+- **Frontend & Backend:** Next.js (App Router), TypeScript, Tailwind CSS
+- **Database & Auth:** Supabase (PostgreSQL + Auth + Row Level Security)
+- **AI Engine:** Google Gemini (`@google/genai`, `gemini-2.5-flash` / `gemini-3.1-flash-lite`)
+- **Messaging:** Twilio (SMS or WhatsApp toggled via `TWILIO_CHANNEL`) + Resend Email
+- **QR Codes:** `qrcode.react`
+- **Scheduled Jobs:** Vercel Cron (`vercel.json`) secured with `CRON_SECRET`
 
+## Setup Guide
+
+### 1. Install Dependencies
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Configure Supabase
+1. Create a new Supabase project.
+2. Open the **SQL Editor** in Supabase and run [`supabase/schema.sql`](./supabase/schema.sql).
+3. Copy `.env.example` to `.env.local` and fill in your keys:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `GEMINI_API_KEY` (and optional `GEMINI_MODEL=gemini-2.5-flash`)
+   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_CHANNEL=sms|whatsapp`, `TWILIO_PHONE_NUMBER` / `TWILIO_WHATSAPP_NUMBER`
+   - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+   - `CRON_SECRET` & `STAFF_SESSION_SECRET`
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. Run Locally
+```bash
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. Key Routes
+- `/` — Platform overview
+- `/login` — Restaurant owner sign-in & registration
+- `/admin` — Authenticated owner dashboard (Analytics, Menu Manager + CSV/JSON import, CRM & Negative Feedback Alerts, Printable Table QR Generator, Settings)
+- `/r/[restaurantSlug]?table=1&ref=CODE` — Customer table QR landing page (Welcome Offer Modal + AI Menu Server + Digital Menu)
+- `/pass/[customerToken]` — Customer Digital VIP Pass (Scannable QR, Promo Codes, Viral Referral Link, 1–5 Star Feedback & Google Review Funnel)
+- `/staff/[restaurantSlug]` — 4-digit PIN protected Staff Redemption Terminal
 
-## Learn More
+### 5. Automated Cron Jobs (`vercel.json`)
+- `/api/cron/promo-reminder` — Hourly check dispatching 7-day unredeemed reminders at 10:00 AM restaurant local time.
+- `/api/cron/birthday-offers` — Hourly check issuing `BDAY-XXXX` rewards 7 days before a guest's birthday at 10:00 AM restaurant local time.
+- `/api/cron/feedback-followup` — Every 15 minutes, sends post-meal rating requests 2 hours after a guest's table scan.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> **Note:** On Vercel Hobby plans (which restrict crons to daily), you can trigger these endpoints on an hourly / 15-minute schedule from any external cron runner with `Authorization: Bearer <CRON_SECRET>`, or pass `?force=1` during manual testing.

@@ -1,0 +1,390 @@
+export type RewardType = 'welcome' | 'birthday' | 'referral';
+export type RewardStatus = 'active' | 'redeemed' | 'expired';
+export type ChatRole = 'user' | 'assistant' | 'system';
+
+export type Restaurant = {
+  id: string;
+  owner_id: string;
+  name: string;
+  slug: string;
+  google_review_url: string;
+  welcome_offer_text: string;
+  staff_pin: string;
+  timezone: string;
+  owner_email: string;
+  brand_primary_color: string;
+  brand_accent_color: string;
+  sender_name: string;
+  twilio_sender_number: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PublicRestaurant = Pick<
+  Restaurant,
+  | 'id'
+  | 'name'
+  | 'slug'
+  | 'google_review_url'
+  | 'welcome_offer_text'
+  | 'timezone'
+  | 'brand_primary_color'
+  | 'brand_accent_color'
+>;
+
+export type MenuItem = {
+  id: string;
+  restaurant_id: string;
+  category: string;
+  name: string;
+  description: string;
+  price: number;
+  ingredients: string;
+  allergens: string[];
+  dietary_tags: string[];
+  is_available: boolean;
+  created_at: string;
+};
+
+export type Customer = {
+  id: string;
+  restaurant_id: string;
+  full_name: string;
+  phone: string;
+  email: string;
+  birth_month: number;
+  birth_day: number;
+  birth_year: number | null;
+  loyalty_points: number;
+  visit_count: number;
+  referral_code: string;
+  referred_by_customer_id: string | null;
+  access_token: string;
+  table_number: string | null;
+  last_scan_at: string;
+  feedback_requested: boolean;
+  created_at: string;
+};
+
+export type Reward = {
+  id: string;
+  restaurant_id: string;
+  customer_id: string;
+  type: RewardType;
+  code: string;
+  description: string;
+  status: RewardStatus;
+  reminder_sent: boolean;
+  expires_at: string;
+  redeemed_at: string | null;
+  created_at: string;
+};
+
+export type Feedback = {
+  id: string;
+  restaurant_id: string;
+  customer_id: string;
+  rating: number;
+  comment: string;
+  redirected_to_google: boolean;
+  google_bonus_awarded: boolean;
+  created_at: string;
+};
+
+export type ChatLog = {
+  id: string;
+  restaurant_id: string;
+  customer_id: string | null;
+  session_id: string | null;
+  role: ChatRole;
+  message: string;
+  created_at: string;
+};
+
+export type QrScan = {
+  id: string;
+  restaurant_id: string;
+  table_number: string | null;
+  referral_code: string | null;
+  customer_id: string | null;
+  scanned_at: string;
+};
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      restaurants: {
+        Row: Restaurant;
+        Insert: {
+          id?: string;
+          owner_id: string;
+          name: string;
+          slug: string;
+          google_review_url?: string;
+          welcome_offer_text?: string;
+          staff_pin?: string;
+          timezone?: string;
+          owner_email?: string;
+          brand_primary_color?: string;
+          brand_accent_color?: string;
+          sender_name?: string;
+          twilio_sender_number?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          owner_id: string;
+          name: string;
+          slug: string;
+          google_review_url: string;
+          welcome_offer_text: string;
+          staff_pin: string;
+          timezone: string;
+          owner_email: string;
+          brand_primary_color: string;
+          brand_accent_color: string;
+          sender_name: string;
+          twilio_sender_number: string;
+          created_at: string;
+          updated_at: string;
+        }>;
+        Relationships: [];
+      };
+      menu_items: {
+        Row: MenuItem;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          category: string;
+          name: string;
+          description?: string;
+          price: number;
+          ingredients?: string;
+          allergens?: string[];
+          dietary_tags?: string[];
+          is_available?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          category: string;
+          name: string;
+          description: string;
+          price: number;
+          ingredients: string;
+          allergens: string[];
+          dietary_tags: string[];
+          is_available: boolean;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'menu_items_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      customers: {
+        Row: Customer;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          full_name: string;
+          phone: string;
+          email: string;
+          birth_month: number;
+          birth_day: number;
+          birth_year?: number | null;
+          loyalty_points?: number;
+          visit_count?: number;
+          referral_code: string;
+          referred_by_customer_id?: string | null;
+          access_token: string;
+          table_number?: string | null;
+          last_scan_at?: string;
+          feedback_requested?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          full_name: string;
+          phone: string;
+          email: string;
+          birth_month: number;
+          birth_day: number;
+          birth_year: number | null;
+          loyalty_points: number;
+          visit_count: number;
+          referral_code: string;
+          referred_by_customer_id: string | null;
+          access_token: string;
+          table_number: string | null;
+          last_scan_at: string;
+          feedback_requested: boolean;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'customers_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      rewards: {
+        Row: Reward;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          customer_id: string;
+          type: RewardType;
+          code: string;
+          description: string;
+          status?: RewardStatus;
+          reminder_sent?: boolean;
+          expires_at: string;
+          redeemed_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          customer_id: string;
+          type: RewardType;
+          code: string;
+          description: string;
+          status: RewardStatus;
+          reminder_sent: boolean;
+          expires_at: string;
+          redeemed_at: string | null;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'rewards_customer_id_fkey';
+            columns: ['customer_id'];
+            isOneToOne: false;
+            referencedRelation: 'customers';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'rewards_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      feedback: {
+        Row: Feedback;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          customer_id: string;
+          rating: number;
+          comment?: string;
+          redirected_to_google?: boolean;
+          google_bonus_awarded?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          customer_id: string;
+          rating: number;
+          comment: string;
+          redirected_to_google: boolean;
+          google_bonus_awarded: boolean;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'feedback_customer_id_fkey';
+            columns: ['customer_id'];
+            isOneToOne: false;
+            referencedRelation: 'customers';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      chat_logs: {
+        Row: ChatLog;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          customer_id?: string | null;
+          session_id?: string | null;
+          role: ChatRole;
+          message: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          customer_id: string | null;
+          session_id: string | null;
+          role: ChatRole;
+          message: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      qr_scans: {
+        Row: QrScan;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          table_number?: string | null;
+          referral_code?: string | null;
+          customer_id?: string | null;
+          scanned_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          table_number: string | null;
+          referral_code: string | null;
+          customer_id: string | null;
+          scanned_at: string;
+        }>;
+        Relationships: [];
+      };
+    };
+    Views: {
+      public_restaurants: {
+        Row: PublicRestaurant;
+        Relationships: [];
+      };
+    };
+    Functions: {
+      award_customer_loyalty: {
+        Args: {
+          p_customer_id: string;
+          p_points: number;
+          p_visits?: number;
+        };
+        Returns: Customer;
+      };
+      redeem_reward_atomic: {
+        Args: {
+          p_restaurant_id: string;
+          p_code: string;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};

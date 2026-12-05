@@ -1,0 +1,439 @@
+-- ==============================================================================
+-- AI Restaurant Marketing & Loyalty Automation System
+-- Complete Supabase PostgreSQL Schema, Indexes, Functions & RLS Policies
+-- ==============================================================================
+
+-- Enable required extensions
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ------------------------------------------------------------------------------
+-- 1. RESTAURANTS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.restaurants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  google_review_url TEXT NOT NULL DEFAULT '',
+  welcome_offer_text TEXT NOT NULL DEFAULT 'Get a FREE Appetizer on your next visit!',
+  staff_pin TEXT NOT NULL DEFAULT '1234' CHECK (staff_pin ~ '^[0-9]{4}$'),
+  timezone TEXT NOT NULL DEFAULT 'America/New_York',
+  owner_email TEXT NOT NULL DEFAULT '',
+  brand_primary_color TEXT NOT NULL DEFAULT '#D97706',
+  brand_accent_color TEXT NOT NULL DEFAULT '#111827',
+  sender_name TEXT NOT NULL DEFAULT '',
+  twilio_sender_number TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_restaurants_owner_id ON public.restaurants(owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_restaurants_slug ON public.restaurants(slug);
+
+-- ------------------------------------------------------------------------------
+-- 2. MENU ITEMS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.menu_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+  ingredients TEXT NOT NULL DEFAULT '',
+  allergens TEXT[] NOT NULL DEFAULT '{}',
+  dietary_tags TEXT[] NOT NULL DEFAULT '{}',
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_menu_items_restaurant_id ON public.menu_items(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_menu_items_restaurant_available ON public.menu_items(restaurant_id, is_available);
+CREATE INDEX IF NOT EXISTS idx_menu_items_category ON public.menu_items(restaurant_id, category);
+
+-- ------------------------------------------------------------------------------
+-- 3. CUSTOMERS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.customers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT NOT NULL,
+  birth_month INTEGER NOT NULL CHECK (birth_month BETWEEN 1 AND 12),
+  birth_day INTEGER NOT NULL CHECK (birth_day BETWEEN 1 AND 31),
+  birth_year INTEGER CHECK (birth_year IS NULL OR (birth_year BETWEEN 1900 AND 2100)),
+  loyalty_points INTEGER NOT NULL DEFAULT 0 CHECK (loyalty_points >= 0),
+  visit_count INTEGER NOT NULL DEFAULT 0 CHECK (visit_count >= 0),
+  referral_code TEXT NOT NULL,
+  referred_by_customer_id UUID REFERENCES public.customers(id) ON DELETE SET NULL,
+  access_token TEXT NOT NULL UNIQUE,
+  table_number TEXT,
+  last_scan_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  feedback_requested BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_customers_restaurant_phone UNIQUE (restaurant_id, phone),
+  CONSTRAINT uq_customers_restaurant_email UNIQUE (restaurant_id, email),
+  CONSTRAINT uq_customers_restaurant_referral UNIQUE (restaurant_id, referral_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_customers_restaurant_id ON public.customers(restaurant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_access_token ON public.customers(access_token);
+CREATE INDEX IF NOT EXISTS idx_customers_birthday ON public.customers(birth_month, birth_day);
+CREATE INDEX IF NOT EXISTS idx_customers_feedback_pending
+  ON public.customers(feedback_requested, last_scan_at)
+  WHERE feedback_requested = FALSE;
+CREATE INDEX IF NOT EXISTS idx_customers_referred_by ON public.customers(referred_by_customer_id);
+
+-- ------------------------------------------------------------------------------
+-- 4. REWARDS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.rewards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  customer_id UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('welcome', 'birthday', 'referral')),
+  code TEXT NOT NULL,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'redeemed', 'expired')),
+  reminder_sent BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  redeemed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_rewards_restaurant_code UNIQUE (restaurant_id, code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rewards_restaurant_code ON public.rewards(restaurant_id, code);
+CREATE INDEX IF NOT EXISTS idx_rewards_customer_id ON public.rewards(customer_id);
+CREATE INDEX IF NOT EXISTS idx_rewards_active_reminder
+  ON public.rewards(status, reminder_sent, created_at)
+  WHERE status = 'active' AND reminder_sent = FALSE;
+CREATE INDEX IF NOT EXISTS idx_rewards_expires_at ON public.rewards(expires_at);
+
+-- ------------------------------------------------------------------------------
+-- 5. FEEDBACK
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  customer_id UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT NOT NULL DEFAULT '',
+  redirected_to_google BOOLEAN NOT NULL DEFAULT FALSE,
+  google_bonus_awarded BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_restaurant_id ON public.feedback(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_customer_id ON public.feedback(customer_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_rating ON public.feedback(restaurant_id, rating);
+
+-- ------------------------------------------------------------------------------
+-- 6. CHAT LOGS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.chat_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  customer_id UUID REFERENCES public.customers(id) ON DELETE SET NULL,
+  session_id TEXT,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_logs_restaurant_id ON public.chat_logs(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_chat_logs_customer_id ON public.chat_logs(customer_id);
+CREATE INDEX IF NOT EXISTS idx_chat_logs_created_at ON public.chat_logs(restaurant_id, created_at DESC);
+
+-- ------------------------------------------------------------------------------
+-- 7. QR SCANS (Tracks Total Table QR Scans for Owner Analytics)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.qr_scans (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  table_number TEXT,
+  referral_code TEXT,
+  customer_id UUID REFERENCES public.customers(id) ON DELETE SET NULL,
+  scanned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_qr_scans_restaurant_id ON public.qr_scans(restaurant_id, scanned_at DESC);
+
+-- ------------------------------------------------------------------------------
+-- UPDATED_AT TRIGGER FOR RESTAURANTS
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_restaurants_updated_at ON public.restaurants;
+CREATE TRIGGER trg_restaurants_updated_at
+  BEFORE UPDATE ON public.restaurants
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- ATOMIC HELPER FUNCTIONS (SECURITY DEFINER for Server-Side Operations)
+-- ------------------------------------------------------------------------------
+
+-- Atomically increment customer loyalty points (and optionally visit count)
+CREATE OR REPLACE FUNCTION public.award_customer_loyalty(
+  p_customer_id UUID,
+  p_points INTEGER,
+  p_visits INTEGER DEFAULT 0
+)
+RETURNS public.customers
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_customer public.customers;
+BEGIN
+  UPDATE public.customers
+  SET
+    loyalty_points = loyalty_points + GREATEST(p_points, 0),
+    visit_count = visit_count + GREATEST(p_visits, 0)
+  WHERE id = p_customer_id
+  RETURNING * INTO v_customer;
+
+  RETURN v_customer;
+END;
+$$;
+
+-- Atomically redeem an active, unexpired reward and update customer + referrer points
+CREATE OR REPLACE FUNCTION public.redeem_reward_atomic(
+  p_restaurant_id UUID,
+  p_code TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_reward public.rewards;
+  v_customer public.customers;
+  v_referrer public.customers;
+  v_is_first_referral_conversion BOOLEAN := FALSE;
+BEGIN
+  -- Lock the reward row to prevent double-redemption race conditions
+  SELECT *
+  INTO v_reward
+  FROM public.rewards
+  WHERE restaurant_id = p_restaurant_id
+    AND UPPER(code) = UPPER(TRIM(p_code))
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', FALSE, 'error', 'Reward code not found for this restaurant.');
+  END IF;
+
+  IF v_reward.status = 'redeemed' THEN
+    RETURN jsonb_build_object('ok', FALSE, 'error', 'This reward code has already been redeemed.');
+  END IF;
+
+  IF v_reward.status = 'expired' OR v_reward.expires_at <= NOW() THEN
+    UPDATE public.rewards SET status = 'expired' WHERE id = v_reward.id;
+    RETURN jsonb_build_object('ok', FALSE, 'error', 'This reward code has expired.');
+  END IF;
+
+  -- Mark reward as redeemed
+  UPDATE public.rewards
+  SET status = 'redeemed',
+      redeemed_at = NOW()
+  WHERE id = v_reward.id
+  RETURNING * INTO v_reward;
+
+  -- Increment customer visit_count (+1) and loyalty_points (+50)
+  SELECT * INTO v_customer
+  FROM public.customers
+  WHERE id = v_reward.customer_id
+  FOR UPDATE;
+
+  v_is_first_referral_conversion := (v_customer.referred_by_customer_id IS NOT NULL AND v_customer.visit_count = 0);
+
+  UPDATE public.customers
+  SET visit_count = visit_count + 1,
+      loyalty_points = loyalty_points + 50
+  WHERE id = v_customer.id
+  RETURNING * INTO v_customer;
+
+  -- Credit referrer with +100 loyalty points on the referred customer's first redeemed visit
+  IF v_is_first_referral_conversion THEN
+    UPDATE public.customers
+    SET loyalty_points = loyalty_points + 100
+    WHERE id = v_customer.referred_by_customer_id
+    RETURNING * INTO v_referrer;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'ok', TRUE,
+    'reward', to_jsonb(v_reward),
+    'customer', to_jsonb(v_customer),
+    'referrer', CASE WHEN v_referrer.id IS NOT NULL THEN to_jsonb(v_referrer) ELSE NULL END
+  );
+END;
+$$;
+
+-- ------------------------------------------------------------------------------
+-- PUBLIC SAFE VIEW (Excludes staff_pin and private owner fields for anon reads)
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW public.public_restaurants AS
+SELECT
+  id,
+  name,
+  slug,
+  google_review_url,
+  welcome_offer_text,
+  timezone,
+  brand_primary_color,
+  brand_accent_color
+FROM public.restaurants;
+
+GRANT SELECT ON public.public_restaurants TO anon, authenticated;
+
+-- ------------------------------------------------------------------------------
+-- ROW LEVEL SECURITY (RLS) POLICIES
+-- ------------------------------------------------------------------------------
+ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.menu_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rewards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.qr_scans ENABLE ROW LEVEL SECURITY;
+
+-- RESTAURANTS: Owners have full CRUD on their own restaurants
+DROP POLICY IF EXISTS "owners_select_own_restaurants" ON public.restaurants;
+CREATE POLICY "owners_select_own_restaurants"
+  ON public.restaurants FOR SELECT
+  TO authenticated
+  USING (auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS "owners_insert_own_restaurants" ON public.restaurants;
+CREATE POLICY "owners_insert_own_restaurants"
+  ON public.restaurants FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS "owners_update_own_restaurants" ON public.restaurants;
+CREATE POLICY "owners_update_own_restaurants"
+  ON public.restaurants FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = owner_id)
+  WITH CHECK (auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS "owners_delete_own_restaurants" ON public.restaurants;
+CREATE POLICY "owners_delete_own_restaurants"
+  ON public.restaurants FOR DELETE
+  TO authenticated
+  USING (auth.uid() = owner_id);
+
+-- MENU ITEMS: Public can read available items; owners have full CRUD
+DROP POLICY IF EXISTS "public_read_available_menu_items" ON public.menu_items;
+CREATE POLICY "public_read_available_menu_items"
+  ON public.menu_items FOR SELECT
+  TO anon, authenticated
+  USING (is_available = TRUE);
+
+DROP POLICY IF EXISTS "owners_manage_menu_items" ON public.menu_items;
+CREATE POLICY "owners_manage_menu_items"
+  ON public.menu_items FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = menu_items.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = menu_items.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- CUSTOMERS: Owners can read/manage their restaurant's customers; server API uses service_role
+DROP POLICY IF EXISTS "owners_manage_customers" ON public.customers;
+CREATE POLICY "owners_manage_customers"
+  ON public.customers FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = customers.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = customers.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- REWARDS: Owners can read/manage their restaurant's rewards
+DROP POLICY IF EXISTS "owners_manage_rewards" ON public.rewards;
+CREATE POLICY "owners_manage_rewards"
+  ON public.rewards FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = rewards.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = rewards.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- FEEDBACK: Owners can read/manage feedback for their restaurants
+DROP POLICY IF EXISTS "owners_manage_feedback" ON public.feedback;
+CREATE POLICY "owners_manage_feedback"
+  ON public.feedback FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = feedback.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = feedback.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- CHAT LOGS: Owners can read chat logs for their restaurants
+DROP POLICY IF EXISTS "owners_read_chat_logs" ON public.chat_logs;
+CREATE POLICY "owners_read_chat_logs"
+  ON public.chat_logs FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = chat_logs.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- QR SCANS: Owners can read QR scan analytics for their restaurants
+DROP POLICY IF EXISTS "owners_read_qr_scans" ON public.qr_scans;
+CREATE POLICY "owners_read_qr_scans"
+  ON public.qr_scans FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = qr_scans.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );

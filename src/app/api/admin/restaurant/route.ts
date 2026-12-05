@@ -1,0 +1,129 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import type { Restaurant } from '@/types/database';
+
+const restaurantUpsertSchema = z.object({
+  name: z.string().trim().min(2, 'Restaurant name is required').max(120),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, 'Slug can only contain lowercase letters, numbers, and hyphens'),
+  google_review_url: z.string().trim().max(500).optional().default(''),
+  welcome_offer_text: z.string().trim().min(3).max(200),
+  staff_pin: z.string().regex(/^\d{4}$/, 'Staff PIN must be exactly 4 digits'),
+  timezone: z.string().trim().min(2).max(80).default('America/New_York'),
+  owner_email: z.string().trim().email('Valid owner alert email required').or(z.literal('')).default(''),
+  brand_primary_color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Primary color must be a valid hex color')
+    .default('#D97706'),
+  brand_accent_color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid hex color')
+    .default('#111827'),
+  sender_name: z.string().trim().max(100).optional().default(''),
+  twilio_sender_number: z.string().trim().max(30).optional().default(''),
+});
+
+export async function GET() {
+  const ctx = await getAuthenticatedOwnerContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return NextResponse.json({ restaurant: ctx.restaurant, userEmail: ctx.userEmail });
+}
+
+export async function POST(request: NextRequest) {
+  const ctx = await getAuthenticatedOwnerContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (ctx.restaurant) {
+    return NextResponse.json({ error: 'Restaurant already exists for this owner' }, { status: 409 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = restaurantUpsertSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid restaurant details' },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from('restaurants')
+      .insert({
+        owner_id: ctx.userId,
+        ...parsed.data,
+        owner_email: parsed.data.owner_email || ctx.userEmail,
+      })
+      .select('*')
+      .single<Restaurant>();
+
+    if (error) {
+      if (error.code === '23505') {
+        return NextResponse.json(
+          { error: 'That URL slug is already taken. Please choose another.' },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json({ error: 'Failed to create restaurant' }, { status: 500 });
+    }
+
+    return NextResponse.json({ restaurant: data }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: 'Malformed request body' }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const ctx = await getAuthenticatedOwnerContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!ctx.restaurant) {
+    return NextResponse.json({ error: 'No restaurant configured yet' }, { status: 404 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = restaurantUpsertSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid restaurant settings' },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from('restaurants')
+      .update(parsed.data)
+      .eq('id', ctx.restaurant.id)
+      .eq('owner_id', ctx.userId)
+      .select('*')
+      .single<Restaurant>();
+
+    if (error) {
+      if (error.code === '23505') {
+        return NextResponse.json(
+          { error: 'That URL slug is already in use by another restaurant.' },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json({ error: 'Failed to update restaurant settings' }, { status: 500 });
+    }
+
+    return NextResponse.json({ restaurant: data });
+  } catch {
+    return NextResponse.json({ error: 'Malformed request body' }, { status: 400 });
+  }
+}
