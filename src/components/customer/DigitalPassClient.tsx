@@ -14,6 +14,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { FeedbackFunnel } from './FeedbackFunnel';
+import { formatDateUtc } from '@/lib/date';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 interface DigitalPassClientProps {
@@ -156,7 +157,7 @@ export function DigitalPassClient({
                 <div className="flex items-center justify-center gap-1.5 text-xs text-stone-500">
                   <Clock className="h-3.5 w-3.5" />
                   Show to your server · Expires{' '}
-                  {new Date(reward.expires_at).toLocaleDateString()}
+                  {formatDateUtc(reward.expires_at)}
                 </div>
               </div>
             ))

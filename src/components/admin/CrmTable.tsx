@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Search, AlertTriangle, Cake, Award } from 'lucide-react';
+import { formatDateTimeUtc, formatDateUtc } from '@/lib/date';
 import type { Customer, Reward } from '@/types/database';
 import type { NegativeFeedbackAlert } from './AnalyticsOverview';
 
@@ -70,7 +71,7 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                   </p>
                 </div>
                 <span className="text-[11px] text-stone-400">
-                  {new Date(alert.created_at).toLocaleString()}
+                  {formatDateTimeUtc(alert.created_at)}
                 </span>
               </div>
             ))}
@@ -121,7 +122,7 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                     <td className="px-4 py-3">
                       <div className="font-bold text-stone-900">{customer.full_name}</div>
                       <div className="text-[11px] text-stone-400">
-                        Joined {new Date(customer.created_at).toLocaleDateString()}
+                        Joined {formatDateUtc(customer.created_at)}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-stone-600">

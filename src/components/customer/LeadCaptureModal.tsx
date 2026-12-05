@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
+import { formatDateUtc } from '@/lib/date';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 const MONTHS = [
@@ -183,7 +184,7 @@ export function LeadCaptureModal({
                   </div>
                   <p className="mt-1 text-xs text-stone-600">{activeRewards[0].description}</p>
                   <p className="mt-1 text-[11px] text-stone-500">
-                    Expires {new Date(activeRewards[0].expires_at).toLocaleDateString()}
+                    Expires {formatDateUtc(activeRewards[0].expires_at)}
                   </p>
                 </div>
               ) : (

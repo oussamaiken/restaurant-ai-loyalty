@@ -13,6 +13,7 @@ import {
   Camera,
   Sparkles,
 } from 'lucide-react';
+import { formatDateTimeUtc } from '@/lib/date';
 import type { Customer, Reward } from '@/types/database';
 
 interface StaffPortalClientProps {
@@ -421,7 +422,7 @@ export function StaffPortalClient({
                   </div>
                   <div>
                     <strong className="text-stone-900">Expires:</strong>{' '}
-                    {new Date(lookupResult.reward.expires_at).toLocaleString()}
+                    {formatDateTimeUtc(lookupResult.reward.expires_at)}
                   </div>
                 </div>
 

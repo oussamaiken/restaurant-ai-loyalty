@@ -44,14 +44,14 @@ export function AnalyticsOverview({
   const cards = [
     {
       label: 'Total QR Scans',
-      value: metrics.totalScans.toLocaleString(),
+      value: metrics.totalScans.toLocaleString('en-US'),
       sub: 'Table landings tracked',
       icon: QrCode,
       color: 'bg-amber-50 text-amber-700',
     },
     {
       label: 'Leads Captured',
-      value: metrics.leadsCaptured.toLocaleString(),
+      value: metrics.leadsCaptured.toLocaleString('en-US'),
       sub: 'Guests in VIP CRM',
       icon: Users,
       color: 'bg-blue-50 text-blue-700',
@@ -65,14 +65,14 @@ export function AnalyticsOverview({
     },
     {
       label: 'Reviews Generated',
-      value: metrics.reviewsGenerated.toLocaleString(),
+      value: metrics.reviewsGenerated.toLocaleString('en-US'),
       sub: '4–5 star Google Review funnels',
       icon: Star,
       color: 'bg-purple-50 text-purple-700',
     },
     {
       label: 'Referral Conversions',
-      value: metrics.referralConversions.toLocaleString(),
+      value: metrics.referralConversions.toLocaleString('en-US'),
       sub: `${metrics.referralLeads} referred guests signed up`,
       icon: Share2,
       color: 'bg-rose-50 text-rose-700',
