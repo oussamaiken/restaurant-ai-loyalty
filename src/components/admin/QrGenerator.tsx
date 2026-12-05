@@ -2,17 +2,22 @@
 
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Download, Printer } from 'lucide-react';
+import { Download, Printer, ExternalLink, Wifi, AlertCircle } from 'lucide-react';
 import type { Restaurant } from '@/types/database';
 
 interface QrGeneratorProps {
   restaurant: Restaurant;
   appUrl: string;
+  suggestedNetworkUrl?: string | null;
 }
 
-export function QrGenerator({ restaurant, appUrl }: QrGeneratorProps) {
+export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGeneratorProps) {
+  const [baseUrl, setBaseUrl] = useState(appUrl);
   const [startTable, setStartTable] = useState(1);
   const [endTable, setEndTable] = useState(8);
+
+  const cleanBaseUrl = baseUrl.trim().replace(/\/+$/, '') || appUrl;
+  const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanBaseUrl);
 
   const safeStart = Math.max(1, Math.min(startTable, 200));
   const safeEnd = Math.max(safeStart, Math.min(endTable, safeStart + 29));
@@ -61,49 +66,86 @@ export function QrGenerator({ restaurant, appUrl }: QrGeneratorProps) {
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">
-              From Table #
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={200}
-              value={startTable}
-              onChange={(e) => setStartTable(Number(e.target.value) || 1)}
-              className="w-28 rounded-xl border border-stone-300 px-3 py-2 text-sm"
-            />
+      <div className="print:hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-stone-600 mb-1">
+                From Table #
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={startTable}
+                onChange={(e) => setStartTable(Number(e.target.value) || 1)}
+                className="w-28 rounded-xl border border-stone-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-600 mb-1">
+                To Table # (max 30/batch)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={endTable}
+                onChange={(e) => setEndTable(Number(e.target.value) || 1)}
+                className="w-36 rounded-xl border border-stone-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="min-w-[260px] flex-1">
+              <label className="block text-xs font-semibold text-stone-600 mb-1">
+                QR Target Base URL
+              </label>
+              <input
+                type="url"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://your-domain.com"
+                className="w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-sm"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">
-              To Table # (max 30/batch)
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={200}
-              value={endTable}
-              onChange={(e) => setEndTable(Number(e.target.value) || 1)}
-              className="w-36 rounded-xl border border-stone-300 px-3 py-2 text-sm"
-            />
-          </div>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-stone-800"
+          >
+            <Printer className="h-4 w-4" />
+            Print Table Tent Cards
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-stone-800"
-        >
-          <Printer className="h-4 w-4" />
-          Print Table Tent Cards
-        </button>
+        {isLocalhost && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
+              <span>
+                <strong>Scanning with a phone?</strong> Phones cannot open{' '}
+                <code>localhost</code>. Switch the QR Base URL to your local Wi-Fi IP or deployed
+                HTTPS domain.
+              </span>
+            </div>
+            {suggestedNetworkUrl && (
+              <button
+                type="button"
+                onClick={() => setBaseUrl(suggestedNetworkUrl)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
+              >
+                <Wifi className="h-3.5 w-3.5" />
+                Use Wi-Fi URL ({suggestedNetworkUrl})
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {tables.map((tableNum) => {
-          const tableUrl = `${appUrl}/r/${restaurant.slug}?table=${tableNum}`;
+          const tableUrl = `${cleanBaseUrl}/r/${restaurant.slug}?table=${tableNum}`;
           return (
             <div
               key={tableNum}
@@ -129,7 +171,16 @@ export function QrGenerator({ restaurant, appUrl }: QrGeneratorProps) {
               <p className="text-xs font-semibold text-stone-700 line-clamp-2">
                 {restaurant.welcome_offer_text}
               </p>
-              <code className="text-[10px] text-stone-400 break-all">{tableUrl}</code>
+
+              <a
+                href={tableUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-700 hover:underline break-all"
+              >
+                <span>{tableUrl}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
 
               <button
                 type="button"

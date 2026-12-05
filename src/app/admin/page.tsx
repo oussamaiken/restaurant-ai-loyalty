@@ -1,3 +1,4 @@
+import os from 'os';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -6,6 +7,22 @@ import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { Customer, Feedback, MenuItem, Reward } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
+
+function getLanNetworkUrl(): string | null {
+  try {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] ?? []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          return `http://${net.address}:3000`;
+        }
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
 
 export default async function AdminPage() {
   const ctx = await getAuthenticatedOwnerContext();
@@ -130,6 +147,7 @@ export default async function AdminPage() {
       initialCustomers={crmCustomers}
       initialNegativeAlerts={negativeFeedbackAlerts}
       appUrl={env.appUrl()}
+      suggestedNetworkUrl={getLanNetworkUrl()}
     />
   );
 }

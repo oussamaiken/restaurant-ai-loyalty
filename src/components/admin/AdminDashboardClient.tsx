@@ -33,6 +33,7 @@ interface AdminDashboardClientProps {
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
   appUrl: string;
+  suggestedNetworkUrl?: string | null;
 }
 
 export function AdminDashboardClient({
@@ -43,6 +44,7 @@ export function AdminDashboardClient({
   initialCustomers,
   initialNegativeAlerts,
   appUrl,
+  suggestedNetworkUrl,
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
@@ -166,7 +168,13 @@ export function AdminDashboardClient({
         {activeTab === 'crm' && (
           <CrmTable customers={initialCustomers} negativeAlerts={initialNegativeAlerts} />
         )}
-        {activeTab === 'qr' && <QrGenerator restaurant={restaurant} appUrl={appUrl} />}
+        {activeTab === 'qr' && (
+          <QrGenerator
+            restaurant={restaurant}
+            appUrl={appUrl}
+            suggestedNetworkUrl={suggestedNetworkUrl}
+          />
+        )}
         {activeTab === 'settings' && (
           <SettingsForm
             mode="edit"
