@@ -1,5 +1,6 @@
 import os from "os";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 function getAllowedDevOrigins(): string[] {
   const origins = new Set<string>(["localhost", "127.0.0.1"]);
@@ -18,24 +19,24 @@ function getAllowedDevOrigins(): string[] {
   return Array.from(origins);
 }
 
-const nextConfig: NextConfig = {
-  allowedDevOrigins: getAllowedDevOrigins(),
-  ...(process.platform === "win32"
-    ? {
-        experimental: {
-          turbopackPluginRuntimeStrategy: "forceWorkerThreads",
+export default function config(phase: string): NextConfig {
+  return {
+    allowedDevOrigins: getAllowedDevOrigins(),
+    ...(process.platform === "win32" && phase === PHASE_PRODUCTION_BUILD
+      ? {
+          experimental: {
+            turbopackPluginRuntimeStrategy: "forceWorkerThreads",
+          },
+        }
+      : {}),
+    turbopack: {
+      root: __dirname,
+      rules: {
+        "*.css": {
+          loaders: ["@tailwindcss/turbopack"],
+          as: "*.css",
         },
-      }
-    : {}),
-  turbopack: {
-    root: __dirname,
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
       },
     },
-  },
-};
-
-export default nextConfig;
+  };
+}
