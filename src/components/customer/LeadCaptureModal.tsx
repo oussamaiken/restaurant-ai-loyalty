@@ -5,18 +5,6 @@ import Link from 'next/link';
 import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
-const COUNTRY_CODES = [
-  { code: '+1', label: 'US / CA (+1)' },
-  { code: '+44', label: 'UK (+44)' },
-  { code: '+33', label: 'FR (+33)' },
-  { code: '+212', label: 'MA (+212)' },
-  { code: '+34', label: 'ES (+34)' },
-  { code: '+39', label: 'IT (+39)' },
-  { code: '+49', label: 'DE (+49)' },
-  { code: '+971', label: 'UAE (+971)' },
-  { code: '+61', label: 'AU (+61)' },
-];
-
 const MONTHS = [
   { value: 1, label: 'January' },
   { value: 2, label: 'February' },
@@ -57,12 +45,9 @@ export function LeadCaptureModal({
   onSuccess,
 }: LeadCaptureModalProps) {
   const [fullName, setFullName] = useState('');
-  const [countryCode, setCountryCode] = useState('+1');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [birthMonth, setBirthMonth] = useState('1');
   const [birthDay, setBirthDay] = useState('1');
-  const [birthYear, setBirthYear] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LeadSuccessState | null>(null);
@@ -83,12 +68,9 @@ export function LeadCaptureModal({
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
           fullName,
-          countryCode,
-          phone,
           email,
           birthMonth: Number(birthMonth),
           birthDay: Number(birthDay),
-          birthYear: birthYear.trim() ? Number(birthYear) : null,
           tableNumber,
           ref: referralCode,
         }),
@@ -175,7 +157,7 @@ export function LeadCaptureModal({
                 <p className="mt-1 text-sm text-stone-600">
                   {result.isExisting
                     ? 'We found your existing VIP profile and loaded your rewards.'
-                    : 'We just sent your reward code and digital pass link via SMS & Email.'}
+                    : 'Your reward code and digital pass are ready — we also emailed a copy to you.'}
                 </p>
               </div>
 
@@ -237,34 +219,6 @@ export function LeadCaptureModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Phone Number (for SMS/WhatsApp pass)
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    aria-label="Country code"
-                    className="w-32 shrink-0 rounded-xl border border-stone-300 bg-white px-2.5 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                  >
-                    {COUNTRY_CODES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="555 234 5678"
-                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                  />
-                </div>
-              </div>
-
-              <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">Email Address</label>
                 <input
                   type="email"
@@ -278,14 +232,14 @@ export function LeadCaptureModal({
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Birthday (for your annual birthday gift!)
+                  Birthday (Month &amp; Day for your birthday treat!)
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <select
                     value={birthMonth}
                     onChange={(e) => setBirthMonth(e.target.value)}
                     aria-label="Birth Month"
-                    className="rounded-xl border border-stone-300 bg-white px-2.5 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
+                    className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
                   >
                     {MONTHS.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -297,7 +251,7 @@ export function LeadCaptureModal({
                     value={birthDay}
                     onChange={(e) => setBirthDay(e.target.value)}
                     aria-label="Birth Day"
-                    className="rounded-xl border border-stone-300 bg-white px-2.5 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
+                    className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
                   >
                     {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
                       <option key={day} value={day}>
@@ -305,16 +259,6 @@ export function LeadCaptureModal({
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    min={1900}
-                    max={new Date().getFullYear()}
-                    value={birthYear}
-                    onChange={(e) => setBirthYear(e.target.value)}
-                    placeholder="Year (opt)"
-                    aria-label="Birth Year (optional)"
-                    className="rounded-xl border border-stone-300 bg-white px-2.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
-                  />
                 </div>
               </div>
 

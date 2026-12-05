@@ -26,7 +26,7 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
       (c) =>
         c.full_name.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q) ||
         c.referral_code.toLowerCase().includes(q)
     );
   }, [customers, query]);
@@ -60,7 +60,8 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                     </span>
                     {alert.customer && (
                       <span className="text-xs text-stone-500">
-                        {alert.customer.phone} · {alert.customer.email}
+                        {alert.customer.phone ? `${alert.customer.phone} · ` : ''}
+                        {alert.customer.email}
                       </span>
                     )}
                   </div>
@@ -124,8 +125,10 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-stone-600">
-                      <div>{customer.phone}</div>
-                      <div className="text-[11px] text-stone-400">{customer.email}</div>
+                      <div>{customer.email}</div>
+                      {customer.phone && (
+                        <div className="text-[11px] text-stone-400">{customer.phone}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1 text-stone-700">

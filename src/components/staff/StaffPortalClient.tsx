@@ -411,7 +411,7 @@ export function StaffPortalClient({
                 <div className="rounded-2xl bg-stone-50 p-3.5 text-xs text-stone-600 space-y-1">
                   <div>
                     <strong className="text-stone-900">Guest:</strong>{' '}
-                    {lookupResult.customer.full_name} ({lookupResult.customer.phone})
+                    {lookupResult.customer.full_name} ({lookupResult.customer.phone || lookupResult.customer.email})
                   </div>
                   <div>
                     <strong className="text-stone-900">Visits:</strong>{' '}

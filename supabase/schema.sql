@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS public.customers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
-  phone TEXT NOT NULL,
+  phone TEXT,
   email TEXT NOT NULL,
   birth_month INTEGER NOT NULL CHECK (birth_month BETWEEN 1 AND 12),
   birth_day INTEGER NOT NULL CHECK (birth_day BETWEEN 1 AND 31),

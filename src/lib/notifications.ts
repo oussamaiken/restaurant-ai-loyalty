@@ -107,11 +107,15 @@ function buildEmailHtml({
  * Dispatches an SMS or WhatsApp message via Twilio based on TWILIO_CHANNEL.
  */
 export async function sendSmsOrWhatsapp(
-  toE164: string,
+  toE164: string | null | undefined,
   body: string,
   restaurantSenderOverride?: string
 ): Promise<NotificationResult['sms']> {
   const channel = env.twilioChannel();
+  if (!toE164 || !toE164.trim()) {
+    return { sent: false, channel, skipped: true, error: 'Customer has no phone number' };
+  }
+
   const client = getTwilioClient();
 
   if (!client) {
@@ -460,7 +464,8 @@ export async function sendNegativeFeedbackAlertToOwner({
     return { sent: false, skipped: true, error: 'Restaurant owner_email is not configured' };
   }
 
-  const text = `Private Feedback Alert (${rating}/5 stars) for ${restaurant.name}\nCustomer: ${customer.full_name} (${customer.phone} / ${customer.email})\nMessage: ${comment || '(No comment provided)'}`;
+  const phoneLabel = customer.phone || 'Not provided';
+  const text = `Private Feedback Alert (${rating}/5 stars) for ${restaurant.name}\nCustomer: ${customer.full_name} (${phoneLabel} / ${customer.email})\nMessage: ${comment || '(No comment provided)'}`;
 
   return sendEmail({
     to: restaurant.owner_email,
@@ -473,7 +478,7 @@ export async function sendNegativeFeedbackAlertToOwner({
       headline: `Private Feedback Alert: ${rating} / 5 Stars`,
       bodyLines: [
         `Customer: ${customer.full_name}`,
-        `Phone: ${customer.phone} | Email: ${customer.email}`,
+        `Phone: ${phoneLabel} | Email: ${customer.email}`,
         `Feedback: "${comment || 'No written comment provided.'}"`,
         `This guest was routed to the private manager form instead of Google Reviews so you can follow up directly.`,
       ],

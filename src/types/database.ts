@@ -50,7 +50,7 @@ export type Customer = {
   id: string;
   restaurant_id: string;
   full_name: string;
-  phone: string;
+  phone: string | null;
   email: string;
   birth_month: number;
   birth_day: number;
@@ -197,7 +197,7 @@ export type Database = {
           id?: string;
           restaurant_id: string;
           full_name: string;
-          phone: string;
+          phone?: string | null;
           email: string;
           birth_month: number;
           birth_day: number;
@@ -216,7 +216,7 @@ export type Database = {
           id: string;
           restaurant_id: string;
           full_name: string;
-          phone: string;
+          phone: string | null;
           email: string;
           birth_month: number;
           birth_day: number;

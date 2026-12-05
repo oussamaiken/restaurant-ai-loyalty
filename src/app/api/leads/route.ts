@@ -16,8 +16,8 @@ const leadSchema = z
   .object({
     restaurantSlug: z.string().min(1).max(120),
     fullName: z.string().trim().min(2, 'Full name is required').max(120),
-    countryCode: z.string().trim().min(1).max(8).default('+1'),
-    phone: z.string().trim().min(5, 'Valid phone number is required').max(30),
+    countryCode: z.string().trim().max(8).optional().default('+1'),
+    phone: z.string().trim().max(30).optional().default(''),
     email: z.string().trim().email('Valid email address is required').max(180),
     birthMonth: z.coerce.number().int().min(1).max(12),
     birthDay: z.coerce.number().int().min(1).max(31),
@@ -58,21 +58,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
     }
 
-    const normalizedPhone = normalizePhone(input.countryCode, input.phone);
+    const hasPhone = input.phone.replace(/\D/g, '').length > 0;
+    const normalizedPhone = hasPhone ? normalizePhone(input.countryCode, input.phone) : null;
     const normalizedEmail = input.email.toLowerCase();
 
-    if (normalizedPhone.length < 8) {
+    if (normalizedPhone && normalizedPhone.length < 8) {
       return NextResponse.json({ error: 'Please enter a valid phone number.' }, { status: 400 });
     }
 
-    // 2. Check if customer already exists for this restaurant by phone OR email
-    const [{ data: phoneMatch }, { data: emailMatch }] = await Promise.all([
-      supabase
-        .from('customers')
-        .select('*')
-        .eq('restaurant_id', restaurant.id)
-        .eq('phone', normalizedPhone)
-        .maybeSingle<Customer>(),
+    // 2. Check if customer already exists for this restaurant by phone (if provided) OR email
+    const [phoneMatchResult, emailMatchResult] = await Promise.all([
+      normalizedPhone
+        ? supabase
+            .from('customers')
+            .select('*')
+            .eq('restaurant_id', restaurant.id)
+            .eq('phone', normalizedPhone)
+            .maybeSingle<Customer>()
+        : Promise.resolve({ data: null }),
       supabase
         .from('customers')
         .select('*')
@@ -81,7 +84,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle<Customer>(),
     ]);
 
-    const existingCustomer = phoneMatch ?? emailMatch ?? null;
+    const existingCustomer = phoneMatchResult.data ?? emailMatchResult.data ?? null;
 
     if (existingCustomer) {
       // Update last_scan_at (and table_number if present)

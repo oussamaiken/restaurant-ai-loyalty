@@ -90,7 +90,7 @@ export function DigitalPassClient({
                 {restaurant.name}
               </p>
               <h1 className="mt-1 text-2xl font-extrabold">{customer.full_name}</h1>
-              <p className="text-xs text-white/70">{customer.phone}</p>
+              <p className="text-xs text-white/70">{customer.phone || customer.email}</p>
             </div>
             <div
               className="flex h-11 w-11 items-center justify-center rounded-2xl text-white"
