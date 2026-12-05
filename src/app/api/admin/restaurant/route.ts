@@ -69,13 +69,17 @@ export async function POST(request: NextRequest) {
       .single<Restaurant>();
 
     if (error) {
+      console.error('[API /admin/restaurant POST] Supabase error:', error);
       if (error.code === '23505') {
         return NextResponse.json(
           { error: 'That URL slug is already taken. Please choose another.' },
           { status: 409 }
         );
       }
-      return NextResponse.json({ error: 'Failed to create restaurant' }, { status: 500 });
+      return NextResponse.json(
+        { error: `Failed to create restaurant: ${error.message}` },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ restaurant: data }, { status: 201 });

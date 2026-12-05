@@ -297,7 +297,15 @@ SELECT
   brand_accent_color
 FROM public.restaurants;
 
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT SELECT ON public.menu_items TO anon;
 GRANT SELECT ON public.public_restaurants TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.award_customer_loyalty(UUID, INTEGER, INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION public.redeem_reward_atomic(UUID, TEXT) TO service_role;
 
 -- ------------------------------------------------------------------------------
 -- ROW LEVEL SECURITY (RLS) POLICIES
