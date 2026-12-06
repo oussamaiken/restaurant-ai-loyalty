@@ -7,16 +7,14 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Disc,
   Loader2,
   Plus,
   Sparkles,
-  Store,
   Trash2,
   Upload,
-  UtensilsCrossed,
   XCircle,
 } from 'lucide-react';
+import { Flash, Gift, Reserve, Shop } from 'iconsax-reactjs';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 
@@ -261,9 +259,9 @@ export function OnboardingWizardClient({
   }
 
   const stepsMeta = [
-    { id: 1 as const, label: 'Brand & URL', icon: Store },
-    { id: 2 as const, label: 'Wheel & Reviews', icon: Disc },
-    { id: 3 as const, label: 'PIN & Menu', icon: UtensilsCrossed },
+    { id: 1 as const, label: 'Brand & URL', icon: Shop },
+    { id: 2 as const, label: 'Wheel & Reviews', icon: Gift },
+    { id: 3 as const, label: 'PIN & Menu', icon: Reserve },
   ];
 
   return (
@@ -271,7 +269,7 @@ export function OnboardingWizardClient({
       <header className="bg-[#18181B] text-white border-b border-white/10">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="h-5 w-5 text-[#EA580C]" />
+            <Flash size={22} variant="Bulk" color="#EA580C" />
             <div>
               <p className="text-sm font-black tracking-tight">TablePulse AI Setup</p>
               <p className="text-[11px] text-stone-400">
@@ -330,7 +328,9 @@ export function OnboardingWizardClient({
                     Step {s.id}
                   </p>
                   <p className="truncate text-xs font-extrabold text-stone-900 flex items-center gap-1">
-                    <Icon className="h-3.5 w-3.5 hidden sm:inline text-[#EA580C]" />
+                    <span className="hidden sm:inline-flex shrink-0">
+                      <Icon size={14} variant="Bulk" color="#EA580C" />
+                    </span>
                     {s.label}
                   </p>
                 </div>

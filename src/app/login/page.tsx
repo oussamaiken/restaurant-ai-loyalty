@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Sparkles, Loader2, ArrowRight } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { ArrowRight3, Flash } from 'iconsax-reactjs';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OwnerLoginPage() {
@@ -67,7 +68,7 @@ export default function OwnerLoginPage() {
             href="/"
             className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-xs font-black text-[#EA580C]"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Flash size={14} variant="Bulk" color="#EA580C" />
             TablePulse AI
           </Link>
           <h1 className="text-2xl font-black text-[#18181B]">
@@ -155,7 +156,7 @@ export default function OwnerLoginPage() {
             ) : (
               <>
                 {mode === 'signin' ? 'Sign In to Dashboard' : 'Create Owner Account'}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </>
             )}
           </button>
@@ -167,7 +168,7 @@ export default function OwnerLoginPage() {
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
             New to TablePulse AI? Start your 1-restaurant plan (40,000 Ft/mo)
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight3 size={14} variant="Bulk" color="#EA580C" />
           </Link>
         </div>
       </div>

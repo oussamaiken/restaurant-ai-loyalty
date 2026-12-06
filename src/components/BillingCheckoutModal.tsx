@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, ArrowRight, Loader2, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
+import { ArrowRight3, Flash, ShieldTick, TickCircle } from 'iconsax-reactjs';
 
 interface BillingCheckoutModalProps {
   open: boolean;
@@ -88,7 +89,7 @@ export function BillingCheckoutModal({
             <div className="bg-[#EA580C] px-6 py-5 text-white flex items-start justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                  <Sparkles className="h-3 w-3" />
+                  <Flash size={13} variant="Bulk" color="#FDE68A" />
                   1 Restaurant Location Plan
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
@@ -142,7 +143,7 @@ export function BillingCheckoutModal({
 
               {isAuthenticated ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <TickCircle size={18} variant="Bulk" color="#059669" />
                   <div>
                     <p className="font-bold">Signed in as {userEmail}</p>
                     <p className="text-emerald-700 text-[11px]">
@@ -229,13 +230,13 @@ export function BillingCheckoutModal({
                 ) : (
                   <>
                     Continue to Stripe Checkout
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                   </>
                 )}
               </button>
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-stone-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <ShieldTick size={15} variant="Bulk" color="#059669" />
                 Secured by Stripe · Cancel anytime in 1 click
               </p>
             </form>

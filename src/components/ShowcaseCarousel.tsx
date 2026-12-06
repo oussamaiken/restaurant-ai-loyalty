@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Navigation, Pagination } from 'swiper/modules';
-import { Sparkles, Bot, Star, ChevronLeft, ChevronRight, Disc } from 'lucide-react';
+import { ArrowLeft2, ArrowRight2, Gift, MagicStar, MedalStar, Star1 } from 'iconsax-reactjs';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
@@ -87,9 +87,9 @@ export function ShowcaseCarousel() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="inline-flex flex-wrap gap-2 rounded-2xl bg-stone-200/80 p-1.5">
           {[
-            { id: 'wheel' as const, label: 'Spin-the-Wheel Gift', icon: Disc },
-            { id: 'ai' as const, label: 'AI Menu Concierge', icon: Bot },
-            { id: 'review' as const, label: '5-Star Review Funnel', icon: Star },
+            { id: 'wheel' as const, label: 'Spin-the-Wheel Gift', icon: Gift },
+            { id: 'ai' as const, label: 'AI Menu Concierge', icon: MagicStar },
+            { id: 'review' as const, label: '5-Star Review Funnel', icon: MedalStar },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = previewTab === tab.id;
@@ -104,7 +104,11 @@ export function ShowcaseCarousel() {
                     : 'text-stone-700 hover:bg-white/70'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon
+                  size={15}
+                  variant="Bulk"
+                  color={active ? '#FBBF24' : '#EA580C'}
+                />
                 {tab.label}
               </button>
             );
@@ -117,14 +121,14 @@ export function ShowcaseCarousel() {
             className="swiper-showcase-prev inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-800 hover:bg-[#EA580C] hover:text-white hover:border-[#EA580C] transition"
             aria-label="Previous restaurant use case"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ArrowLeft2 size={18} variant="Bold" color="currentColor" />
           </button>
           <button
             type="button"
             className="swiper-showcase-next inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-800 hover:bg-[#EA580C] hover:text-white hover:border-[#EA580C] transition"
             aria-label="Next restaurant use case"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ArrowRight2 size={18} variant="Bold" color="currentColor" />
           </button>
         </div>
       </div>
@@ -180,7 +184,7 @@ export function ShowcaseCarousel() {
                 {previewTab === 'wheel' && (
                   <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 space-y-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#EA580C]">
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <Gift size={15} variant="Bulk" color="#EA580C" />
                       Table QR Reward Unlocked
                     </div>
                     <p className="text-base font-extrabold text-stone-900">{slide.wheelPrize}</p>
@@ -224,7 +228,7 @@ export function ShowcaseCarousel() {
                   <div className="rounded-2xl bg-[#18181B] p-4 text-white space-y-2.5">
                     <div className="flex items-center gap-1 text-amber-400">
                       {[1, 2, 3, 4, 5].map((s) => (
-                        <Star key={s} className="h-4 w-4 fill-amber-400" />
+                        <Star1 key={s} size={16} variant="Bold" color="#FBBF24" />
                       ))}
                       <span className="ml-2 text-[11px] font-bold text-stone-300">
                         Smart Review Guard

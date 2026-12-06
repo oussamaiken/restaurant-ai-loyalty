@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
-  ShieldCheck,
-  Sparkles,
-  AlertCircle,
-} from 'lucide-react';
+  ArrowRight3,
+  Flash,
+  InfoCircle,
+  ShieldTick,
+  TickCircle,
+} from 'iconsax-reactjs';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
 interface PricingPageClientProps {
@@ -46,12 +46,12 @@ export function PricingPageClient({
       <header className="bg-[#EA580C] text-white border-b border-white/15">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-black tracking-tight">
-            <Sparkles className="h-5 w-5 text-amber-200" />
+            <Flash size={20} variant="Bulk" color="#FDE68A" />
             TABLEPULSE AI
           </Link>
           <div className="flex items-center gap-4 text-xs font-extrabold">
             <Link href="/" className="inline-flex items-center gap-1 hover:text-amber-200 transition">
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft size={14} variant="Bold" color="currentColor" />
               Back to Home
             </Link>
             <Link
@@ -67,7 +67,7 @@ export function PricingPageClient({
       <main className="mx-auto max-w-5xl px-4 sm:px-6 py-12 sm:py-16 space-y-10">
         {checkoutCanceled && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs font-bold text-amber-900 flex items-center gap-2.5">
-            <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
+            <InfoCircle size={18} variant="Bulk" color="#B45309" />
             Checkout was canceled — no charge was made. Pick a billing cycle below whenever you&apos;re ready.
           </div>
         )}
@@ -142,7 +142,7 @@ export function PricingPageClient({
                 className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-4 text-sm font-black text-white shadow-lg hover:bg-[#18181B] transition"
               >
                 {hasRestaurant ? 'Open Owner Dashboard' : 'Continue to Setup Wizard'}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </Link>
             ) : (
               <motion.button
@@ -153,12 +153,12 @@ export function PricingPageClient({
                 className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-4 text-sm font-black text-white shadow-lg hover:bg-[#18181B] transition-colors"
               >
                 Start My Restaurant
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </motion.button>
             )}
 
             <p className="flex items-center gap-1.5 text-xs font-medium text-stone-500">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <ShieldTick size={17} variant="Bulk" color="#059669" />
               Instant access after Stripe Checkout · Cancel anytime
             </p>
           </div>
@@ -170,7 +170,9 @@ export function PricingPageClient({
             <ul className="space-y-2.5">
               {FEATURES.map((f) => (
                 <li key={f} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
-                  <Check className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span className="mt-0.5 shrink-0">
+                    <TickCircle size={18} variant="Bulk" color="#059669" />
+                  </span>
                   <span>{f}</span>
                 </li>
               ))}

@@ -4,16 +4,18 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
-  ArrowRight,
-  Bot,
-  Check,
-  CheckCircle2,
-  Mail,
-  Sparkles,
-  Star,
-  Ticket,
-  TrendingUp,
-} from 'lucide-react';
+  ArrowRight3,
+  Flash,
+  Gift,
+  MagicStar,
+  MedalStar,
+  ScanBarcode,
+  Sms,
+  Star1,
+  TickCircle,
+  TicketDiscount,
+  TrendUp,
+} from 'iconsax-reactjs';
 import { LottieBadge } from '@/components/LottieBadge';
 import { TornPaperDivider } from '@/components/TornPaperDivider';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
@@ -41,6 +43,8 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
     lottie: 'step-scan' as const,
+    icon: ScanBarcode,
+    iconColor: '#EA580C',
     title: 'Guest Scans Table QR',
     description:
       'Diners scan a sleek table card and immediately see your dish photos, allergens, and Spin-the-Wheel gift prompt—no app download required.',
@@ -48,6 +52,8 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: '02',
     lottie: 'step-wheel' as const,
+    icon: Gift,
+    iconColor: '#FBBF24',
     title: 'Spin & Ask AI Concierge',
     description:
       'Guests enter their birthday & email to unlock an instant gift while your AI server recommends dishes matched to dietary preferences.',
@@ -55,6 +61,8 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: '03',
     lottie: 'step-star' as const,
+    icon: MedalStar,
+    iconColor: '#FBBF24',
     title: '5-Star Google Reviews',
     description:
       '4–5 star ratings route straight to your Google Maps review page; low ratings trigger an instant private alert to the owner.',
@@ -98,7 +106,7 @@ export function SalesLandingClient({
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-0.5 text-amber-400" aria-label="4.9 out of 5 stars">
               {[1, 2, 3, 4, 5].map((s) => (
-                <Star key={s} className="h-3 w-3 fill-amber-400" />
+                <Star1 key={s} size={13} variant="Bold" color="#FBBF24" />
               ))}
             </span>
             <span className="font-bold text-white">4.9/5 Rated by Restaurant Owners</span>
@@ -113,7 +121,7 @@ export function SalesLandingClient({
               href="mailto:hello@tablepulse.ai"
               className="hidden sm:inline-flex items-center gap-1.5 text-stone-300 hover:text-white transition"
             >
-              <Mail className="h-3 w-3 text-[#EA580C]" />
+              <Sms size={14} variant="Bulk" color="#EA580C" />
               hello@tablepulse.ai
             </a>
             <Link
@@ -131,8 +139,8 @@ export function SalesLandingClient({
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
             <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-amber-400 shadow-md group-hover:scale-105 transition">
-                <Sparkles className="h-5 w-5" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] shadow-md group-hover:scale-105 transition">
+                <Flash size={22} variant="Bulk" color="#FBBF24" />
               </div>
               <div className="leading-tight">
                 <span className="block text-base font-black tracking-tight text-white">
@@ -166,7 +174,7 @@ export function SalesLandingClient({
                   className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition"
                 >
                   Owner Dashboard
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
                 </Link>
               ) : (
                 <motion.button
@@ -177,7 +185,7 @@ export function SalesLandingClient({
                   className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition-colors"
                 >
                   Get Started
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
                 </motion.button>
               )}
             </div>
@@ -226,7 +234,7 @@ export function SalesLandingClient({
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition"
                   >
                     {primaryCtaLabel}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                   </Link>
                 ) : (
                   <motion.button
@@ -237,7 +245,7 @@ export function SalesLandingClient({
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition-colors"
                   >
                     Launch Your Restaurant — 40,000 Ft/mo
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                   </motion.button>
                 )}
 
@@ -251,15 +259,15 @@ export function SalesLandingClient({
 
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  <TickCircle size={16} variant="Bulk" color="#FDE68A" />
                   1 Restaurant Per Plan
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  <TickCircle size={16} variant="Bulk" color="#FDE68A" />
                   Guided 3-Step Setup
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  <TickCircle size={16} variant="Bulk" color="#FDE68A" />
                   Live in 5 Minutes
                 </span>
               </div>
@@ -278,8 +286,8 @@ export function SalesLandingClient({
                 transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
                 className="hidden sm:flex absolute -left-2 top-14 z-20 items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-stone-900 shadow-2xl border border-stone-100"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                  <TrendingUp className="h-4 w-4" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100">
+                  <TrendUp size={19} variant="Bulk" color="#047857" />
                 </div>
                 <div>
                   <p className="text-xs font-black">+38% Repeat Visits</p>
@@ -295,7 +303,7 @@ export function SalesLandingClient({
               >
                 <div className="flex items-center gap-0.5 text-amber-400">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <Star key={s} className="h-3.5 w-3.5 fill-amber-400" />
+                    <Star1 key={s} size={14} variant="Bold" color="#FBBF24" />
                   ))}
                 </div>
                 <span className="text-xs font-extrabold">2.4x Google Reviews</span>
@@ -336,7 +344,7 @@ export function SalesLandingClient({
                         T
                       </div>
                       <span className="rounded-full bg-[#18181B] px-2.5 py-1 text-[10px] font-bold text-white inline-flex items-center gap-1">
-                        <Ticket className="h-3 w-3 text-amber-400" />
+                        <TicketDiscount size={13} variant="Bulk" color="#FBBF24" />
                         150 pts
                       </span>
                     </div>
@@ -361,7 +369,7 @@ export function SalesLandingClient({
                       </svg>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
-                          <Sparkles className="h-3 w-3" />
+                          <Gift size={13} variant="Bulk" color="#EA580C" />
                           Gift Unlocked
                         </div>
                         <p className="truncate text-xs font-extrabold text-stone-900">
@@ -376,7 +384,7 @@ export function SalesLandingClient({
                     {/* AI Menu Concierge */}
                     <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-2xs space-y-2">
                       <div className="flex items-center gap-1.5 text-[10px] font-bold text-stone-500">
-                        <Bot className="h-3.5 w-3.5 text-[#EA580C]" />
+                        <MagicStar size={14} variant="Bulk" color="#EA580C" />
                         AI Menu Concierge
                       </div>
                       <div className="rounded-xl bg-[#18181B] px-2.5 py-1.5 text-[11px] text-white ml-6">
@@ -463,29 +471,37 @@ export function SalesLandingClient({
           </motion.div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {HOW_IT_WORKS_STEPS.map((item, idx) => (
-              <motion.div
-                key={item.step}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.45, delay: idx * 0.1 }}
-                className="rounded-3xl border border-white/10 bg-white/[0.04] p-7 space-y-5 hover:border-[#EA580C]/60 hover:bg-white/[0.07] transition"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="rounded-2xl bg-black/50 p-2 border border-white/10">
-                    <LottieBadge name={item.lottie} className="h-14 w-14" />
+            {HOW_IT_WORKS_STEPS.map((item, idx) => {
+              const StepIcon = item.icon;
+              return (
+                <motion.div
+                  key={item.step}
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.45, delay: idx * 0.1 }}
+                  className="rounded-3xl border border-white/10 bg-white/[0.04] p-7 space-y-5 hover:border-[#EA580C]/60 hover:bg-white/[0.07] transition"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="rounded-2xl bg-black/50 p-2 border border-white/10">
+                      <LottieBadge name={item.lottie} className="h-14 w-14" />
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 border border-white/10">
+                        <StepIcon size={20} variant="Bulk" color={item.iconColor} />
+                      </div>
+                      <span className="text-3xl font-black text-stroke-white opacity-70">
+                        {item.step}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-3xl font-black text-stroke-white opacity-70">
-                    {item.step}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
-                  <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
-                </div>
-              </motion.div>
-            ))}
+                  <div className="space-y-2">
+                    <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
+                    <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -600,7 +616,7 @@ export function SalesLandingClient({
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition"
                 >
                   {primaryCtaLabel}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                 </Link>
               ) : (
                 <motion.button
@@ -611,7 +627,7 @@ export function SalesLandingClient({
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-8 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition-colors"
                 >
                   Start My Restaurant
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                 </motion.button>
               )}
             </div>
@@ -623,8 +639,8 @@ export function SalesLandingClient({
               <ul className="space-y-3">
                 {STARTER_FEATURES.map((feature) => (
                   <li key={feature} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                      <Check className="h-3.5 w-3.5" />
+                    <span className="mt-0.5 shrink-0">
+                      <TickCircle size={19} variant="Bulk" color="#059669" />
                     </span>
                     <span>{feature}</span>
                   </li>
@@ -639,7 +655,7 @@ export function SalesLandingClient({
       <footer className="bg-[#18181B] text-stone-400 border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-2 text-white font-black">
-            <Sparkles className="h-4 w-4 text-[#EA580C]" />
+            <Flash size={18} variant="Bulk" color="#EA580C" />
             TablePulse AI
           </div>
           <div className="flex flex-wrap items-center gap-6 font-semibold">
