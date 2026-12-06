@@ -18,6 +18,7 @@ import {
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { LottieBadge } from '@/components/LottieBadge';
 import { BrushDivider } from '@/components/BrushDivider';
+import { BrushButton } from '@/components/BrushButton';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
@@ -159,24 +160,15 @@ export function SalesLandingClient({
 
             <div className="flex items-center gap-2.5">
               {hasRestaurant ? (
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition"
-                >
+                <BrushButton href="/admin" variant="white-dark" size="sm">
                   Owner Dashboard
                   <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
-                </Link>
+                </BrushButton>
               ) : (
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.04, y: -1 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => openCheckout('monthly')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition-colors"
-                >
+                <BrushButton onClick={() => openCheckout('monthly')} variant="white-dark" size="sm">
                   Get Started
                   <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
-                </motion.button>
+                </BrushButton>
               )}
             </div>
           </div>
@@ -217,26 +209,25 @@ export function SalesLandingClient({
                 5-star Google reviews.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <div className="flex flex-wrap items-center gap-4 pt-2">
                 {hasRestaurant || hasActiveAccess ? (
-                  <Link
+                  <BrushButton
                     href={hasRestaurant ? '/admin' : '/onboarding'}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition"
+                    variant="dark-white"
+                    size="lg"
                   >
                     {primaryCtaLabel}
                     <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                  </Link>
+                  </BrushButton>
                 ) : (
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.04, y: -2 }}
-                    whileTap={{ scale: 0.97 }}
+                  <BrushButton
                     onClick={() => openCheckout('monthly')}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition-colors"
+                    variant="dark-white"
+                    size="lg"
                   >
                     Launch Your Restaurant — 40,000 Ft/mo
                     <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                  </motion.button>
+                  </BrushButton>
                 )}
 
                 <a
@@ -595,24 +586,27 @@ export function SalesLandingClient({
               </p>
 
               {hasRestaurant || hasActiveAccess ? (
-                <Link
+                <BrushButton
                   href={hasRestaurant ? '/admin' : '/onboarding'}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition"
+                  variant="dark-orange"
+                  brushStyle="alt"
+                  size="lg"
+                  className="w-full sm:w-auto"
                 >
                   {primaryCtaLabel}
                   <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                </Link>
+                </BrushButton>
               ) : (
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03, y: -1 }}
-                  whileTap={{ scale: 0.98 }}
+                <BrushButton
                   onClick={() => openCheckout(pricingInterval)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-8 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition-colors"
+                  variant="dark-orange"
+                  brushStyle="alt"
+                  size="lg"
+                  className="w-full sm:w-auto"
                 >
                   Start My Restaurant
                   <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                </motion.button>
+                </BrushButton>
               )}
             </div>
 

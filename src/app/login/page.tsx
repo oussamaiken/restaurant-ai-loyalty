@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { ArrowRight3 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BrushButton } from '@/components/BrushButton';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OwnerLoginPage() {
@@ -140,10 +141,12 @@ export default function OwnerLoginPage() {
             />
           </div>
 
-          <button
+          <BrushButton
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] py-3 text-sm font-black text-white hover:bg-[#EA580C] transition disabled:opacity-60"
+            variant="dark-orange"
+            size="md"
+            className="w-full"
           >
             {loading ? (
               <>
@@ -156,7 +159,7 @@ export default function OwnerLoginPage() {
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </>
             )}
-          </button>
+          </BrushButton>
         </form>
 
         <div className="border-t border-stone-100 pt-4 text-center">

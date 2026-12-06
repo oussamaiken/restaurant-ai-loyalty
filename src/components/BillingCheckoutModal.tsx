@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X, Loader2 } from 'lucide-react';
 import { ArrowRight3, ShieldTick, TickCircle } from 'iconsax-reactjs';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { BrushButton } from '@/components/BrushButton';
 
 interface BillingCheckoutModalProps {
   open: boolean;
@@ -218,10 +219,12 @@ export function BillingCheckoutModal({
                 </div>
               )}
 
-              <button
+              <BrushButton
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg hover:bg-[#EA580C] transition-colors disabled:opacity-60"
+                variant="dark-orange"
+                size="md"
+                className="w-full"
               >
                 {loading ? (
                   <>
@@ -234,7 +237,7 @@ export function BillingCheckoutModal({
                     <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                   </>
                 )}
-              </button>
+              </BrushButton>
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-stone-500">
                 <ShieldTick size={15} variant="Bulk" color="#059669" />

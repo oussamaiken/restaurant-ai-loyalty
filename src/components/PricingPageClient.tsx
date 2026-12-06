@@ -12,6 +12,7 @@ import {
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushDivider } from '@/components/BrushDivider';
+import { BrushButton } from '@/components/BrushButton';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
 interface PricingPageClientProps {
@@ -138,24 +139,27 @@ export function PricingPageClient({
             </p>
 
             {hasRestaurant || hasActiveAccess ? (
-              <Link
+              <BrushButton
                 href={hasRestaurant ? '/admin' : '/onboarding'}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-4 text-sm font-black text-white shadow-lg hover:bg-[#18181B] transition"
+                variant="orange-dark"
+                brushStyle="alt"
+                size="lg"
+                className="w-full"
               >
                 {hasRestaurant ? 'Open Owner Dashboard' : 'Continue to Setup Wizard'}
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-              </Link>
+              </BrushButton>
             ) : (
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+              <BrushButton
                 onClick={() => setCheckoutOpen(true)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-4 text-sm font-black text-white shadow-lg hover:bg-[#18181B] transition-colors"
+                variant="orange-dark"
+                brushStyle="alt"
+                size="lg"
+                className="w-full"
               >
                 Start My Restaurant
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-              </motion.button>
+              </BrushButton>
             )}
 
             <p className="flex items-center gap-1.5 text-xs font-medium text-stone-500">
