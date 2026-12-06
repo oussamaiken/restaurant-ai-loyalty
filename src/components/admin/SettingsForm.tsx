@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Save, Loader2, CheckCircle2 } from 'lucide-react';
+import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import type { Restaurant } from '@/types/database';
 
 const COMMON_TIMEZONES = [
@@ -39,6 +40,7 @@ export function SettingsForm({
   const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant?.google_review_url || '');
   const [staffPin, setStaffPin] = useState(restaurant?.staff_pin || '1234');
   const [timezone, setTimezone] = useState(restaurant?.timezone || 'America/New_York');
+  const [currency, setCurrency] = useState(restaurant?.currency || 'USD');
   const [ownerEmail, setOwnerEmail] = useState(restaurant?.owner_email || defaultOwnerEmail);
   const [brandPrimaryColor, setBrandPrimaryColor] = useState(
     restaurant?.brand_primary_color || '#D97706'
@@ -84,6 +86,7 @@ export function SettingsForm({
           google_review_url: googleReviewUrl,
           staff_pin: staffPin,
           timezone,
+          currency,
           owner_email: ownerEmail,
           brand_primary_color: brandPrimaryColor,
           brand_accent_color: brandAccentColor,
@@ -215,6 +218,23 @@ export function SettingsForm({
             {COMMON_TIMEZONES.map((tz) => (
               <option key={tz} value={tz}>
                 {tz}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-stone-700 mb-1">
+            Menu Currency
+          </label>
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+            className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm"
+          >
+            {SUPPORTED_CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} — {c.label}
               </option>
             ))}
           </select>

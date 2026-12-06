@@ -11,6 +11,7 @@ export type Restaurant = {
   welcome_offer_text: string;
   staff_pin: string;
   timezone: string;
+  currency: string;
   owner_email: string;
   brand_primary_color: string;
   brand_accent_color: string;
@@ -28,6 +29,7 @@ export type PublicRestaurant = Pick<
   | 'google_review_url'
   | 'welcome_offer_text'
   | 'timezone'
+  | 'currency'
   | 'brand_primary_color'
   | 'brand_accent_color'
 >;
@@ -126,6 +128,7 @@ export type Database = {
           welcome_offer_text?: string;
           staff_pin?: string;
           timezone?: string;
+          currency?: string;
           owner_email?: string;
           brand_primary_color?: string;
           brand_accent_color?: string;
@@ -143,6 +146,7 @@ export type Database = {
           welcome_offer_text: string;
           staff_pin: string;
           timezone: string;
+          currency: string;
           owner_email: string;
           brand_primary_color: string;
           brand_accent_color: string;

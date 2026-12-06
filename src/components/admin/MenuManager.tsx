@@ -2,10 +2,12 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
+import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type { MenuItem } from '@/types/database';
 
 interface MenuManagerProps {
   initialItems: MenuItem[];
+  currency: string;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -97,7 +99,7 @@ function parseMenuImportText(rawText: string) {
   });
 }
 
-export function MenuManager({ initialItems }: MenuManagerProps) {
+export function MenuManager({ initialItems, currency }: MenuManagerProps) {
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -342,7 +344,9 @@ export function MenuManager({ initialItems }: MenuManagerProps) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Price ($)</label>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              Price ({getCurrencySymbol(currency)})
+            </label>
             <input
               type="number"
               step="0.01"
@@ -486,7 +490,7 @@ export function MenuManager({ initialItems }: MenuManagerProps) {
                     </td>
                     <td className="px-4 py-3 text-stone-700">{item.category}</td>
                     <td className="px-4 py-3 font-mono font-bold text-stone-900">
-                      ${Number(item.price).toFixed(2)}
+                      {formatPrice(item.price, currency)}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">

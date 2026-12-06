@@ -164,7 +164,9 @@ export function AdminDashboardClient({
             onSwitchTab={setActiveTab}
           />
         )}
-        {activeTab === 'menu' && <MenuManager initialItems={initialMenuItems} />}
+        {activeTab === 'menu' && (
+          <MenuManager initialItems={initialMenuItems} currency={restaurant.currency || 'USD'} />
+        )}
         {activeTab === 'crm' && (
           <CrmTable customers={initialCustomers} negativeAlerts={initialNegativeAlerts} />
         )}

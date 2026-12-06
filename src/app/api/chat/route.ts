@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     // 1. Resolve restaurant
     const { data: restaurant } = await supabase
       .from('restaurants')
-      .select('id, name, slug')
+      .select('id, name, slug, currency')
       .eq('slug', restaurantSlug.trim())
       .maybeSingle();
 
@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
     const reply = await generateMenuAssistantReply({
       restaurantName: restaurant.name,
       menuItems: (menuItems as MenuItem[]) ?? [],
+      currency: restaurant.currency || 'USD',
       history,
       userMessage: message,
     });

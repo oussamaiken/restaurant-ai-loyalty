@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   welcome_offer_text TEXT NOT NULL DEFAULT 'Get a FREE Appetizer on your next visit!',
   staff_pin TEXT NOT NULL DEFAULT '1234' CHECK (staff_pin ~ '^[0-9]{4}$'),
   timezone TEXT NOT NULL DEFAULT 'America/New_York',
+  currency TEXT NOT NULL DEFAULT 'USD',
   owner_email TEXT NOT NULL DEFAULT '',
   brand_primary_color TEXT NOT NULL DEFAULT '#D97706',
   brand_accent_color TEXT NOT NULL DEFAULT '#111827',
@@ -293,6 +294,7 @@ SELECT
   google_review_url,
   welcome_offer_text,
   timezone,
+  currency,
   brand_primary_color,
   brand_accent_color
 FROM public.restaurants;

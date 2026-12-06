@@ -192,6 +192,7 @@ export function RestaurantExperienceClient({
           <div className={`lg:col-span-7 ${mobileTab === 'menu' ? 'block' : 'hidden lg:block'}`}>
             <MenuBrowser
               menuItems={menuItems}
+              currency={restaurant.currency || 'USD'}
               primaryColor={primaryColor}
               onAskAboutDish={handleAskAboutDish}
             />

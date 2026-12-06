@@ -16,6 +16,12 @@ const restaurantUpsertSchema = z.object({
   welcome_offer_text: z.string().trim().min(3).max(200),
   staff_pin: z.string().regex(/^\d{4}$/, 'Staff PIN must be exactly 4 digits'),
   timezone: z.string().trim().min(2).max(80).default('America/New_York'),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code')
+    .default('USD'),
   owner_email: z.string().trim().email('Valid owner alert email required').or(z.literal('')).default(''),
   brand_primary_color: z
     .string()

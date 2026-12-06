@@ -2,15 +2,17 @@
 
 import { useMemo, useState } from 'react';
 import { Search, AlertTriangle, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { formatPrice } from '@/lib/currency';
 import type { MenuItem } from '@/types/database';
 
 interface MenuBrowserProps {
   menuItems: MenuItem[];
+  currency: string;
   primaryColor: string;
   onAskAboutDish: (dishName: string) => void;
 }
 
-export function MenuBrowser({ menuItems, primaryColor, onAskAboutDish }: MenuBrowserProps) {
+export function MenuBrowser({ menuItems, currency, primaryColor, onAskAboutDish }: MenuBrowserProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDietary, setSelectedDietary] = useState<string>('All');
@@ -151,7 +153,7 @@ export function MenuBrowser({ menuItems, primaryColor, onAskAboutDish }: MenuBro
                     <div className="flex items-start justify-between gap-3">
                       <h4 className="text-base font-bold text-stone-900">{item.name}</h4>
                       <span className="shrink-0 font-mono text-sm font-bold text-stone-900">
-                        ${Number(item.price).toFixed(2)}
+                        {formatPrice(item.price, currency)}
                       </span>
                     </div>
 
