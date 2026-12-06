@@ -256,21 +256,21 @@ export async function sendPromoReminderNotifications({
   passUrl: string;
 }): Promise<NotificationResult> {
   const firstName = customer.full_name.split(' ')[0] || customer.full_name;
-  const textBody = `Hey ${firstName}! Don't forget—your FREE appetizer at ${restaurant.name} (Code: ${reward.code}) is still waiting for you. Use it within the next 7 days! Pass: ${passUrl}`;
+  const textBody = `Hey ${firstName}! Don't forget—your VisitLoop welcome gift at ${restaurant.name} (Code: ${reward.code}) is still waiting for you. Use it within the next 7 days! Pass: ${passUrl}`;
 
   const [sms, email] = await Promise.all([
     sendSmsOrWhatsapp(customer.phone, textBody, restaurant.twilio_sender_number),
     sendEmail({
       to: customer.email,
       fromName: restaurant.sender_name || restaurant.name,
-      subject: `Reminder: Your FREE appetizer at ${restaurant.name} expires in 7 days`,
+      subject: `Reminder: Your welcome gift at ${restaurant.name} expires in 7 days`,
       text: textBody,
       html: buildEmailHtml({
         restaurantName: restaurant.name,
         primaryColor: restaurant.brand_primary_color,
         headline: `Hey ${firstName}, your reward is waiting!`,
         bodyLines: [
-          `Don't forget—your FREE appetizer at ${restaurant.name} is still waiting for you.`,
+          `Don't forget—your welcome reward at ${restaurant.name} is still waiting for you.`,
           `Use your code within the next 7 days before it expires.`,
         ],
         code: reward.code,
@@ -340,14 +340,14 @@ export async function sendFeedbackRequestNotifications({
 }): Promise<NotificationResult> {
   const firstName = customer.full_name.split(' ')[0] || customer.full_name;
   const feedbackUrl = `${passUrl}?rate=1`;
-  const textBody = `Hi ${firstName}, thanks for dining with ${restaurant.name}! Tap here to rate your experience in 10 seconds: ${feedbackUrl}`;
+  const textBody = `Hi ${firstName}, thanks for visiting ${restaurant.name}! Tap here to rate your experience in 10 seconds: ${feedbackUrl}`;
 
   const [sms, email] = await Promise.all([
     sendSmsOrWhatsapp(customer.phone, textBody, restaurant.twilio_sender_number),
     sendEmail({
       to: customer.email,
       fromName: restaurant.sender_name || restaurant.name,
-      subject: `How was your meal at ${restaurant.name}?`,
+      subject: `How was your visit at ${restaurant.name}?`,
       text: textBody,
       html: buildEmailHtml({
         restaurantName: restaurant.name,
@@ -421,7 +421,7 @@ export async function sendPostRedemptionReferralNotifications({
   referralUrl: string;
 }): Promise<NotificationResult> {
   const firstName = customer.full_name.split(' ')[0] || customer.full_name;
-  const textBody = `Thanks for visiting ${restaurant.name}, ${firstName}! Share this link with a friend—when they visit, you BOTH get 20% off your next meal: ${referralUrl}`;
+  const textBody = `Thanks for visiting ${restaurant.name}, ${firstName}! Share this link with a friend—when they visit, you BOTH get 20% off your next visit: ${referralUrl}`;
 
   const [sms, email] = await Promise.all([
     sendSmsOrWhatsapp(customer.phone, textBody, restaurant.twilio_sender_number),
@@ -433,10 +433,10 @@ export async function sendPostRedemptionReferralNotifications({
       html: buildEmailHtml({
         restaurantName: restaurant.name,
         primaryColor: restaurant.brand_primary_color,
-        headline: `Thanks for dining with us, ${firstName}!`,
+        headline: `Thanks for visiting us, ${firstName}!`,
         bodyLines: [
           `You earned +50 loyalty points on your visit today (Balance: ${customer.loyalty_points} pts).`,
-          `Share your personal invite link with a friend—when they visit, you BOTH get 20% off your next meal!`,
+          `Share your personal invite link with a friend—when they visit, you BOTH get 20% off your next visit!`,
         ],
         ctaLabel: 'Share My Invite Link',
         ctaUrl: referralUrl,

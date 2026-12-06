@@ -12,13 +12,19 @@ const DynamicLottie = dynamic(
   { ssr: false }
 ) as React.ComponentType<LottieProps>;
 
-export type LottieAnimationName = 'qr-spark' | 'step-scan' | 'step-wheel' | 'step-star';
+export type LottieAnimationName =
+  | 'qr-spark'
+  | 'step-scan'
+  | 'step-wheel'
+  | 'step-star'
+  | 'qr-phone-scan';
 
-const ANIMATION_MAP: Record<LottieAnimationName, object> = {
+const ANIMATION_MAP: Record<LottieAnimationName, string | object> = {
   'qr-spark': qrSparkAnimation,
   'step-scan': stepScanAnimation,
   'step-wheel': stepWheelAnimation,
   'step-star': stepStarAnimation,
+  'qr-phone-scan': '/lottie/qr-phone-scan.json',
 };
 
 interface LottieBadgeProps {

@@ -99,9 +99,9 @@ export function AnalyticsOverview({
       {/* Quick Portal Links */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
         <div>
-          <h2 className="text-sm font-bold text-stone-900">Live Restaurant Portals</h2>
+          <h2 className="text-sm font-bold text-stone-900">Live Customer &amp; Staff Portals</h2>
           <p className="text-xs text-stone-500">
-            Test your customer table QR flow or open the staff redemption terminal.
+            Test your customer counter/chair/table QR flow or open the staff redemption terminal.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -158,7 +158,7 @@ export function AnalyticsOverview({
                 7-Day Guest Engagement
               </h3>
               <p className="text-xs text-stone-500">
-                Daily table QR scans compared to redeemed rewards
+                Daily QR scans compared to redeemed rewards
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs font-semibold text-stone-600">

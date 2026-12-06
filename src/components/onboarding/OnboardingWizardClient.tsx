@@ -38,43 +38,212 @@ interface WizardMenuItem {
   ingredients: string;
 }
 
-const DEFAULT_PRIZES: WizardPrize[] = [
-  { label: 'Free Soft Drink', color: '#10B981', probability_weight: 40 },
-  { label: 'Free Appetizer', color: '#3B82F6', probability_weight: 30 },
-  { label: '15% OFF Next Visit', color: '#EA580C', probability_weight: 20 },
-  { label: 'Free Tiramisu Dessert', color: '#EC4899', probability_weight: 10 },
+type BusinessType =
+  | 'barber'
+  | 'restaurant'
+  | 'gym'
+  | 'clinic'
+  | 'retail'
+  | 'other';
+
+const BUSINESS_TYPES: { id: BusinessType; label: string; samplePlaceholder: string; slugHint: string }[] = [
+  { id: 'barber', label: 'Barbershop / Salon', samplePlaceholder: 'Maison Trim & Co.', slugHint: 'maison-trim' },
+  { id: 'restaurant', label: 'Restaurant / Café', samplePlaceholder: 'Trattoria Maestrale', slugHint: 'bistro-maestrale' },
+  { id: 'gym', label: 'Fitness / Gym', samplePlaceholder: 'PulseForm Studio', slugHint: 'pulseform-studio' },
+  { id: 'clinic', label: 'Clinic / Healthcare', samplePlaceholder: 'Lumina Skin Clinic', slugHint: 'lumina-clinic' },
+  { id: 'retail', label: 'Retail / Shop', samplePlaceholder: 'Veloce Concept Store', slugHint: 'veloce-store' },
+  { id: 'other', label: 'Other Local Business', samplePlaceholder: 'Avenue Studio', slugHint: 'avenue-studio' },
 ];
 
-const SAMPLE_MENU_ITEMS: WizardMenuItem[] = [
-  {
-    category: 'Appetizers',
-    name: 'Bruschetta al Pomodoro',
-    description: 'Toasted sourdough topped with vine tomatoes, garlic, basil, and olive oil.',
-    price: 9.5,
-    ingredients: 'sourdough, tomatoes, garlic, basil, olive oil',
-  },
-  {
-    category: 'Main',
-    name: 'Truffle Tagliatelle',
-    description: 'Fresh egg ribbon pasta in black truffle cream and aged parmigiano.',
-    price: 21.0,
-    ingredients: 'pasta, black truffle, cream, parmesan, butter',
-  },
-  {
-    category: 'Desserts',
-    name: 'Classic Tiramisu',
-    description: 'Espresso-soaked ladyfingers layered with whipped mascarpone cream.',
-    price: 8.5,
-    ingredients: 'mascarpone, espresso, eggs, sugar, cocoa',
-  },
-  {
-    category: 'Drinks',
-    name: 'Blood Orange Spritz',
-    description: 'Sparkling Sicilian blood orange mocktail with rosemary sprig.',
-    price: 7.0,
-    ingredients: 'blood orange juice, sparkling water, rosemary',
-  },
+const DEFAULT_PRIZES: WizardPrize[] = [
+  { label: 'Complimentary Drink', color: '#10B981', probability_weight: 40 },
+  { label: 'Free Express Add-On', color: '#3B82F6', probability_weight: 30 },
+  { label: '15% OFF Next Visit', color: '#EA580C', probability_weight: 20 },
+  { label: 'VIP Mystery Gift', color: '#EC4899', probability_weight: 10 },
 ];
+
+const SAMPLE_ITEMS_BY_TYPE: Record<BusinessType, WizardMenuItem[]> = {
+  barber: [
+    {
+      category: 'Cuts',
+      name: 'Signature Skin Fade & Style',
+      description: 'Precision scissor & clipper cut with straight-razor finish and warm towel.',
+      price: 38,
+      ingredients: 'cut, hot towel, neck shave, styling clay',
+    },
+    {
+      category: 'Beard',
+      name: 'Beard Sculpt & Hot Towel',
+      description: 'Hot eucalyptus steam towel, razor line-up, and cedarwood beard oil.',
+      price: 26,
+      ingredients: 'eucalyptus towel, razor line-up, beard oil',
+    },
+    {
+      category: 'Retail',
+      name: 'Matte Texture Styling Clay',
+      description: 'Strong-hold natural matte finish formulated without parabens.',
+      price: 24,
+      ingredients: 'kaolin clay, beeswax, essential oils',
+    },
+    {
+      category: 'Refreshments',
+      name: 'Artisan Double Espresso',
+      description: 'Freshly pulled single-origin espresso served at your chair.',
+      price: 4,
+      ingredients: 'arabica espresso',
+    },
+  ],
+  restaurant: [
+    {
+      category: 'Appetizers',
+      name: 'Bruschetta al Pomodoro',
+      description: 'Toasted sourdough topped with vine tomatoes, garlic, basil, and olive oil.',
+      price: 9.5,
+      ingredients: 'sourdough, tomatoes, garlic, basil, olive oil',
+    },
+    {
+      category: 'Main',
+      name: 'Truffle Tagliatelle',
+      description: 'Fresh egg ribbon pasta in black truffle cream and aged parmigiano.',
+      price: 21.0,
+      ingredients: 'pasta, black truffle, cream, parmesan, butter',
+    },
+    {
+      category: 'Desserts',
+      name: 'Classic Tiramisu',
+      description: 'Espresso-soaked ladyfingers layered with whipped mascarpone cream.',
+      price: 8.5,
+      ingredients: 'mascarpone, espresso, eggs, sugar, cocoa',
+    },
+    {
+      category: 'Drinks',
+      name: 'Blood Orange Spritz',
+      description: 'Sparkling Sicilian blood orange mocktail with rosemary sprig.',
+      price: 7.0,
+      ingredients: 'blood orange juice, sparkling water, rosemary',
+    },
+  ],
+  gym: [
+    {
+      category: 'Coaching',
+      name: '1-on-1 Personal Training Session',
+      description: '50-minute custom strength, mobility, and body-composition coaching.',
+      price: 65,
+      ingredients: '50-min coaching, movement screen, program tracking',
+    },
+    {
+      category: 'Classes',
+      name: 'Signature HIIT & Conditioning',
+      description: 'High-energy 45-minute coached circuit with heart-rate recovery zones.',
+      price: 24,
+      ingredients: '45-min coached class, chilled eucalyptus towel',
+    },
+    {
+      category: 'Recovery',
+      name: 'Whey Isolate Protein Shake',
+      description: 'Velvety cacao & banana recovery blend with 32g grass-fed protein.',
+      price: 8.5,
+      ingredients: 'whey isolate, cacao, banana, almond milk',
+    },
+    {
+      category: 'Passes',
+      name: 'Weekend Recovery Lounge Pass',
+      description: 'Access to infrared sauna, cold plunge, and percussion therapy.',
+      price: 30,
+      ingredients: 'sauna, cold plunge, massage gun',
+    },
+  ],
+  clinic: [
+    {
+      category: 'Treatments',
+      name: 'HydraFacial Glow Session',
+      description: 'Deep pore extraction, lymphatic drainage, and peptide hydration infusion.',
+      price: 120,
+      ingredients: 'hyaluronic acid, peptides, gentle exfoliation',
+    },
+    {
+      category: 'Consults',
+      name: '3D Skin & Wellness Assessment',
+      description: 'Full skin barrier imaging and personalized treatment roadmap.',
+      price: 45,
+      ingredients: 'skin imaging, specialist consult, custom plan',
+    },
+    {
+      category: 'Add-Ons',
+      name: 'Red LED Collagen Therapy',
+      description: '20-minute calming medical-grade red & near-infrared light session.',
+      price: 35,
+      ingredients: 'red LED 633nm, calming mist',
+    },
+    {
+      category: 'Skincare',
+      name: 'Barrier Defense SPF 50 Serum',
+      description: 'Featherlight zinc & niacinamide daily sun protection (no white cast).',
+      price: 42,
+      ingredients: 'zinc oxide, niacinamide, ceramides',
+    },
+  ],
+  retail: [
+    {
+      category: 'Best Sellers',
+      name: 'Signature Discovery Gift Box',
+      description: 'Curated set of three full-size house favorites wrapped ready to gift.',
+      price: 55,
+      ingredients: 'gift packaging, card note, travel pouch',
+    },
+    {
+      category: 'Apparel',
+      name: 'Heavyweight Studio Canvas Tote',
+      description: 'Reinforced 16oz organic cotton everyday tote with interior pocket.',
+      price: 28,
+      ingredients: '100% organic cotton',
+    },
+    {
+      category: 'Care',
+      name: 'Botanical Room & Linen Mist',
+      description: 'Bergamot, cedarwood, and vetiver blend in refillable amber glass.',
+      price: 22,
+      ingredients: 'bergamot, cedarwood, vetiver',
+    },
+    {
+      category: 'VIP Perks',
+      name: 'Gift Wrapping & Express Pickup',
+      description: 'Complimentary same-day counter hold and embossed ribbon finish.',
+      price: 0,
+      ingredients: 'embossed ribbon, gift tag',
+    },
+  ],
+  other: [
+    {
+      category: 'Services',
+      name: 'Signature Express Package',
+      description: 'Our most popular customer experience completed in 30 minutes.',
+      price: 35,
+      ingredients: 'priority check-in, personalized service',
+    },
+    {
+      category: 'Featured',
+      name: 'VIP Full Experience',
+      description: 'Complete service session with complimentary upgrade and follow-up.',
+      price: 75,
+      ingredients: 'full session, priority slot, gift pass',
+    },
+    {
+      category: 'Add-Ons',
+      name: 'Starter Care Kit',
+      description: 'Take-home essentials curated by our team for longer-lasting results.',
+      price: 20,
+      ingredients: 'travel kit, care guide',
+    },
+    {
+      category: 'Perks',
+      name: 'Bring-a-Friend Welcome Pass',
+      description: 'Shareable VIP invite with 20% off for both you and a friend.',
+      price: 0,
+      ingredients: 'referral pass',
+    },
+  ],
+};
 
 function toSlug(raw: string): string {
   return raw
@@ -95,6 +264,7 @@ export function OnboardingWizardClient({
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Step 1: Brand & Imagery
+  const [businessType, setBusinessType] = useState<BusinessType>('barber');
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -114,12 +284,12 @@ export function OnboardingWizardClient({
   );
   const [prizes, setPrizes] = useState<WizardPrize[]>(DEFAULT_PRIZES);
 
-  // Step 3: Staff PIN & Starter Menu
+  // Step 3: Staff PIN & Starter Services / Menu Items
   const [staffPin, setStaffPin] = useState('1234');
   const [menuItems, setMenuItems] = useState<WizardMenuItem[]>([]);
-  const [newDishCategory, setNewDishCategory] = useState('Main');
+  const [newDishCategory, setNewDishCategory] = useState('Featured');
   const [newDishName, setNewDishName] = useState('');
-  const [newDishPrice, setNewDishPrice] = useState('16');
+  const [newDishPrice, setNewDishPrice] = useState('25');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +384,7 @@ export function OnboardingWizardClient({
     setError(null);
     const cleanedSlug = toSlug(slug);
     if (name.trim().length < 2 || cleanedSlug.length < 2) {
-      setError('Please enter your restaurant name and a valid URL slug.');
+      setError('Please enter your business name and a valid URL slug.');
       setStep(1);
       return;
     }
@@ -259,10 +429,11 @@ export function OnboardingWizardClient({
     }
   }
 
+  const activeBusinessMeta = BUSINESS_TYPES.find((b) => b.id === businessType) ?? BUSINESS_TYPES[0];
   const stepsMeta = [
-    { id: 1 as const, label: 'Brand & URL', icon: Shop },
+    { id: 1 as const, label: 'Business & URL', icon: Shop },
     { id: 2 as const, label: 'Wheel & Reviews', icon: Gift },
-    { id: 3 as const, label: 'PIN & Menu', icon: Reserve },
+    { id: 3 as const, label: 'PIN & Items', icon: Reserve },
   ];
 
   return (
@@ -274,7 +445,7 @@ export function OnboardingWizardClient({
             <div>
               <p className="text-sm font-black tracking-tight">VisitLoop Setup</p>
               <p className="text-[11px] text-stone-400">
-                1 / 1 Restaurant Slot Ready · {userEmail}
+                1 / 1 Business Slot Ready · {userEmail}
               </p>
             </div>
           </div>
@@ -288,7 +459,7 @@ export function OnboardingWizardClient({
         {checkoutSuccess && (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-xs font-bold text-emerald-900 flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            Payment confirmed via Stripe! Complete the 3 quick steps below to launch your restaurant dashboard.
+            Payment confirmed via Stripe! Complete the 3 quick steps below to launch your VisitLoop dashboard.
           </div>
         )}
 
@@ -359,17 +530,43 @@ export function OnboardingWizardClient({
               >
                 <div>
                   <h2 className="text-xl font-black text-stone-900">
-                    1. Name your restaurant &amp; claim your QR URL
+                    1. Name your business &amp; claim your QR URL
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    Your account includes 1 dedicated restaurant hub with custom cover and logo.
+                    Your account includes 1 dedicated VisitLoop hub for your counter, chair, or table QR codes.
                   </p>
+                </div>
+
+                {/* Business Type Selector */}
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-2">
+                    Business Type *
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {BUSINESS_TYPES.map((bt) => {
+                      const selected = businessType === bt.id;
+                      return (
+                        <button
+                          key={bt.id}
+                          type="button"
+                          onClick={() => setBusinessType(bt.id)}
+                          className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+                            selected
+                              ? 'border-[#EA580C] bg-orange-50 text-[#EA580C] shadow-2xs'
+                              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
+                          }`}
+                        >
+                          {bt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Restaurant Name *
+                      Business Name *
                     </label>
                     <input
                       type="text"
@@ -379,14 +576,14 @@ export function OnboardingWizardClient({
                         setName(val);
                         if (!slugManuallyEdited) setSlug(toSlug(val));
                       }}
-                      placeholder="Bistro Maestrale"
+                      placeholder={activeBusinessMeta.samplePlaceholder}
                       className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm focus:border-[#EA580C] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Public Menu URL Slug *
+                      Public VisitLoop URL Slug *
                     </label>
                     <input
                       type="text"
@@ -395,7 +592,7 @@ export function OnboardingWizardClient({
                         setSlugManuallyEdited(true);
                         setSlug(toSlug(e.target.value));
                       }}
-                      placeholder="bistro-maestrale"
+                      placeholder={activeBusinessMeta.slugHint}
                       className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-mono focus:border-[#EA580C] focus:outline-none"
                     />
                     {slugStatus !== 'idle' && (
@@ -670,7 +867,7 @@ export function OnboardingWizardClient({
                     onClick={() => setStep(3)}
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-6 py-3 text-sm font-black text-white hover:bg-[#EA580C] transition"
                   >
-                    Next: Staff PIN &amp; Menu
+                    Next: Staff PIN &amp; Services / Menu
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -688,10 +885,10 @@ export function OnboardingWizardClient({
               >
                 <div>
                   <h2 className="text-xl font-black text-stone-900">
-                    3. Set Your 4-Digit Staff PIN &amp; Starter Menu
+                    3. Set Your 4-Digit Staff PIN &amp; Starter Services or Menu Items
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    Servers use this PIN to redeem guest gifts cleanly in 2 seconds.
+                    Team members use this PIN at the counter, chair, or table to redeem rewards in 2 seconds.
                   </p>
                 </div>
 
@@ -709,24 +906,24 @@ export function OnboardingWizardClient({
                   />
                 </div>
 
-                {/* Menu Seeder */}
+                {/* Services or Menu Seeder */}
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-extrabold text-stone-900">
-                        Starter Menu Items ({menuItems.length})
+                        Starter Services or Menu Items ({menuItems.length})
                       </p>
                       <p className="text-[11px] text-stone-500">
-                        You can edit, upload photos, or import CSV inside Dashboard later.
+                        Presets adapt to {activeBusinessMeta.label}. Edit, upload photos, or import CSV later.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setMenuItems(SAMPLE_MENU_ITEMS)}
+                      onClick={() => setMenuItems(SAMPLE_ITEMS_BY_TYPE[businessType])}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-black text-amber-900 hover:bg-amber-200 transition"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      1-Click Load Sample Menu
+                      1-Click Load {activeBusinessMeta.label.split(' ')[0]} Presets
                     </button>
                   </div>
 
@@ -737,7 +934,7 @@ export function OnboardingWizardClient({
                       onChange={(e) => setNewDishCategory(e.target.value)}
                       className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold"
                     >
-                      {['Appetizers', 'Main', 'Desserts', 'Drinks'].map((c) => (
+                      {['Featured', 'Services', 'Main', 'Add-Ons', 'Drinks', 'Retail'].map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -747,7 +944,7 @@ export function OnboardingWizardClient({
                       type="text"
                       value={newDishName}
                       onChange={(e) => setNewDishName(e.target.value)}
-                      placeholder="Dish name (e.g. Margherita Pizza)"
+                      placeholder="Service or item name (e.g. Signature Cut)"
                       className="flex-1 min-w-[160px] rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
                     />
                     <input
@@ -814,11 +1011,11 @@ export function OnboardingWizardClient({
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Creating Restaurant...
+                        Creating Business...
                       </>
                     ) : (
                       <>
-                        Launch My Restaurant
+                        Launch My Business
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}

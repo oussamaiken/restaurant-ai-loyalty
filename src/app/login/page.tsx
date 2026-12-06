@@ -73,7 +73,7 @@ export default function OwnerLoginPage() {
             {mode === 'signin' ? 'Restaurant Owner Login' : 'Create Owner Account'}
           </h1>
           <p className="text-xs text-stone-500">
-            Manage your AI menu, printable table QR codes, CRM, and loyalty analytics.
+            Manage your AI catalog or menu, printable counter/chair/table QR codes, CRM, and loyalty analytics.
           </p>
         </div>
 

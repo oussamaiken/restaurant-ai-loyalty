@@ -8,7 +8,6 @@ import {
   Gift,
   MagicStar,
   MedalStar,
-  ScanBarcode,
   Sms,
   Star1,
   TickCircle,
@@ -21,6 +20,13 @@ import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
+import {
+  CurvedHandArrow,
+  DoubleUnderline,
+  MarkerCircle,
+  SparkleDoodleBurst,
+  TiltedSticker,
+} from '@/components/HandDrawnAccents';
 
 interface SalesLandingClientProps {
   isAuthenticated: boolean;
@@ -30,52 +36,55 @@ interface SalesLandingClientProps {
 }
 
 const BRAND_TICKER = [
+  'MAESTRALE BARBERS',
+  'ROAST & CRUMB CAFÉ',
+  'APEX STUDIO GYM',
+  'LUMEN SKIN CLINIC',
   'TRATTORIA MAESTRALE',
-  'ROAST & CRUMB',
-  'SMASHHAUS',
-  'OSTERIA VERDE',
-  'BISTRO SOLEIL',
-  'NORI & SAKE',
+  'VELVET CUTS SALON',
   'CASA LIMONE',
-  'COPPER KETTLE',
+  'CORE PILATES',
 ];
 
 const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
-    lottie: 'step-scan' as const,
-    icon: ScanBarcode,
+    lottie: 'qr-phone-scan' as const,
+    customIcon: '/brand/scan-barcode.svg',
+    icon: null,
     iconColor: '#EA580C',
-    title: 'Guest Scans Table QR',
+    title: 'Customer Scans Your QR',
     description:
-      'Diners scan a sleek table card and immediately see your dish photos, allergens, and Spin-the-Wheel gift prompt—no app download required.',
+      'Visitors scan a sleek counter, chair, or table QR card and immediately see your catalog, perks, and Spin-the-Wheel welcome prompt—no app download required.',
   },
   {
     step: '02',
     lottie: 'step-wheel' as const,
+    customIcon: null,
     icon: Gift,
     iconColor: '#FBBF24',
     title: 'Spin & Ask AI Concierge',
     description:
-      'Guests enter their birthday & email to unlock an instant gift while your AI server recommends dishes matched to dietary preferences.',
+      'Guests enter their birthday & email to unlock an instant reward while your AI concierge recommends top services, treatments, or dishes.',
   },
   {
     step: '03',
     lottie: 'step-star' as const,
+    customIcon: null,
     icon: MedalStar,
     iconColor: '#FBBF24',
     title: '5-Star Google Reviews',
     description:
-      '4–5 star ratings route straight to your Google Maps review page; low ratings trigger an instant private alert to the owner.',
+      '4–5 star ratings route straight to your Google Maps review page; lower ratings trigger an instant private alert directly to the business owner.',
   },
 ];
 
 const STARTER_FEATURES = [
-  '1 Full Restaurant Location & Custom /r/[slug] Hub',
-  'Unlimited Table QR Codes & Printable Tent Cards',
-  'Spin-the-Wheel Reward Engine & Digital Guest Pass',
-  'Gemini AI Menu Concierge (Allergen & Pairing Smart)',
-  'Automated SMS & Email Birthday & Expiry Reminders',
+  '1 Full Business Location & Custom /r/[slug] Hub',
+  'Unlimited Counter, Chair & Table QR Printables',
+  'Spin-the-Wheel Reward Engine & Digital VIP Pass',
+  'Gemini AI Concierge (Catalog, Pairing & Allergen Smart)',
+  'Automated SMS & Email Birthday & Visit Reminders',
   '4-Digit Staff PIN Portal & Live Conversion Analytics',
 ];
 
@@ -158,7 +167,7 @@ export function SalesLandingClient({
     ? 'Open Owner Dashboard'
     : hasActiveAccess
       ? 'Finish Setup Wizard'
-      : 'Start My Restaurant';
+      : 'Start My Business';
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 overflow-x-clip">
@@ -171,10 +180,10 @@ export function SalesLandingClient({
                 <Star1 key={s} size={13} variant="Bold" color="#FBBF24" />
               ))}
             </span>
-            <span className="font-bold text-white">4.9/5 Rated by Restaurant Owners</span>
+            <span className="font-bold text-white">4.9/5 Rated by Local Business Owners</span>
             <span className="hidden md:inline text-stone-400">·</span>
             <span className="hidden md:inline text-stone-300">
-              Self-Serve 1-Restaurant SaaS · Setup in 5 Minutes
+              Barbers, Cafés, Salons, Gyms &amp; Clinics · Setup in 5 Minutes
             </span>
           </div>
 
@@ -201,7 +210,7 @@ export function SalesLandingClient({
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
             <Link href="/" className="group transition hover:opacity-95">
-              <VisitLoopLogo tone="on-orange" subtitle="Hospitality Growth Loop" />
+              <VisitLoopLogo tone="on-orange" subtitle="Local Business Growth Loop" />
             </Link>
 
             <nav className="hidden md:flex items-center gap-7 text-xs font-extrabold uppercase tracking-wider text-orange-50">
@@ -245,100 +254,83 @@ export function SalesLandingClient({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              {/* Top Hero Pill + Tilted Sticker Badges */}
+              {/* Top Hero Pill + Tilted Hand-Crafted Sticker Badges */}
               <div className="flex flex-wrap items-center gap-3">
                 <div className="inline-flex items-center gap-3 rounded-2xl border border-white/25 bg-black/20 px-3.5 py-2 backdrop-blur-xs">
-                  <LottieBadge name="qr-spark" className="h-9 w-9" />
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/scan-barcode.svg" alt="QR Loyalty Scan" className="h-6 w-6" />
+                  </div>
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
-                      Built for Restaurants
+                      Built for Local Businesses
                     </p>
                     <p className="text-xs font-bold text-white">
-                      AI Menu Concierge + Spin-to-Win Loyalty
+                      AI Concierge + Spin-to-Win Loyalty
                     </p>
                   </div>
                 </div>
 
-                <motion.span
-                  initial={{ rotate: -4 }}
-                  whileHover={{ rotate: 3, scale: 1.07, y: -2 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 18 }}
-                  className="inline-flex cursor-default items-center rounded-xl border-2 border-[#18181B] bg-[#FAF8F5] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-[3px_3px_0px_#18181B]"
+                <TiltedSticker
+                  tilt={-4}
+                  hoverTilt={3}
+                  bgClass="bg-[#FAF8F5]"
+                  textClass="text-[#18181B]"
                 >
-                  No App Download
-                </motion.span>
+                  NO APP NEEDED
+                </TiltedSticker>
 
-                <motion.span
-                  initial={{ rotate: 3 }}
-                  whileHover={{ rotate: -4, scale: 1.07, y: -2 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 18 }}
-                  className="inline-flex cursor-default items-center rounded-xl border-2 border-[#18181B] bg-[#FDE68A] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-[3px_3px_0px_#18181B]"
+                <TiltedSticker
+                  tilt={3}
+                  hoverTilt={-3}
+                  useBrushFrame
+                  bgClass="bg-[#FDE68A]"
+                  textClass="text-[#18181B]"
                 >
-                  5-Min Setup
-                </motion.span>
+                  5-MIN SETUP
+                </TiltedSticker>
+
+                <TiltedSticker
+                  tilt={-2}
+                  hoverTilt={2}
+                  bgClass="bg-[#18181B]"
+                  textClass="text-amber-300"
+                >
+                  ALL LOCAL BUSINESSES
+                </TiltedSticker>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-black uppercase tracking-tight leading-[1.02]">
-                <span className="block text-white">Boring Menus</span>
-                <span className="block text-stroke-white mt-1">
-                  Cost You{' '}
-                  <span className="relative inline-block pb-2">
-                    <span className="text-stroke-white">Repeat Guests.</span>
-                    {/* Hand-drawn marker underline accent */}
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ scaleX: 0, opacity: 0.7 }}
-                      animate={{ scaleX: 1, opacity: 1 }}
-                      transition={{ duration: 0.65, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      style={{
-                        transformOrigin: 'left center',
-                        backgroundColor: '#FDE68A',
-                        maskImage: 'url(/brand/scribble-underline.svg)',
-                        WebkitMaskImage: 'url(/brand/scribble-underline.svg)',
-                        maskSize: '100% 100%',
-                        WebkitMaskSize: '100% 100%',
-                        maskRepeat: 'no-repeat',
-                        WebkitMaskRepeat: 'no-repeat',
-                      }}
-                      className="pointer-events-none absolute -bottom-1 left-0 right-0 h-4 sm:h-5"
-                    />
-                  </span>
+              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black uppercase tracking-tight leading-[1.04]">
+                <span className="block text-white">First-Time Visitors</span>
+                <span className="block text-stroke-white mt-1.5">
+                  Become{' '}
+                  <MarkerCircle color="#FDE68A">
+                    <span className="text-stroke-white">LOYAL</span>
+                  </MarkerCircle>{' '}
+                  <DoubleUnderline color="#FDE68A">
+                    <span className="text-stroke-white">Regulars.</span>
+                  </DoubleUnderline>
                 </span>
               </h1>
 
               <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
-                Static PDF QR menus waste every table visit. VisitLoop turns each scan into an
-                instant spin-the-wheel welcome reward, an allergen-smart AI waiter, and verified
-                5-star Google reviews.
+                Static QR flyers waste every customer visit. VisitLoop turns each counter, chair,
+                or table scan into an instant Spin-the-Wheel welcome reward, a smart AI concierge,
+                and verified{' '}
+                <DoubleUnderline color="#FDE68A" className="font-extrabold text-white">
+                  5-STAR REVIEWS
+                </DoubleUnderline>
+                .
               </p>
 
               {/* Curved Hand-Drawn Arrow + Primary Brush CTAs */}
               <div className="relative pt-2 space-y-2">
-                <div className="hidden sm:flex items-center gap-2 pl-3 text-[11px] font-black uppercase tracking-wider text-[#FDE68A]">
-                  <svg
-                    viewBox="0 0 92 44"
-                    fill="none"
-                    className="h-9 w-20 shrink-0 text-[#FDE68A]"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M8 7 C28 3, 52 10, 62 34"
-                      stroke="currentColor"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M50 28 L63 36 L69 22"
-                      stroke="currentColor"
-                      strokeWidth="3.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="-rotate-2 rounded-lg bg-black/25 px-2.5 py-0.5 border border-[#FDE68A]/40">
-                    Launch in 5 mins!
-                  </span>
-                </div>
+                <CurvedHandArrow
+                  color="#FDE68A"
+                  direction="down-right"
+                  label="Launch in 5 mins!"
+                  className="hidden sm:inline-flex pl-3"
+                />
 
                 <div className="flex flex-wrap items-center gap-4">
                   {hasRestaurant || hasActiveAccess ? (
@@ -356,7 +348,7 @@ export function SalesLandingClient({
                       variant="dark-white"
                       size="lg"
                     >
-                      Launch Your Restaurant — 40,000 Ft/mo
+                      Start My Business — 40,000 Ft/mo
                       <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                     </BrushButton>
                   )}
@@ -365,7 +357,7 @@ export function SalesLandingClient({
                     href="#showcase"
                     className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
                   >
-                    Explore Live Preview
+                    Explore Industry Playbooks
                   </a>
                 </div>
               </div>
@@ -373,11 +365,11 @@ export function SalesLandingClient({
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  1 Restaurant Per Plan
+                  1 Business Per Plan
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  Guided 3-Step Setup
+                  Counter, Chair or Table QR
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
@@ -422,8 +414,16 @@ export function SalesLandingClient({
                 <span className="text-xs font-extrabold">2.4x Google Reviews</span>
               </motion.div>
 
-              {/* Phone Mockup */}
+              {/* Phone Mockup + Hand-Drawn Sparkle Doodles */}
               <div className="relative w-full max-w-[340px]">
+                <SparkleDoodleBurst
+                  color="#FDE68A"
+                  className="hidden sm:block absolute -top-9 -right-8 h-20 w-20 z-10"
+                />
+                <SparkleDoodleBurst
+                  color="#FAF8F5"
+                  className="hidden sm:block absolute -bottom-7 -left-8 h-16 w-16 z-10"
+                />
                 <div className="rounded-[44px] border-[10px] border-[#18181B] bg-stone-50 shadow-2xl overflow-hidden text-stone-900">
                   <div className="flex justify-center bg-white pt-2 pb-1">
                     <div className="h-1.5 w-20 rounded-full bg-stone-200" />
@@ -547,10 +547,10 @@ export function SalesLandingClient({
 
                           <p className="truncate text-xs font-extrabold text-stone-900 mt-0.5">
                             {isSpinning
-                              ? 'Choosing your table prize...'
+                              ? 'Choosing your instant prize...'
                               : wonPrize
                                 ? wonPrize.label
-                                : 'Win a Free Dessert or 15% Off!'}
+                                : 'Win a Free Reward or 15% Off!'}
                           </p>
                           <p className="font-mono text-[11px] font-bold text-stone-500">
                             {isSpinning
@@ -604,27 +604,14 @@ export function SalesLandingClient({
         <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
       </div>
 
-      {/* 3. Hand-Drawn Cream Band: Restaurant Logo Ticker Strip */}
+      {/* 3. Hand-Drawn Cream Band: Local Brand Logo Ticker Strip */}
       <section className="bg-[#FAF8F5] py-10 space-y-6">
         <div className="mx-auto max-w-7xl px-4 text-center">
           <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900">
-            Trusted By Modern{' '}
-            <span className="relative inline-block px-4 py-1.5">
-              <span className="text-stroke-orange">Hospitality Teams</span>
-              <span
-                aria-hidden="true"
-                style={{
-                  backgroundColor: '#EA580C',
-                  maskImage: 'url(/brand/scribble-oval.svg)',
-                  WebkitMaskImage: 'url(/brand/scribble-oval.svg)',
-                  maskSize: '100% 100%',
-                  WebkitMaskSize: '100% 100%',
-                  maskRepeat: 'no-repeat',
-                  WebkitMaskRepeat: 'no-repeat',
-                }}
-                className="pointer-events-none absolute -inset-1 opacity-75"
-              />
-            </span>
+            Trusted By Growing{' '}
+            <MarkerCircle color="#EA580C">
+              <span className="text-stroke-orange">Local Businesses</span>
+            </MarkerCircle>
           </h2>
         </div>
 
@@ -660,8 +647,13 @@ export function SalesLandingClient({
               How It Works
             </span>
             <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
-              Three Steps From Table Scan{' '}
-              <span className="block text-stroke-white mt-1">To Loyal VIP Regular</span>
+              Three Steps From QR Scan{' '}
+              <span className="block mt-2">
+                <span className="text-stroke-white">To Loyal </span>
+                <DoubleUnderline color="#EA580C">
+                  <span className="text-stroke-white">VIP REGULAR</span>
+                </DoubleUnderline>
+              </span>
             </h2>
           </motion.div>
 
@@ -683,7 +675,12 @@ export function SalesLandingClient({
                     </div>
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 border border-white/10">
-                        <StepIcon size={20} variant="Bulk" color={item.iconColor} />
+                        {item.customIcon ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.customIcon} alt={item.title} className="h-5 w-5" />
+                        ) : StepIcon ? (
+                          <StepIcon size={20} variant="Bulk" color={item.iconColor} />
+                        ) : null}
                       </div>
                       <span className="text-3xl font-black text-stroke-white opacity-70">
                         {item.step}
@@ -701,63 +698,54 @@ export function SalesLandingClient({
         </div>
       </section>
 
-      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#EA580C]" flip />
 
-      {/* 5. Warm Cream Section: Interactive Swiper Use Case Carousel */}
-      <section id="showcase" className="bg-[#FAF8F5] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45 }}
-            className="max-w-3xl space-y-2"
-          >
-            <span className="text-xs font-black uppercase tracking-widest text-[#EA580C]">
-              Interactive Showcase
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-stone-900 leading-none">
-              Built For Every{' '}
-              <span className="text-stroke-ink">Dining Concept</span>
-            </h2>
-            <p className="text-sm sm:text-base text-stone-600 pt-1">
-              Swipe through live hospitality playbooks and toggle between Spin-the-Wheel gifts, AI
-              concierge pairing, and Google Review conversion.
-            </p>
-          </motion.div>
-
-          <ShowcaseCarousel />
-        </div>
+      {/* 5. Full-Bleed #EA580C Orange Brain Bakery Showcase */}
+      <section id="showcase">
+        <ShowcaseCarousel />
       </section>
 
-      <BrushDivider fillColor="#EA580C" bgClass="bg-[#FAF8F5]" />
+      <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
 
       {/* 6. Transparent SaaS Pricing Section (#pricing) */}
-      <section id="pricing" className="bg-[#EA580C] text-white py-16 sm:py-24">
+      <section id="pricing" className="bg-[#FAF8F5] text-stone-900 py-16 sm:py-24">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
           <div className="text-center space-y-4">
-            <span className="inline-flex rounded-full bg-[#18181B] px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
-              Simple Self-Serve SaaS Pricing
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <span className="inline-flex rounded-full bg-[#18181B] px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
+                Simple Self-Serve SaaS Pricing
+              </span>
+              <TiltedSticker
+                tilt={3}
+                hoverTilt={-3}
+                useBrushFrame
+                bgClass="bg-[#EA580C]"
+                textClass="text-white"
+              >
+                ZERO COMMISSIONS
+              </TiltedSticker>
+            </div>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-[#18181B]">
               One Flat Plan.{' '}
-              <span className="text-stroke-white">Every Growth Tool Included.</span>
+              <DoubleUnderline color="#EA580C">
+                <span className="text-stroke-orange">Every Growth Tool Included.</span>
+              </DoubleUnderline>
             </h2>
-            <p className="text-sm sm:text-base text-orange-100 max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
               Start immediately via Stripe Checkout, unlock your 3-step setup wizard, and publish
-              table QR codes for your restaurant in minutes.
+              counter, chair, or table QR codes in minutes.
             </p>
 
             {/* Billing Interval Pill Toggle + Hand-Drawn Arrow Accent */}
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <div className="inline-flex items-center rounded-full bg-[#18181B]/30 p-1.5 border border-white/20">
+              <div className="inline-flex items-center rounded-full bg-stone-200/80 p-1.5 border border-stone-300">
                 <button
                   type="button"
                   onClick={() => setPricingInterval('monthly')}
                   className={`rounded-full px-5 py-2 text-xs font-black transition ${
                     pricingInterval === 'monthly'
-                      ? 'bg-white text-[#18181B] shadow-sm'
-                      : 'text-white hover:text-amber-200'
+                      ? 'bg-[#18181B] text-white shadow-sm'
+                      : 'text-stone-700 hover:text-stone-950'
                   }`}
                 >
                   Monthly
@@ -767,28 +755,20 @@ export function SalesLandingClient({
                   onClick={() => setPricingInterval('quarterly')}
                   className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
                     pricingInterval === 'quarterly'
-                      ? 'bg-white text-[#18181B] shadow-sm'
-                      : 'text-white hover:text-amber-200'
+                      ? 'bg-[#18181B] text-white shadow-sm'
+                      : 'text-stone-700 hover:text-stone-950'
                   }`}
                 >
                   3 Months
-                  <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] text-white">
+                  <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
                     Save 20,000 Ft
                   </span>
                 </button>
               </div>
-              <span
-                aria-hidden="true"
-                style={{
-                  backgroundColor: '#FDE68A',
-                  maskImage: 'url(/brand/scribble-arrow.svg)',
-                  WebkitMaskImage: 'url(/brand/scribble-arrow.svg)',
-                  maskSize: '100% 100%',
-                  WebkitMaskSize: '100% 100%',
-                  maskRepeat: 'no-repeat',
-                  WebkitMaskRepeat: 'no-repeat',
-                }}
-                className="hidden sm:inline-block h-5 w-16 rotate-180 opacity-90"
+              <CurvedHandArrow
+                color="#EA580C"
+                direction="down-left"
+                className="hidden sm:inline-flex"
               />
             </div>
           </div>
@@ -797,11 +777,15 @@ export function SalesLandingClient({
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            className="rounded-[36px] bg-[#FAF8F5] text-stone-900 p-8 sm:p-10 shadow-2xl border-4 border-[#18181B] grid grid-cols-1 gap-8 lg:grid-cols-12 items-center"
+            className="relative rounded-[36px] bg-white text-stone-900 p-8 sm:p-10 shadow-2xl border-4 border-[#18181B] grid grid-cols-1 gap-8 lg:grid-cols-12 items-center"
           >
+            <SparkleDoodleBurst
+              color="#EA580C"
+              className="hidden lg:block absolute -top-10 -right-8 h-20 w-20 z-10"
+            />
             <div className="lg:col-span-6 space-y-5">
               <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-3.5 py-1 text-xs font-black text-[#EA580C] uppercase tracking-wider">
-                Starter Plan · 1 Restaurant Location
+                Starter Plan · 1 Business Location
               </div>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#18181B]">
@@ -812,8 +796,9 @@ export function SalesLandingClient({
                 </span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
-                Everything needed for one independent restaurant, café, or bistro to capture table
-                guests, answer dietary questions automatically, and bring diners back.
+                Everything needed for one local business—barbershop, salon, café, restaurant,
+                gym, or clinic—to capture guests, answer questions automatically, and bring VIPs
+                back.
               </p>
 
               {hasRestaurant || hasActiveAccess ? (
@@ -835,13 +820,13 @@ export function SalesLandingClient({
                   size="lg"
                   className="w-full sm:w-auto"
                 >
-                  Start My Restaurant
+                  Start My Business
                   <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                 </BrushButton>
               )}
             </div>
 
-            <div className="lg:col-span-6 rounded-3xl bg-white border border-stone-200 p-6 space-y-3.5">
+            <div className="lg:col-span-6 rounded-3xl bg-[#FAF8F5] border border-stone-200 p-6 space-y-3.5">
               <p className="text-xs font-black uppercase tracking-widest text-stone-400">
                 Included With Your Account
               </p>
@@ -860,8 +845,10 @@ export function SalesLandingClient({
         </div>
       </section>
 
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
+
       {/* Footer */}
-      <footer className="bg-[#18181B] text-stone-400 border-t border-white/10">
+      <footer className="bg-[#18181B] text-stone-400">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <VisitLoopLogo tone="on-dark" />
           <div className="flex flex-wrap items-center gap-6 font-semibold">
@@ -879,7 +866,7 @@ export function SalesLandingClient({
             </Link>
           </div>
           <p className="text-[11px] text-stone-500">
-            1-Restaurant Hospitality Loyalty &amp; AI Concierge SaaS
+            All-in-One Local Business Loyalty &amp; AI Concierge SaaS
           </p>
         </div>
       </footer>

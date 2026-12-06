@@ -3,9 +3,9 @@ import { PageTransition } from '@/components/PageTransition';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'VisitLoop — AI Guest Retention & Loyalty Platform for Restaurants',
+  title: 'VisitLoop — AI Customer Retention & Loyalty Platform for Local Businesses',
   description:
-    'Turn every table QR scan into a spin-the-wheel welcome gift, allergen-aware AI menu concierge, Google review booster, and repeat VIP guest.',
+    'Turn every counter, chair, or table QR scan into a spin-the-wheel welcome gift, smart AI assistant, Google review booster, and repeat VIP regular.',
 };
 
 export const viewport: Viewport = {

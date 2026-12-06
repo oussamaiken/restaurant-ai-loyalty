@@ -14,6 +14,12 @@ import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
+import {
+  CurvedHandArrow,
+  DoubleUnderline,
+  SparkleDoodleBurst,
+  TiltedSticker,
+} from '@/components/HandDrawnAccents';
 
 interface PricingPageClientProps {
   isAuthenticated: boolean;
@@ -24,11 +30,11 @@ interface PricingPageClientProps {
 }
 
 const FEATURES = [
-  '1 Dedicated Restaurant Hub (/r/your-restaurant)',
-  'Unlimited Printable Table QR Codes',
-  'Spin-the-Wheel Gift Engine & Digital Guest Pass',
-  'Allergen-Aware Gemini AI Menu Concierge',
-  'Automated SMS & Email Birthday & Promo Reminders',
+  '1 Dedicated Business Hub (/r/your-business)',
+  'Unlimited Printable Counter, Chair & Table QR Codes',
+  'Spin-the-Wheel Gift Engine & Digital VIP Pass',
+  'Smart Gemini AI Menu & Service Concierge',
+  'Automated SMS & Email Birthday & VIP Reminders',
   'Google 4–5★ Review Funnel + Private Manager Alerts',
   '4-Digit Staff PIN Portal & Live Analytics Dashboard',
 ];
@@ -75,15 +81,28 @@ export function PricingPageClient({
         )}
 
         <div className="text-center space-y-4">
-          <span className="inline-flex rounded-full bg-orange-100 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-[#EA580C]">
-            Transparent Single-Location SaaS
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <TiltedSticker tilt={-2} hoverTilt={2} bgClass="bg-amber-200" textClass="text-[#18181B]">
+              ALL LOCAL BUSINESSES
+            </TiltedSticker>
+            <TiltedSticker
+              tilt={2}
+              hoverTilt={-2}
+              useBrushFrame
+              bgClass="bg-[#18181B]"
+              textClass="text-amber-300"
+            >
+              5-MIN SETUP
+            </TiltedSticker>
+          </div>
           <h1 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-[#18181B] leading-none">
             One Plan.{' '}
-            <span className="text-stroke-orange">Zero Commissions.</span>
+            <DoubleUnderline color="#EA580C">
+              <span className="text-stroke-orange">Zero Commissions.</span>
+            </DoubleUnderline>
           </h1>
           <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
-            Launch 1 full restaurant loyalty &amp; AI menu system with predictable flat pricing.
+            Launch 1 complete VisitLoop loyalty, VIP pass &amp; QR growth engine for your business with predictable flat pricing.
             Checkout takes 60 seconds and opens your guided setup wizard immediately.
           </p>
 
@@ -119,11 +138,12 @@ export function PricingPageClient({
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-[32px] border-2 border-[#18181B] bg-white p-8 sm:p-10 shadow-xl grid grid-cols-1 gap-8 md:grid-cols-12 items-center"
+          className="relative rounded-[32px] border-2 border-[#18181B] bg-white p-8 sm:p-10 shadow-xl grid grid-cols-1 gap-8 md:grid-cols-12 items-center"
         >
+          <SparkleDoodleBurst color="#EA580C" className="hidden md:block absolute -top-10 -right-8 h-20 w-20 z-10" />
           <div className="md:col-span-6 space-y-5">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
-              Starter Plan · 1 / 1 Restaurant
+              Starter Plan · 1 Business Location
             </div>
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900">
@@ -134,9 +154,16 @@ export function PricingPageClient({
               </span>
             </div>
             <p className="text-sm text-stone-600 leading-relaxed">
-              Includes full Stripe-managed subscription billing, custom restaurant branding, menu
+              Includes full Stripe-managed subscription billing, custom business branding, catalog &amp; menu
               imagery hosting, and unlimited guest interactions.
             </p>
+
+            <CurvedHandArrow
+              color="#EA580C"
+              direction="down-right"
+              label="GO LIVE IN 5 MINS"
+              className="pl-2 -mb-2"
+            />
 
             {hasRestaurant || hasActiveAccess ? (
               <BrushButton
@@ -157,7 +184,7 @@ export function PricingPageClient({
                 size="lg"
                 className="w-full"
               >
-                Start My Restaurant
+                Start My Business
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </BrushButton>
             )}
@@ -201,7 +228,7 @@ export function PricingPageClient({
               Setup Wizard
             </Link>
           </div>
-          <p className="text-[11px] text-stone-500">1-Restaurant Hospitality SaaS</p>
+          <p className="text-[11px] text-stone-500">VisitLoop · Local Business Loyalty SaaS</p>
         </div>
       </footer>
 

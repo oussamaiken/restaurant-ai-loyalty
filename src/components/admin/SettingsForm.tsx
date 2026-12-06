@@ -205,7 +205,7 @@ export function SettingsForm({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-stone-900">
-            {mode === 'create' ? 'Set Up Your Restaurant' : 'Restaurant & Automation Settings'}
+            {mode === 'create' ? 'Set Up Your Business' : 'Business & Automation Settings'}
           </h2>
           <p className="text-xs text-stone-500">
             Configure branding, Google Review funnel, Staff PIN, and messaging sender details.
@@ -243,9 +243,9 @@ export function SettingsForm({
         />
         <div className="flex-1 min-w-[220px] space-y-2">
           <div>
-            <p className="text-xs font-bold text-stone-800">Restaurant Profile Image / Logo</p>
+            <p className="text-xs font-bold text-stone-800">Business Profile Image / Logo</p>
             <p className="text-[11px] text-stone-500">
-              Shown on your table QR menu, welcome offer, digital VIP pass, and admin header (PNG/JPG/WebP, max 2 MB).
+              Shown on your counter, chair, or table QR hub, welcome offer, digital VIP pass, and admin header (PNG/JPG/WebP, max 2 MB).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

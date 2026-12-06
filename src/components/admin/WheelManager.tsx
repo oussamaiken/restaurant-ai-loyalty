@@ -73,7 +73,7 @@ export function WheelManager({
       onGamificationChange(next);
       setStatusMsg(
         next
-          ? 'Spin-the-Wheel mode enabled for table QR scans.'
+          ? 'Spin-the-Wheel mode enabled for counter, chair, and table QR scans.'
           : 'Static Welcome Offer mode enabled.'
       );
     } catch {

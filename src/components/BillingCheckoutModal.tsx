@@ -92,10 +92,10 @@ export function BillingCheckoutModal({
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
                   <VisitLoopMark className="h-4 w-4" />
-                  VisitLoop · 1 Restaurant Plan
+                  VisitLoop · 1 Business Location
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
-                  Launch Your Restaurant
+                  Launch Your Business
                 </h3>
                 <p className="text-xs text-orange-100 mt-0.5">
                   Instant access to your 3-step setup wizard right after Stripe Checkout.
@@ -191,7 +191,7 @@ export function BillingCheckoutModal({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@yourrestaurant.com"
+                      placeholder="owner@yourbusiness.com"
                       className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#EA580C] focus:outline-none"
                     />
                   </div>
