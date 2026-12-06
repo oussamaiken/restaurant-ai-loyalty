@@ -13,6 +13,7 @@ import {
   TrendUp,
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
@@ -365,33 +366,49 @@ export function SalesLandingClient({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
             >
-              {/* Floating Stat Badge Left */}
+              {/* Floating Painted Stat Badge Left */}
               <motion.div
                 animate={{ y: [0, -7, 0] }}
                 transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                className="hidden sm:flex absolute -left-2 top-14 z-20 items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-stone-900 shadow-2xl border border-stone-100"
+                className="hidden sm:block absolute -left-8 lg:-left-10 top-12 z-20"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100">
-                  <TrendUp size={19} variant="Bulk" color="#047857" />
-                </div>
-                <div>
-                  <p className="text-xs font-black">+38% Repeat Visits</p>
-                  <p className="text-[10px] font-semibold text-stone-500">SMS &amp; Birthday Club</p>
-                </div>
+                <BrushBadge
+                  variant="metric"
+                  brushClassName="text-white drop-shadow-xl"
+                  className="px-9 py-5 text-stone-900"
+                  contentClassName="gap-2.5"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100">
+                    <TrendUp size={19} variant="Bulk" color="#047857" />
+                  </div>
+                  <div className="leading-tight">
+                    <p className="text-xs font-black whitespace-nowrap">+38% Repeat Visits</p>
+                    <p className="text-[10px] font-semibold text-stone-500 whitespace-nowrap">
+                      SMS &amp; Birthday Club
+                    </p>
+                  </div>
+                </BrushBadge>
               </motion.div>
 
-              {/* Floating Review Badge Bottom Right */}
+              {/* Floating Painted Review Badge Bottom Right */}
               <motion.div
                 animate={{ y: [0, 7, 0] }}
                 transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-                className="hidden sm:flex absolute -right-2 bottom-16 z-20 items-center gap-2 rounded-2xl bg-[#18181B] px-4 py-3 text-white shadow-2xl border border-white/15"
+                className="hidden sm:block absolute -right-6 bottom-14 z-20"
               >
-                <div className="flex items-center gap-0.5 text-amber-400">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star1 key={s} size={14} variant="Bold" color="#FBBF24" />
-                  ))}
-                </div>
-                <span className="text-xs font-extrabold">2.4x Google Reviews</span>
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#18181B] drop-shadow-xl"
+                  className="px-8 py-4 text-white"
+                  contentClassName="gap-2"
+                >
+                  <div className="flex items-center gap-0.5 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star1 key={s} size={14} variant="Bold" color="#FBBF24" />
+                    ))}
+                  </div>
+                  <span className="text-xs font-extrabold whitespace-nowrap">2.4x Google Reviews</span>
+                </BrushBadge>
               </motion.div>
 
               {/* Phone Mockup + Hand-Drawn Sparkle Doodles */}
@@ -639,9 +656,14 @@ export function SalesLandingClient({
               transition={{ duration: 0.45 }}
               className="max-w-3xl space-y-3"
             >
-              <span className="inline-flex rounded-full bg-[#EA580C]/20 border border-[#EA580C]/40 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-orange-400">
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C]/20"
+                className="px-7 py-2.5"
+                contentClassName="text-[11px] font-black uppercase tracking-widest text-orange-400"
+              >
                 How It Works
-              </span>
+              </BrushBadge>
               <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
                 Three Steps From QR Scan{' '}
                 <span className="block mt-2">
@@ -705,10 +727,15 @@ export function SalesLandingClient({
                     {item.iconType === 'shield' && <StepReviewShieldIcon className="h-12 w-12" />}
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span className="rounded-full bg-[#EA580C]/15 border border-[#EA580C]/35 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  <div className="flex items-center gap-2">
+                    <BrushBadge
+                      variant="tag"
+                      brushClassName="text-[#EA580C]/25"
+                      className="px-6 py-2"
+                      contentClassName="text-[10px] font-black uppercase tracking-wider text-[#F59E0B] whitespace-nowrap"
+                    >
                       {item.tag}
-                    </span>
+                    </BrushBadge>
                     <span className="text-3xl font-black text-stroke-white opacity-75">
                       {item.step}
                     </span>
@@ -737,10 +764,15 @@ export function SalesLandingClient({
       <section id="pricing" className="bg-[#FAF8F5] text-stone-900 py-16 sm:py-24">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
           <div className="text-center space-y-4">
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <span className="inline-flex rounded-full bg-[#18181B] px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#18181B]"
+                className="px-8 py-2.5"
+                contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
+              >
                 Simple Self-Serve SaaS Pricing
-              </span>
+              </BrushBadge>
               <TiltedSticker
                 tilt={3}
                 hoverTilt={-3}
@@ -810,9 +842,14 @@ export function SalesLandingClient({
               className="hidden lg:block absolute -top-10 -right-8 h-20 w-20 z-10"
             />
             <div className="lg:col-span-6 space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-3.5 py-1 text-xs font-black text-[#EA580C] uppercase tracking-wider">
+              <BrushBadge
+                variant="stroke3"
+                brushClassName="text-[#FDE68A]"
+                className="px-7 py-2.5"
+                contentClassName="text-xs font-black text-[#18181B] uppercase tracking-wider"
+              >
                 Starter Plan · 1 Business Location
-              </div>
+              </BrushBadge>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#18181B]">
                   {pricingInterval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}

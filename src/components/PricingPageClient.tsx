@@ -11,6 +11,7 @@ import {
   TickCircle,
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
@@ -142,9 +143,14 @@ export function PricingPageClient({
         >
           <SparkleDoodleBurst color="#EA580C" className="hidden md:block absolute -top-10 -right-8 h-20 w-20 z-10" />
           <div className="md:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#18181B]"
+              className="px-7 py-2.5"
+              contentClassName="text-[11px] font-black uppercase tracking-wider text-amber-300"
+            >
               Starter Plan · 1 Business Location
-            </div>
+            </BrushBadge>
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900">
                 {interval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}

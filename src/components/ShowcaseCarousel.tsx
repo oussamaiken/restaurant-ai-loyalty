@@ -5,6 +5,7 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperInstance } from 'swiper';
 import { Autoplay, EffectFade, Navigation } from 'swiper/modules';
 import { ArrowLeft2, ArrowRight2, ArrowRight3 } from 'iconsax-reactjs';
+import { BrushBadge } from '@/components/BrushBadge';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 import 'swiper/css/navigation';
@@ -133,9 +134,14 @@ export function ShowcaseCarousel() {
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
         {/* Section Title */}
         <div className="text-center space-y-3">
-          <span className="inline-flex rounded-full bg-[#18181B] px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
+          <BrushBadge
+            variant="eyebrow"
+            brushClassName="text-[#18181B]"
+            className="px-8 py-2.5"
+            contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
+          >
             Live Industry Playbooks
-          </span>
+          </BrushBadge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-white">
             Built For Every{' '}
             <span className="text-stroke-white">Local Business</span>
