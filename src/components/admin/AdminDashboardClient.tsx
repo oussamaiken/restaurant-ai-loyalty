@@ -20,7 +20,9 @@ import {
   type AnalyticsMetrics,
   type DailyChartPoint,
   type GuestActivityItem,
+  type HourlyScanPoint,
   type NegativeFeedbackAlert,
+  type OfferBreakdownPoint,
 } from './AnalyticsOverview';
 import { MenuManager } from './MenuManager';
 import { CrmTable, type CrmCustomerRow } from './CrmTable';
@@ -39,6 +41,8 @@ interface AdminDashboardClientProps {
   initialWheelPrizes: WheelPrize[];
   initialMetrics: AnalyticsMetrics;
   initialDailyChart: DailyChartPoint[];
+  initialHourlyScans?: HourlyScanPoint[];
+  initialOfferBreakdown?: OfferBreakdownPoint[];
   initialRecentActivity: GuestActivityItem[];
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
@@ -56,6 +60,8 @@ export function AdminDashboardClient({
   initialWheelPrizes,
   initialMetrics,
   initialDailyChart,
+  initialHourlyScans = [],
+  initialOfferBreakdown = [],
   initialRecentActivity,
   initialCustomers,
   initialNegativeAlerts,
@@ -257,6 +263,8 @@ export function AdminDashboardClient({
             restaurant={restaurant}
             metrics={metrics}
             dailyChart={initialDailyChart}
+            hourlyScans={initialHourlyScans}
+            offerBreakdown={initialOfferBreakdown}
             recentActivity={initialRecentActivity}
             negativeAlerts={negativeAlerts}
             onSwitchTab={setActiveTab}

@@ -62,6 +62,8 @@ export default async function AdminPage() {
       initialWheelPrizes={wheelPrizes}
       initialMetrics={analytics.metrics}
       initialDailyChart={analytics.dailyChart}
+      initialHourlyScans={analytics.hourlyScans}
+      initialOfferBreakdown={analytics.offerBreakdown}
       initialRecentActivity={analytics.recentActivity}
       initialCustomers={analytics.customers}
       initialNegativeAlerts={analytics.negativeFeedbackAlerts}

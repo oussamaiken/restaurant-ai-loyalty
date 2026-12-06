@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../node_modules/@tremor/react";
 
 :root {
   --background: #faf8f5;
@@ -10,6 +11,57 @@
   --color-foreground: var(--foreground);
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Tremor Light & Dark Tokens harmonized to VisitLoop Cream/Charcoal UI */
+  --color-tremor-brand: #ea580c;
+  --color-tremor-brand-muted: #ffedd5;
+  --color-tremor-brand-subtle: #fed7aa;
+  --color-tremor-brand-emphasis: #c2410c;
+  --color-tremor-brand-inverted: #ffffff;
+  --color-tremor-background: #ffffff;
+  --color-tremor-background-muted: #faf8f5;
+  --color-tremor-background-subtle: #f5f5f4;
+  --color-tremor-background-emphasis: #18181b;
+  --color-tremor-border: #e7e5e4;
+  --color-tremor-ring: #ea580c;
+  --color-tremor-content: #57534e;
+  --color-tremor-content-subtle: #78716c;
+  --color-tremor-content-emphasis: #18181b;
+  --color-tremor-content-strong: #09090b;
+  --color-tremor-content-inverted: #ffffff;
+
+  --color-dark-tremor-brand: #ea580c;
+  --color-dark-tremor-brand-muted: #ffedd5;
+  --color-dark-tremor-brand-subtle: #fed7aa;
+  --color-dark-tremor-brand-emphasis: #c2410c;
+  --color-dark-tremor-brand-inverted: #ffffff;
+  --color-dark-tremor-background: #ffffff;
+  --color-dark-tremor-background-muted: #faf8f5;
+  --color-dark-tremor-background-subtle: #f5f5f4;
+  --color-dark-tremor-background-emphasis: #18181b;
+  --color-dark-tremor-border: #e7e5e4;
+  --color-dark-tremor-ring: #ea580c;
+  --color-dark-tremor-content: #57534e;
+  --color-dark-tremor-content-subtle: #78716c;
+  --color-dark-tremor-content-emphasis: #18181b;
+  --color-dark-tremor-content-strong: #09090b;
+  --color-dark-tremor-content-inverted: #ffffff;
+
+  --shadow-tremor-input: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-tremor-card: 0 1px 3px 0 rgb(24 24 27 / 0.08);
+  --shadow-tremor-dropdown: 0 10px 25px -5px rgb(24 24 27 / 0.14);
+  --radius-tremor-small: 0.5rem;
+  --radius-tremor-default: 0.75rem;
+  --radius-tremor-full: 9999px;
+  --text-tremor-label: 0.75rem;
+  --text-tremor-default: 0.875rem;
+  --text-tremor-title: 1.125rem;
+  --text-tremor-metric: 1.875rem;
+}
+
+.tremor-BarList-bar > div {
+  background-color: color-mix(in srgb, #ea580c 22%, transparent);
+  border-left: 3px solid #ea580c;
 }
 
 body {

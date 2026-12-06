@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { AreaChart, BarChart, BarList, DonutChart, Legend } from '@tremor/react';
 import {
   QrCode,
   Users,
@@ -14,6 +15,9 @@ import {
   Gift,
   CheckCircle2,
   Activity,
+  Clock,
+  Filter,
+  PieChart,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import {
@@ -28,11 +32,65 @@ import type {
   AnalyticsMetrics,
   DailyChartPoint,
   GuestActivityItem,
+  HourlyScanPoint,
   NegativeFeedbackAlert,
+  OfferBreakdownPoint,
 } from '@/lib/analytics';
 import type { Restaurant } from '@/types/database';
 
-export type { AnalyticsMetrics, DailyChartPoint, GuestActivityItem, NegativeFeedbackAlert };
+export type {
+  AnalyticsMetrics,
+  DailyChartPoint,
+  GuestActivityItem,
+  HourlyScanPoint,
+  NegativeFeedbackAlert,
+  OfferBreakdownPoint,
+};
+
+const SAMPLE_METRICS: AnalyticsMetrics = {
+  totalScans: 418,
+  leadsCaptured: 264,
+  totalRewards: 312,
+  redeemedRewards: 146,
+  redemptionRate: 46.8,
+  reviewsGenerated: 68,
+  totalFeedback: 74,
+  referralLeads: 41,
+  referralConversions: 19,
+};
+
+const SAMPLE_7_DAY_DATA = [
+  { date: 'Mon', 'QR Scans': 42, 'Rewards Redeemed': 14 },
+  { date: 'Tue', 'QR Scans': 49, 'Rewards Redeemed': 17 },
+  { date: 'Wed', 'QR Scans': 56, 'Rewards Redeemed': 21 },
+  { date: 'Thu', 'QR Scans': 61, 'Rewards Redeemed': 22 },
+  { date: 'Fri', 'QR Scans': 74, 'Rewards Redeemed': 27 },
+  { date: 'Sat', 'QR Scans': 82, 'Rewards Redeemed': 29 },
+  { date: 'Sun', 'QR Scans': 54, 'Rewards Redeemed': 16 },
+];
+
+const SAMPLE_OFFERS: OfferBreakdownPoint[] = [
+  { name: '15% Off Next Visit', claims: 124 },
+  { name: 'Free Drink / Add-On', claims: 92 },
+  { name: 'VIP Birthday Gift', claims: 58 },
+  { name: 'Express Upgrade', claims: 38 },
+];
+
+const SAMPLE_HOURLY_SCANS: HourlyScanPoint[] = [
+  { hour: '10 AM', 'QR Scans': 18 },
+  { hour: '11 AM', 'QR Scans': 27 },
+  { hour: '12 PM', 'QR Scans': 46 },
+  { hour: '1 PM', 'QR Scans': 52 },
+  { hour: '2 PM', 'QR Scans': 34 },
+  { hour: '3 PM', 'QR Scans': 22 },
+  { hour: '4 PM', 'QR Scans': 25 },
+  { hour: '5 PM', 'QR Scans': 39 },
+  { hour: '6 PM', 'QR Scans': 58 },
+  { hour: '7 PM', 'QR Scans': 64 },
+  { hour: '8 PM', 'QR Scans': 48 },
+  { hour: '9 PM', 'QR Scans': 26 },
+  { hour: '10 PM', 'QR Scans': 11 },
+];
 
 function AnimatedKpiValue({
   value,
@@ -71,6 +129,8 @@ interface AnalyticsOverviewProps {
   restaurant: Restaurant;
   metrics: AnalyticsMetrics;
   dailyChart: DailyChartPoint[];
+  hourlyScans?: HourlyScanPoint[];
+  offerBreakdown?: OfferBreakdownPoint[];
   recentActivity: GuestActivityItem[];
   negativeAlerts: NegativeFeedbackAlert[];
   onSwitchTab: (tab: 'overview' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings') => void;
@@ -80,14 +140,50 @@ export function AnalyticsOverview({
   restaurant,
   metrics,
   dailyChart,
+  hourlyScans = [],
+  offerBreakdown = [],
   recentActivity,
   negativeAlerts,
   onSwitchTab,
 }: AnalyticsOverviewProps) {
+  const [dataMode, setDataMode] = useState<'sample' | 'live'>(
+    metrics.totalScans === 0 ? 'sample' : 'live'
+  );
+
+  const isSample = dataMode === 'sample';
+  const activeMetrics = isSample ? SAMPLE_METRICS : metrics;
+
+  const areaChartData = isSample
+    ? SAMPLE_7_DAY_DATA
+    : dailyChart.map((d) => ({
+        date: d.label.split(',')[0],
+        'QR Scans': d.scans,
+        'Rewards Redeemed': d.redemptions,
+      }));
+
+  const conversionFunnel = [
+    { name: 'QR Scans', value: activeMetrics.totalScans },
+    { name: 'Wheel Spins', value: activeMetrics.totalRewards },
+    { name: 'Rewards Redeemed', value: activeMetrics.redeemedRewards },
+    { name: '5-Star Google Reviews', value: activeMetrics.reviewsGenerated },
+  ];
+
+  const offerChartData = isSample
+    ? SAMPLE_OFFERS
+    : offerBreakdown.length > 0
+      ? offerBreakdown
+      : [{ name: 'No claimed prizes yet', claims: 0 }];
+
+  const hourlyChartData = isSample
+    ? SAMPLE_HOURLY_SCANS
+    : hourlyScans.length > 0
+      ? hourlyScans
+      : SAMPLE_HOURLY_SCANS.map((h) => ({ ...h, 'QR Scans': 0 }));
+
   const cards = [
     {
       label: 'Total QR Scans',
-      numericValue: metrics.totalScans,
+      numericValue: activeMetrics.totalScans,
       isPercent: false,
       sub: 'Counter & table landings tracked',
       icon: QrCode,
@@ -96,7 +192,7 @@ export function AnalyticsOverview({
     },
     {
       label: 'Leads Captured',
-      numericValue: metrics.leadsCaptured,
+      numericValue: activeMetrics.leadsCaptured,
       isPercent: false,
       sub: 'Guests in VIP CRM',
       icon: Users,
@@ -105,16 +201,16 @@ export function AnalyticsOverview({
     },
     {
       label: 'Promo Redemption Rate',
-      numericValue: metrics.redemptionRate,
+      numericValue: activeMetrics.redemptionRate,
       isPercent: true,
-      sub: `${metrics.redeemedRewards} of ${metrics.totalRewards} rewards redeemed`,
+      sub: `${activeMetrics.redeemedRewards} of ${activeMetrics.totalRewards} rewards redeemed`,
       icon: TicketCheck,
       color: 'bg-[#F59E0B] text-[#18181B]',
       highlight: true,
     },
     {
       label: 'Reviews Generated',
-      numericValue: metrics.reviewsGenerated,
+      numericValue: activeMetrics.reviewsGenerated,
       isPercent: false,
       sub: '4–5 star Google Review funnels',
       icon: Star,
@@ -123,19 +219,14 @@ export function AnalyticsOverview({
     },
     {
       label: 'Referral Conversions',
-      numericValue: metrics.referralConversions,
+      numericValue: activeMetrics.referralConversions,
       isPercent: false,
-      sub: `${metrics.referralLeads} referred guests signed up`,
+      sub: `${activeMetrics.referralLeads} referred guests signed up`,
       icon: Share2,
       color: 'bg-[#18181B] text-white',
       highlight: false,
     },
   ];
-
-  const maxChartValue = Math.max(
-    4,
-    ...dailyChart.map((d) => Math.max(d.scans, d.redemptions))
-  );
 
   const activityMeta: Record<
     GuestActivityItem['type'],
@@ -149,6 +240,50 @@ export function AnalyticsOverview({
 
   return (
     <div className="space-y-6">
+      {/* Top Bar: Sample Data Preview Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <BrushBadge
+            variant="tag"
+            brushClassName={isSample ? 'text-[#F59E0B]/30' : 'text-[#EA580C]/20'}
+            className="px-4 py-1.5"
+            contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
+          >
+            {isSample ? 'Showing Sample Preview Metrics' : 'Connected to Live Supabase Data'}
+          </BrushBadge>
+          {metrics.totalScans === 0 && isSample && (
+            <span className="text-xs font-medium text-stone-500">
+              Auto-enabled until your first live QR scan arrives
+            </span>
+          )}
+        </div>
+
+        <div className="inline-flex items-center rounded-full border border-[#18181B]/15 bg-white p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setDataMode('live')}
+            className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
+              dataMode === 'live'
+                ? 'bg-[#18181B] text-white shadow-xs'
+                : 'text-stone-600 hover:text-[#18181B]'
+            }`}
+          >
+            Live Data
+          </button>
+          <button
+            type="button"
+            onClick={() => setDataMode('sample')}
+            className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
+              dataMode === 'sample'
+                ? 'bg-[#EA580C] text-white shadow-xs'
+                : 'text-stone-600 hover:text-[#18181B]'
+            }`}
+          >
+            Sample Preview
+          </button>
+        </div>
+      </div>
+
       {/* Dark Charcoal Live Customer & Staff Portals Banner */}
       <div className="relative flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-[#18181B] bg-[#18181B] p-5 sm:p-6 text-white shadow-lg">
         <div className="space-y-1.5">
@@ -209,12 +344,12 @@ export function AnalyticsOverview({
           const Icon = card.icon;
           return (
             <motion.div
-              key={card.label}
+              key={`${dataMode}-${card.label}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               whileHover={{ y: -4 }}
               transition={{ duration: 0.3, delay: idx * 0.05 }}
-              className="rounded-2xl border border-[#18181B]/10 bg-white p-4 shadow-xs space-y-3 hover:border-[#EA580C]/50 hover:shadow-[0_12px_28px_-10px_rgba(234,88,12,0.28)] transition-all"
+              className="rounded-3xl border border-[#18181B]/10 bg-white p-5 shadow-xs space-y-3 hover:border-[#EA580C]/50 hover:shadow-[0_12px_28px_-10px_rgba(234,88,12,0.28)] transition-all"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-stone-600">{card.label}</span>
@@ -239,17 +374,24 @@ export function AnalyticsOverview({
         })}
       </div>
 
-      {/* 2-Column Analytics Section: 7-Day Chart (2/3) + Live Guest Feed (1/3) */}
+      {/* Primary Row: Tremor 7-Day AreaChart (2/3) + Recent Guest Activity Feed (1/3) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left 2/3: 7-Day Daily QR Scans vs. Rewards Redeemed */}
-        <section className="lg:col-span-8 rounded-2xl border border-[#18181B]/10 bg-white p-5 shadow-xs flex flex-col justify-between space-y-5">
+        <section className="lg:col-span-8 rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="space-y-1">
+              <BrushBadge
+                variant="tag"
+                brushClassName="text-[#EA580C]/20"
+                className="px-4 py-1"
+                contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+              >
+                Engagement Curve
+              </BrushBadge>
               <h3 className="text-base font-black text-[#18181B]">
                 7-Day Guest Engagement
               </h3>
               <p className="text-xs text-stone-500">
-                Daily QR scans compared to redeemed rewards
+                Daily QR scans vs. redeemed rewards
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -274,75 +416,24 @@ export function AnalyticsOverview({
             </div>
           </div>
 
-          {dailyChart.length === 0 ? (
-            <div className="flex h-56 items-center justify-center rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] text-xs font-medium text-stone-500">
-              No scan or redemption activity recorded yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {/* Bar Chart */}
-              <div className="relative flex h-56 items-end justify-between gap-2 sm:gap-4 rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] px-4 pt-6 pb-3">
-                {/* Horizontal Reference Lines */}
-                <div className="pointer-events-none absolute inset-x-4 top-6 bottom-10 flex flex-col justify-between">
-                  {[1, 0.5, 0].map((ratio) => (
-                    <div
-                      key={ratio}
-                      className="flex items-center border-b border-dashed border-stone-200/80 text-[10px] font-mono text-stone-400"
-                    >
-                      <span className="-mt-3 bg-[#FAF8F5] pr-1">
-                        {Math.round(maxChartValue * ratio)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                {dailyChart.map((day) => {
-                  const scanHeightPct = Math.round((day.scans / maxChartValue) * 100);
-                  const redeemHeightPct = Math.round((day.redemptions / maxChartValue) * 100);
-                  return (
-                    <div
-                      key={day.dateKey}
-                      className="relative z-10 flex flex-1 flex-col items-center gap-2 h-full justify-end"
-                    >
-                      <div className="flex items-end gap-1.5 w-full justify-center h-[145px]">
-                        <div
-                          className="group relative w-3 sm:w-5 rounded-t-lg bg-gradient-to-t from-[#EA580C] to-[#F59E0B] transition-all"
-                          style={{ height: `${Math.max(day.scans > 0 ? 8 : 2, scanHeightPct)}%` }}
-                          title={`${day.label}: ${day.scans} QR scans`}
-                        >
-                          {day.scans > 0 && (
-                            <span className="hidden sm:block absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-black text-[#EA580C]">
-                              {day.scans}
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className="group relative w-3 sm:w-5 rounded-t-lg bg-[#18181B] transition-all"
-                          style={{
-                            height: `${Math.max(day.redemptions > 0 ? 8 : 2, redeemHeightPct)}%`,
-                          }}
-                          title={`${day.label}: ${day.redemptions} redeemed`}
-                        >
-                          {day.redemptions > 0 && (
-                            <span className="hidden sm:block absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-black text-[#18181B]">
-                              {day.redemptions}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-semibold text-stone-500 whitespace-nowrap">
-                        {day.label.split(',')[0]}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-3 sm:p-4">
+            <AreaChart
+              className="h-64"
+              data={areaChartData}
+              index="date"
+              categories={['QR Scans', 'Rewards Redeemed']}
+              colors={['orange', 'amber']}
+              curveType="monotone"
+              showAnimation={true}
+              showGridLines={true}
+              showLegend={false}
+              yAxisWidth={36}
+            />
+          </div>
         </section>
 
         {/* Right 1/3: Recent Guest Activity Live Feed */}
-        <section className="lg:col-span-4 rounded-2xl border border-[#18181B]/10 bg-white p-5 shadow-xs flex flex-col space-y-4">
+        <section className="lg:col-span-4 rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs flex flex-col space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="rounded-xl bg-[#EA580C] p-2 text-white">
@@ -412,6 +503,119 @@ export function AnalyticsOverview({
               })}
             </div>
           )}
+        </section>
+      </div>
+
+      {/* Bottom 3-Card Tremor Analytics Row */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Card 1: Customer Conversion Loop (Tremor BarList) */}
+        <section className="rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs flex flex-col justify-between space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <BrushBadge
+                variant="tag"
+                brushClassName="text-[#EA580C]/20"
+                className="px-4 py-1"
+                contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+              >
+                Conversion Funnel
+              </BrushBadge>
+              <h3 className="text-base font-black text-[#18181B]">
+                Customer Conversion Loop
+              </h3>
+              <p className="text-xs text-stone-500">Step-by-step drop-off across every touchpoint</p>
+            </div>
+            <div className="rounded-xl bg-[#EA580C] p-2 text-white shrink-0">
+              <Filter className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-4">
+            <BarList
+              data={conversionFunnel}
+              color="orange"
+              sortOrder="none"
+              showAnimation={true}
+              valueFormatter={(v: number) => v.toLocaleString('en-US')}
+            />
+          </div>
+        </section>
+
+        {/* Card 2: Top Redeemed Wheel Offers (Tremor DonutChart + Legend) */}
+        <section className="rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs flex flex-col justify-between space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <BrushBadge
+                variant="tag"
+                brushClassName="text-[#F59E0B]/25"
+                className="px-4 py-1"
+                contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
+              >
+                Prize Breakdown
+              </BrushBadge>
+              <h3 className="text-base font-black text-[#18181B]">
+                Top Redeemed Wheel Offers
+              </h3>
+              <p className="text-xs text-stone-500">Most-claimed rewards by returning guests</p>
+            </div>
+            <div className="rounded-xl bg-[#F59E0B] p-2 text-[#18181B] shrink-0">
+              <PieChart className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-4 flex flex-col items-center gap-4">
+            <DonutChart
+              className="h-40"
+              data={offerChartData}
+              category="claims"
+              index="name"
+              variant="donut"
+              colors={['orange', 'amber', 'stone', 'zinc']}
+              showAnimation={true}
+              valueFormatter={(v: number) => `${v} claims`}
+            />
+            <Legend
+              categories={offerChartData.map((d) => d.name)}
+              colors={['orange', 'amber', 'stone', 'zinc']}
+              className="justify-center"
+            />
+          </div>
+        </section>
+
+        {/* Card 3: Peak Customer Scan Hours (Tremor BarChart) */}
+        <section className="rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs flex flex-col justify-between space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <BrushBadge
+                variant="tag"
+                brushClassName="text-[#18181B]/10"
+                className="px-4 py-1"
+                contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
+              >
+                Traffic Hours
+              </BrushBadge>
+              <h3 className="text-base font-black text-[#18181B]">
+                Peak Customer Scan Hours
+              </h3>
+              <p className="text-xs text-stone-500">Hourly QR traffic from 10 AM – 10 PM</p>
+            </div>
+            <div className="rounded-xl bg-[#18181B] p-2 text-[#F59E0B] shrink-0">
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-3">
+            <BarChart
+              className="h-52"
+              data={hourlyChartData}
+              index="hour"
+              categories={['QR Scans']}
+              colors={['orange']}
+              showAnimation={true}
+              showLegend={false}
+              yAxisWidth={32}
+            />
+          </div>
         </section>
       </div>
 

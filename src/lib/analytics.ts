@@ -8,6 +8,16 @@ export interface DailyChartPoint {
   redemptions: number;
 }
 
+export interface HourlyScanPoint {
+  hour: string;
+  'QR Scans': number;
+}
+
+export interface OfferBreakdownPoint {
+  name: string;
+  claims: number;
+}
+
 export interface GuestActivityItem {
   id: string;
   type: 'spin' | 'redeem' | 'review' | 'alert';
@@ -147,6 +157,32 @@ export async function getRestaurantAnalytics(
 
   const dailyChart = Array.from(dayBuckets.values());
 
+  // Build hourly scan buckets (10 AM - 10 PM UTC)
+  const hourCounts = new Map<number, number>();
+  for (let h = 10; h <= 22; h++) hourCounts.set(h, 0);
+  scanRows.forEach((s) => {
+    const dt = new Date(s.scanned_at);
+    const hr = dt.getUTCHours();
+    if (hourCounts.has(hr)) {
+      hourCounts.set(hr, (hourCounts.get(hr) ?? 0) + 1);
+    }
+  });
+  const hourlyScans: HourlyScanPoint[] = Array.from(hourCounts.entries()).map(([h, count]) => ({
+    hour: h === 12 ? '12 PM' : h > 12 ? `${h - 12} PM` : `${h} AM`,
+    'QR Scans': count,
+  }));
+
+  // Build top wheel offers / rewards breakdown
+  const offerCounts = new Map<string, number>();
+  rewardRows.forEach((r) => {
+    const key = r.description?.trim() || 'Welcome Offer';
+    offerCounts.set(key, (offerCounts.get(key) ?? 0) + 1);
+  });
+  const offerBreakdown: OfferBreakdownPoint[] = Array.from(offerCounts.entries())
+    .map(([name, claims]) => ({ name, claims }))
+    .sort((a, b) => b.claims - a.claims)
+    .slice(0, 4);
+
   // Build chronological Recent Guest Activity feed
   const activityItems: GuestActivityItem[] = [];
 
@@ -215,6 +251,8 @@ export async function getRestaurantAnalytics(
       referralConversions,
     } satisfies AnalyticsMetrics,
     dailyChart,
+    hourlyScans,
+    offerBreakdown,
     recentActivity: activityItems.slice(0, 12),
     customers: crmCustomers,
     negativeFeedbackAlerts,
