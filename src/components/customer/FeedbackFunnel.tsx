@@ -1,18 +1,27 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Star, ExternalLink, CheckCircle2, MessageSquareWarning, Loader2, Sparkles } from 'lucide-react';
+import {
+  Star,
+  ExternalLink,
+  CheckCircle2,
+  MessageSquareWarning,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
 
 interface FeedbackFunnelProps {
-  customerToken: string;
+  customerToken?: string | null;
+  restaurantSlug?: string;
   restaurantName: string;
   googleReviewUrl: string;
   primaryColor: string;
-  onPointsAwarded: (newTotalPoints: number) => void;
+  onPointsAwarded?: (newTotalPoints: number) => void;
 }
 
 export function FeedbackFunnel({
   customerToken,
+  restaurantSlug,
   restaurantName,
   googleReviewUrl,
   primaryColor,
@@ -20,6 +29,8 @@ export function FeedbackFunnel({
 }: FeedbackFunnelProps) {
   const [selectedRating, setSelectedRating] = useState<number>(0);
   const [hoveredRating, setHoveredRating] = useState<number>(0);
+  const [guestName, setGuestName] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,21 +55,38 @@ export function FeedbackFunnel({
       return;
     }
 
-    // 4 or 5 stars: submit immediately and show Google Review prompt
+    // 4 or 5 stars: save rating (+10 bonus points if registered) and redirect straight to Google Maps
     setSubmitting(true);
     try {
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerToken, rating, comment: '' }),
+        keepalive: true,
+        body: JSON.stringify({
+          customerToken: customerToken || null,
+          restaurantSlug: restaurantSlug || null,
+          rating,
+          comment: '',
+          autoRedirect: Boolean(googleReviewUrl),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not record your rating.');
         return;
       }
+
       setFeedbackId(data.feedback?.id || null);
+      if (data.bonusAwarded && typeof data.loyaltyPoints === 'number') {
+        setBonusClaimed(true);
+        onPointsAwarded?.(data.loyaltyPoints);
+      }
       setStage('positive_done');
+
+      const targetUrl = data.googleReviewUrl || googleReviewUrl;
+      if (targetUrl) {
+        window.location.assign(targetUrl);
+      }
     } catch {
       setError('Network error while submitting rating.');
     } finally {
@@ -76,7 +104,10 @@ export function FeedbackFunnel({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerToken,
+          customerToken: customerToken || null,
+          restaurantSlug: restaurantSlug || null,
+          guestName,
+          guestEmail,
           rating: selectedRating,
           comment,
         }),
@@ -95,7 +126,7 @@ export function FeedbackFunnel({
   }
 
   async function handleGoogleReviewClick() {
-    if (feedbackId && !bonusClaimed) {
+    if (customerToken && feedbackId && !bonusClaimed) {
       try {
         const res = await fetch('/api/feedback', {
           method: 'PATCH',
@@ -105,15 +136,15 @@ export function FeedbackFunnel({
         const data = await res.json();
         if (res.ok && data.awarded) {
           setBonusClaimed(true);
-          onPointsAwarded(data.loyaltyPoints);
+          onPointsAwarded?.(data.loyaltyPoints);
         }
       } catch {
-        // Still allow navigation to Google Review URL
+        // Still allow navigation to Google Maps
       }
     }
 
     if (googleReviewUrl) {
-      window.open(googleReviewUrl, '_blank', 'noopener,noreferrer');
+      window.location.assign(googleReviewUrl);
     }
   }
 
@@ -127,7 +158,9 @@ export function FeedbackFunnel({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-base font-extrabold text-stone-900">Rate Your Experience</h3>
-          <p className="text-xs text-stone-500">How was your visit to {restaurantName}?</p>
+          <p className="text-xs text-stone-500">
+            Loved {restaurantName}? Tap 4–5 stars to review us on Google Maps!
+          </p>
         </div>
       </div>
 
@@ -165,7 +198,7 @@ export function FeedbackFunnel({
           {submitting && (
             <p className="inline-flex items-center gap-1.5 text-xs text-stone-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Saving your rating...
+              Opening Google Maps...
             </p>
           )}
         </div>
@@ -177,29 +210,32 @@ export function FeedbackFunnel({
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <h4 className="text-base font-bold text-stone-900">Thank you for the {selectedRating}-star love!</h4>
+            <h4 className="text-base font-bold text-stone-900">
+              Thank you for the {selectedRating}-star rating!
+            </h4>
             <p className="mt-1 text-xs text-stone-600">
-              Would you share a quick review on Google? You&apos;ll earn{' '}
-              <strong className="text-emerald-700">+10 bonus loyalty points</strong> when you tap below!
+              {googleReviewUrl
+                ? 'Redirecting you to Google Maps now...'
+                : 'Thank you for dining with us!'}
+              {customerToken && bonusClaimed && (
+                <>
+                  {' '}
+                  <strong className="text-emerald-700">(+10 bonus loyalty points added!)</strong>
+                </>
+              )}
             </p>
           </div>
 
-          {googleReviewUrl ? (
+          {googleReviewUrl && (
             <button
               type="button"
               onClick={() => void handleGoogleReviewClick()}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
               style={{ backgroundColor: primaryColor }}
             >
-              {bonusClaimed
-                ? 'Google Review Opened (+10 pts Awarded!)'
-                : 'Leave a Google Review (+10 Bonus Points)'}
+              Open Google Maps Review
               <ExternalLink className="h-4 w-4" />
             </button>
-          ) : (
-            <p className="text-xs font-medium text-stone-500">
-              Thank you! Ask your server for our Google review card.
-            </p>
           )}
         </div>
       )}
@@ -209,17 +245,36 @@ export function FeedbackFunnel({
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
             <MessageSquareWarning className="h-4 w-4 shrink-0 text-amber-700" />
             <span>
-              You selected {selectedRating} star{selectedRating > 1 ? 's' : ''}. Tell the manager
-              how we can make it right — this goes privately to our owner.
+              You selected {selectedRating} star{selectedRating > 1 ? 's' : ''}. Send a private
+              message directly to the {restaurantName} manager so we can fix it.
             </span>
           </div>
+
+          {!customerToken && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                placeholder="Your name (optional)"
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
+              />
+              <input
+                type="email"
+                value={guestEmail}
+                onChange={(e) => setGuestEmail(e.target.value)}
+                placeholder="Email for reply (optional)"
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+          )}
 
           <textarea
             required
             rows={3}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Tell the manager what happened so we can fix it..."
+            placeholder="Tell the restaurant manager what happened so we can make it right..."
             className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
           />
 
@@ -245,7 +300,7 @@ export function FeedbackFunnel({
                   Sending to Manager...
                 </>
               ) : (
-                'Send Private Feedback'
+                'Send Message to Manager'
               )}
             </button>
           </div>
@@ -255,10 +310,10 @@ export function FeedbackFunnel({
       {stage === 'negative_done' && (
         <div className="rounded-2xl bg-stone-100 border border-stone-200 p-4 text-center space-y-2">
           <CheckCircle2 className="mx-auto h-7 w-7 text-stone-700" />
-          <h4 className="text-sm font-bold text-stone-900">Thank you for letting us know</h4>
+          <h4 className="text-sm font-bold text-stone-900">Message sent to the manager</h4>
           <p className="text-xs text-stone-600">
-            Your private message has been sent directly to the {restaurantName} manager so we can
-            make your next visit much better.
+            Your private message has been delivered directly to the {restaurantName} owner/admin so
+            we can make things right.
           </p>
         </div>
       )}

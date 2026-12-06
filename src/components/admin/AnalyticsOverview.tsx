@@ -145,8 +145,8 @@ export function AnalyticsOverview({
               </h3>
               <p className="text-xs text-red-700">
                 Latest: {negativeAlerts[0].rating}/5 stars from{' '}
-                {negativeAlerts[0].customer?.full_name || 'Guest'} — &ldquo;
-                {negativeAlerts[0].comment || 'No comment'}&rdquo;
+                {negativeAlerts[0].customer?.full_name || negativeAlerts[0].guest_name || 'Table Guest'}{' '}
+                — &ldquo;{negativeAlerts[0].comment || 'No comment'}&rdquo;
               </p>
             </div>
           </div>

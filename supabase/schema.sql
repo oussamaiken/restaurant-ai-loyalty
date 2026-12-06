@@ -122,7 +122,9 @@ CREATE INDEX IF NOT EXISTS idx_rewards_expires_at ON public.rewards(expires_at);
 CREATE TABLE IF NOT EXISTS public.feedback (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
-  customer_id UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
+  customer_id UUID REFERENCES public.customers(id) ON DELETE CASCADE,
+  guest_name TEXT NOT NULL DEFAULT '',
+  guest_email TEXT NOT NULL DEFAULT '',
   rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comment TEXT NOT NULL DEFAULT '',
   redirected_to_google BOOLEAN NOT NULL DEFAULT FALSE,

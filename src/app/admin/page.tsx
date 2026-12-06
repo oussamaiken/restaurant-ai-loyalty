@@ -126,7 +126,7 @@ export default async function AdminPage() {
     .filter((f) => f.rating <= 3)
     .map((f) => ({
       ...f,
-      customer: customerMap.get(f.customer_id) ?? null,
+      customer: f.customer_id ? customerMap.get(f.customer_id) ?? null : null,
     }));
 
   const referredLeads = customerRows.filter((c) => Boolean(c.referred_by_customer_id));

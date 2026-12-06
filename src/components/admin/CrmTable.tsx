@@ -82,13 +82,17 @@ export function CrmTable({ customers, negativeAlerts, onDeleteCustomer }: CrmTab
                       {alert.rating} / 5 Stars
                     </span>
                     <span className="text-xs font-bold text-stone-900">
-                      {alert.customer?.full_name || 'Guest'}
+                      {alert.customer?.full_name || alert.guest_name || 'Table Guest'}
                     </span>
-                    {alert.customer && (
+                    {alert.customer ? (
                       <span className="text-xs text-stone-500">
                         {alert.customer.phone ? `${alert.customer.phone} · ` : ''}
                         {alert.customer.email}
                       </span>
+                    ) : (
+                      alert.guest_email && (
+                        <span className="text-xs text-stone-500">{alert.guest_email}</span>
+                      )
                     )}
                   </div>
                   <p className="text-sm text-stone-700">

@@ -453,11 +453,15 @@ export async function sendPostRedemptionReferralNotifications({
 export async function sendNegativeFeedbackAlertToOwner({
   restaurant,
   customer,
+  guestName,
+  guestEmail,
   rating,
   comment,
 }: {
   restaurant: Restaurant;
-  customer: Customer;
+  customer?: Customer | null;
+  guestName?: string;
+  guestEmail?: string;
   rating: number;
   comment: string;
 }): Promise<NotificationResult['email']> {
@@ -465,21 +469,23 @@ export async function sendNegativeFeedbackAlertToOwner({
     return { sent: false, skipped: true, error: 'Restaurant owner_email is not configured' };
   }
 
-  const phoneLabel = customer.phone || 'Not provided';
-  const text = `Private Feedback Alert (${rating}/5 stars) for ${restaurant.name}\nCustomer: ${customer.full_name} (${phoneLabel} / ${customer.email})\nMessage: ${comment || '(No comment provided)'}`;
+  const displayName = customer?.full_name || guestName || 'Table Guest';
+  const displayEmail = customer?.email || guestEmail || 'Not provided';
+  const phoneLabel = customer?.phone || 'Not provided';
+  const text = `Private Feedback Alert (${rating}/5 stars) for ${restaurant.name}\nCustomer: ${displayName} (${phoneLabel} / ${displayEmail})\nMessage: ${comment || '(No comment provided)'}`;
 
   return sendEmail({
     to: restaurant.owner_email,
     fromName: `${restaurant.name} Alerts`,
-    subject: `[Alert] ${rating}-Star Private Feedback from ${customer.full_name}`,
+    subject: `[Alert] ${rating}-Star Private Feedback from ${displayName}`,
     text,
     html: buildEmailHtml({
       restaurantName: restaurant.name,
       primaryColor: '#DC2626',
       headline: `Private Feedback Alert: ${rating} / 5 Stars`,
       bodyLines: [
-        `Customer: ${customer.full_name}`,
-        `Phone: ${phoneLabel} | Email: ${customer.email}`,
+        `Customer: ${displayName}`,
+        `Phone: ${phoneLabel} | Email: ${displayEmail}`,
         `Feedback: "${comment || 'No written comment provided.'}"`,
         `This guest was routed to the private manager form instead of Google Reviews so you can follow up directly.`,
       ],

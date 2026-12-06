@@ -4,11 +4,19 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { sendNegativeFeedbackAlertToOwner } from '@/lib/notifications';
 import type { Customer, Feedback, Restaurant } from '@/types/database';
 
-const createFeedbackSchema = z.object({
-  customerToken: z.string().min(10),
-  rating: z.coerce.number().int().min(1).max(5),
-  comment: z.string().trim().max(2000).optional().default(''),
-});
+const createFeedbackSchema = z
+  .object({
+    customerToken: z.string().min(10).optional().nullable(),
+    restaurantSlug: z.string().min(1).max(120).optional().nullable(),
+    guestName: z.string().trim().max(120).optional().default(''),
+    guestEmail: z.string().trim().max(180).optional().default(''),
+    rating: z.coerce.number().int().min(1).max(5),
+    comment: z.string().trim().max(2000).optional().default(''),
+    autoRedirect: z.boolean().optional().default(false),
+  })
+  .refine((data) => Boolean(data.customerToken || data.restaurantSlug), {
+    message: 'Missing customerToken or restaurantSlug',
+  });
 
 const googleClickSchema = z.object({
   customerToken: z.string().min(10),
@@ -17,7 +25,7 @@ const googleClickSchema = z.object({
 
 /**
  * Submit a 1-5 star rating.
- * - 4-5 stars: marks redirected_to_google=true and returns googleReviewUrl.
+ * - 4-5 stars: marks redirected_to_google=true, optionally awards +10 pts immediately, and returns googleReviewUrl.
  * - 1-3 stars: saves private feedback and emails the restaurant owner alert.
  */
 export async function POST(request: NextRequest) {
@@ -31,40 +39,67 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { customerToken, rating, comment } = parsed.data;
+    const {
+      customerToken,
+      restaurantSlug,
+      guestName,
+      guestEmail,
+      rating,
+      comment,
+      autoRedirect,
+    } = parsed.data;
     const supabase = createAdminClient();
 
-    const { data: customer } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('access_token', customerToken)
-      .maybeSingle<Customer>();
+    let customer: Customer | null = null;
+    let restaurant: Restaurant | null = null;
 
-    if (!customer) {
-      return NextResponse.json({ error: 'Customer pass not found' }, { status: 404 });
+    if (customerToken) {
+      const { data: foundCustomer } = await supabase
+        .from('customers')
+        .select('*')
+        .eq('access_token', customerToken)
+        .maybeSingle<Customer>();
+
+      customer = foundCustomer ?? null;
+      if (customer) {
+        const { data: foundRestaurant } = await supabase
+          .from('restaurants')
+          .select('*')
+          .eq('id', customer.restaurant_id)
+          .maybeSingle<Restaurant>();
+        restaurant = foundRestaurant ?? null;
+      }
     }
 
-    const { data: restaurant } = await supabase
-      .from('restaurants')
-      .select('*')
-      .eq('id', customer.restaurant_id)
-      .maybeSingle<Restaurant>();
+    if (!restaurant && restaurantSlug) {
+      const { data: foundRestaurant } = await supabase
+        .from('restaurants')
+        .select('*')
+        .eq('slug', restaurantSlug.trim())
+        .maybeSingle<Restaurant>();
+      restaurant = foundRestaurant ?? null;
+    }
 
     if (!restaurant) {
-      return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Restaurant or pass not found' }, { status: 404 });
     }
 
     const isPositive = rating >= 4;
+    const shouldAwardBonus = Boolean(
+      isPositive && autoRedirect && customer && restaurant.google_review_url
+    );
 
     const { data: feedback, error: insertError } = await supabase
       .from('feedback')
       .insert({
         restaurant_id: restaurant.id,
-        customer_id: customer.id,
+        customer_id: customer?.id ?? null,
+        guest_name: customer ? customer.full_name : guestName,
+        guest_email: customer ? customer.email : guestEmail,
         rating,
         comment: isPositive ? '' : comment,
         redirected_to_google: isPositive,
-        google_bonus_awarded: false,
+        google_bonus_awarded: shouldAwardBonus,
       })
       .select('*')
       .single<Feedback>();
@@ -73,16 +108,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to save feedback' }, { status: 500 });
     }
 
-    // Mark feedback_requested=true so the 2-hour cron doesn't nag a customer who already rated
-    await supabase
-      .from('customers')
-      .update({ feedback_requested: true })
-      .eq('id', customer.id);
+    let updatedPoints = customer?.loyalty_points ?? 0;
+
+    if (customer) {
+      await supabase
+        .from('customers')
+        .update({ feedback_requested: true })
+        .eq('id', customer.id);
+
+      if (shouldAwardBonus) {
+        const { data: awarded } = await supabase.rpc('award_customer_loyalty', {
+          p_customer_id: customer.id,
+          p_points: 10,
+          p_visits: 0,
+        });
+        if (awarded) {
+          updatedPoints = (awarded as Customer).loyalty_points;
+        }
+      }
+    }
 
     if (!isPositive) {
       const ownerAlert = await sendNegativeFeedbackAlertToOwner({
         restaurant,
         customer,
+        guestName,
+        guestEmail,
         rating,
         comment,
       });
@@ -101,6 +152,8 @@ export async function POST(request: NextRequest) {
         feedback,
         action: 'google_review',
         googleReviewUrl: restaurant.google_review_url || null,
+        loyaltyPoints: updatedPoints,
+        bonusAwarded: shouldAwardBonus,
       },
       { status: 201 }
     );
@@ -133,7 +186,6 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Customer pass not found' }, { status: 404 });
     }
 
-    // Atomically flip google_bonus_awarded from false -> true to prevent double-awarding
     const { data: updatedFeedback } = await supabase
       .from('feedback')
       .update({

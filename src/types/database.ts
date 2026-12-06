@@ -95,7 +95,9 @@ export type Reward = {
 export type Feedback = {
   id: string;
   restaurant_id: string;
-  customer_id: string;
+  customer_id: string | null;
+  guest_name: string;
+  guest_email: string;
   rating: number;
   comment: string;
   redirected_to_google: boolean;
@@ -326,7 +328,9 @@ export type Database = {
         Insert: {
           id?: string;
           restaurant_id: string;
-          customer_id: string;
+          customer_id?: string | null;
+          guest_name?: string;
+          guest_email?: string;
           rating: number;
           comment?: string;
           redirected_to_google?: boolean;
@@ -336,7 +340,9 @@ export type Database = {
         Update: Partial<{
           id: string;
           restaurant_id: string;
-          customer_id: string;
+          customer_id: string | null;
+          guest_name: string;
+          guest_email: string;
           rating: number;
           comment: string;
           redirected_to_google: boolean;

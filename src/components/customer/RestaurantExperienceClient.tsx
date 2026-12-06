@@ -8,6 +8,7 @@ import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { SocialLinksBar } from './SocialLinksBar';
+import { FeedbackFunnel } from './FeedbackFunnel';
 import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
@@ -286,6 +287,16 @@ export function RestaurantExperienceClient({
             <SocialLinksBar restaurant={restaurant} compact />
           </div>
         )}
+
+        <div className="mt-6">
+          <FeedbackFunnel
+            customerToken={customerToken}
+            restaurantSlug={restaurant.slug}
+            restaurantName={restaurant.name}
+            googleReviewUrl={restaurant.google_review_url}
+            primaryColor={primaryColor}
+          />
+        </div>
       </main>
 
       {/* Lead Capture Modal */}
