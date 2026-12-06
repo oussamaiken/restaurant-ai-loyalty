@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, Loader2 } from 'lucide-react';
-import { ArrowRight3, Flash, ShieldTick, TickCircle } from 'iconsax-reactjs';
+import { ArrowRight3, ShieldTick, TickCircle } from 'iconsax-reactjs';
+import { VisitLoopMark } from '@/components/VisitLoopLogo';
 
 interface BillingCheckoutModalProps {
   open: boolean;
@@ -89,8 +90,8 @@ export function BillingCheckoutModal({
             <div className="bg-[#EA580C] px-6 py-5 text-white flex items-start justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                  <Flash size={13} variant="Bulk" color="#FDE68A" />
-                  1 Restaurant Location Plan
+                  <VisitLoopMark className="h-4 w-4" />
+                  VisitLoop · 1 Restaurant Plan
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
                   Launch Your Restaurant

@@ -6,11 +6,11 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight3,
-  Flash,
   InfoCircle,
   ShieldTick,
   TickCircle,
 } from 'iconsax-reactjs';
+import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
 interface PricingPageClientProps {
@@ -45,9 +45,8 @@ export function PricingPageClient({
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
       <header className="bg-[#EA580C] text-white border-b border-white/15">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-black tracking-tight">
-            <Flash size={20} variant="Bulk" color="#FDE68A" />
-            TABLEPULSE AI
+          <Link href="/" className="transition hover:opacity-95">
+            <VisitLoopLogo tone="on-orange" />
           </Link>
           <div className="flex items-center gap-4 text-xs font-extrabold">
             <Link href="/" className="inline-flex items-center gap-1 hover:text-amber-200 transition">

@@ -1,11 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#EA580C" />
-  <rect x="8" y="8" width="48" height="48" rx="12" fill="#18181B" fill-opacity="0.16" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="28" fill="#18181B" />
+  <defs>
+    <linearGradient id="iconPin" x1="30" y1="18" x2="90" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="iconRight" x1="52" y1="36" x2="108" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+  </defs>
   <path
-    d="M34.6 14L20 33.4h11.2L29.4 50 44 30.6H32.8L34.6 14Z"
-    fill="#FBBF24"
-    stroke="#FFFFFF"
-    stroke-width="2"
+    d="M60 18C43.4 18 30 31.2 30 47.6C30 64.5 54.2 89.2 58.4 93.3C59.3 94.2 60.7 94.2 61.6 93.3C65.8 89.2 90 64.5 90 47.6C90 31.2 76.6 18 60 18Z"
+    fill="url(#iconPin)"
+  />
+  <circle cx="60" cy="47" r="15" fill="#FFF7ED" fill-opacity="0.28" />
+  <path
+    d="M29 34C16 37 12 52 17 64C22 76 37 78 49 67L60 56"
+    stroke="#F97316"
+    stroke-width="9"
+    stroke-linecap="round"
+  />
+  <path d="M21 28L36 30L29 43Z" fill="#FB923C" />
+  <path
+    d="M50 53L58 61L75 44C84 35 100 38 104 51C108 62 100 74 87 77"
+    stroke="url(#iconRight)"
+    stroke-width="9"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path d="M82 69L94 83L76 83Z" fill="#FBBF24" />
+  <path
+    d="M50 53L58 61L71 48"
+    stroke="#FDE68A"
+    stroke-width="4"
+    stroke-linecap="round"
     stroke-linejoin="round"
   />
 </svg>

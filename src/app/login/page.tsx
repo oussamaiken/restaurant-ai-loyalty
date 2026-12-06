@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
-import { ArrowRight3, Flash } from 'iconsax-reactjs';
+import { ArrowRight3 } from 'iconsax-reactjs';
+import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OwnerLoginPage() {
@@ -63,13 +64,9 @@ export default function OwnerLoginPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border-2 border-[#18181B] bg-white p-7 shadow-xl space-y-6">
-        <div className="text-center space-y-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-xs font-black text-[#EA580C]"
-          >
-            <Flash size={14} variant="Bulk" color="#EA580C" />
-            TablePulse AI
+        <div className="text-center space-y-3">
+          <Link href="/" className="inline-flex justify-center">
+            <VisitLoopLogo tone="on-light" />
           </Link>
           <h1 className="text-2xl font-black text-[#18181B]">
             {mode === 'signin' ? 'Restaurant Owner Login' : 'Create Owner Account'}
@@ -167,7 +164,7 @@ export default function OwnerLoginPage() {
             href="/pricing"
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
-            New to TablePulse AI? Start your 1-restaurant plan (40,000 Ft/mo)
+            New to VisitLoop? Start your 1-restaurant plan (40,000 Ft/mo)
             <ArrowRight3 size={14} variant="Bulk" color="#EA580C" />
           </Link>
         </div>

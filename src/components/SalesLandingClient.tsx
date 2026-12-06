@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   ArrowRight3,
-  Flash,
   Gift,
   MagicStar,
   MedalStar,
@@ -16,6 +15,7 @@ import {
   TicketDiscount,
   TrendUp,
 } from 'iconsax-reactjs';
+import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { LottieBadge } from '@/components/LottieBadge';
 import { TornPaperDivider } from '@/components/TornPaperDivider';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
@@ -118,11 +118,11 @@ export function SalesLandingClient({
 
           <div className="flex items-center gap-4">
             <a
-              href="mailto:hello@tablepulse.ai"
+              href="mailto:hello@visitloop.io"
               className="hidden sm:inline-flex items-center gap-1.5 text-stone-300 hover:text-white transition"
             >
               <Sms size={14} variant="Bulk" color="#EA580C" />
-              hello@tablepulse.ai
+              hello@visitloop.io
             </a>
             <Link
               href={isAuthenticated ? '/admin' : '/login'}
@@ -138,18 +138,8 @@ export function SalesLandingClient({
       <div className="bg-[#EA580C] text-white relative">
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] shadow-md group-hover:scale-105 transition">
-                <Flash size={22} variant="Bulk" color="#FBBF24" />
-              </div>
-              <div className="leading-tight">
-                <span className="block text-base font-black tracking-tight text-white">
-                  TABLEPULSE <span className="text-amber-200">AI</span>
-                </span>
-                <span className="block text-[10px] font-bold uppercase tracking-widest text-orange-100">
-                  Hospitality Growth Engine
-                </span>
-              </div>
+            <Link href="/" className="group transition hover:opacity-95">
+              <VisitLoopLogo tone="on-orange" subtitle="Hospitality Growth Loop" />
             </Link>
 
             <nav className="hidden md:flex items-center gap-7 text-xs font-extrabold uppercase tracking-wider text-orange-50">
@@ -222,7 +212,7 @@ export function SalesLandingClient({
               </h1>
 
               <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
-                Static PDF QR menus waste every table visit. TablePulse AI turns each scan into an
+                Static PDF QR menus waste every table visit. VisitLoop turns each scan into an
                 instant spin-the-wheel welcome reward, an allergen-smart AI waiter, and verified
                 5-star Google reviews.
               </p>
@@ -654,10 +644,7 @@ export function SalesLandingClient({
       {/* Footer */}
       <footer className="bg-[#18181B] text-stone-400 border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2 text-white font-black">
-            <Flash size={18} variant="Bulk" color="#EA580C" />
-            TablePulse AI
-          </div>
+          <VisitLoopLogo tone="on-dark" />
           <div className="flex flex-wrap items-center gap-6 font-semibold">
             <Link href="/pricing" className="hover:text-white transition">
               Pricing

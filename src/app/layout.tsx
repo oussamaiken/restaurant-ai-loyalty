@@ -3,7 +3,7 @@ import { PageTransition } from '@/components/PageTransition';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TablePulse AI — AI Guest Retention & Loyalty Platform for Restaurants',
+  title: 'VisitLoop — AI Guest Retention & Loyalty Platform for Restaurants',
   description:
     'Turn every table QR scan into a spin-the-wheel welcome gift, allergen-aware AI menu concierge, Google review booster, and repeat VIP guest.',
 };

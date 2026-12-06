@@ -14,7 +14,8 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { Flash, Gift, Reserve, Shop } from 'iconsax-reactjs';
+import { Gift, Reserve, Shop } from 'iconsax-reactjs';
+import { VisitLoopMark } from '@/components/VisitLoopLogo';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 
@@ -269,9 +270,9 @@ export function OnboardingWizardClient({
       <header className="bg-[#18181B] text-white border-b border-white/10">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Flash size={22} variant="Bulk" color="#EA580C" />
+            <VisitLoopMark className="h-8 w-8" />
             <div>
-              <p className="text-sm font-black tracking-tight">TablePulse AI Setup</p>
+              <p className="text-sm font-black tracking-tight">VisitLoop Setup</p>
               <p className="text-[11px] text-stone-400">
                 1 / 1 Restaurant Slot Ready · {userEmail}
               </p>

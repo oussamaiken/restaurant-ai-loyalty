@@ -9,9 +9,9 @@ import {
   QrCode,
   Settings,
   LogOut,
-  Sparkles,
   Disc,
 } from 'lucide-react';
+import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { createClient } from '@/lib/supabase/client';
 import {
   AnalyticsOverview,
@@ -105,10 +105,7 @@ export function AdminDashboardClient({
       <div className="min-h-screen bg-stone-100 px-4 py-10">
         <div className="mx-auto max-w-3xl space-y-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-amber-600" />
-              <span className="text-base font-extrabold text-stone-900">TablePulse AI</span>
-            </div>
+            <VisitLoopLogo tone="on-light" />
             <button
               type="button"
               onClick={() => void handleSignOut()}
