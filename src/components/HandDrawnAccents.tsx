@@ -137,7 +137,7 @@ export function CurvedHandArrow({
         />
       </svg>
       {label && (
-        <span className="-rotate-2 rounded-lg border border-white/25 bg-black/25 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#FDE68A]">
+        <span className="-rotate-2 rounded-lg border border-[#18181B]/40 bg-[#18181B] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#FDE68A] shadow-xs">
           {label}
         </span>
       )}
