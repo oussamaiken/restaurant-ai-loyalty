@@ -244,9 +244,28 @@ export function SalesLandingClient({
           </div>
         </header>
 
-        {/* Hero Section */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-12 lg:pt-14 lg:pb-16">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+        {/* Hero Section + Seamless Brush Divider over Autoplaying Video */}
+        <div className="relative overflow-hidden">
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
+            src="/brand/hero-bg.mp4"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 z-0 pointer-events-none bg-gradient-to-r from-[#EA580C]/90 via-[#EA580C]/75 to-[#EA580C]/65"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 z-0 pointer-events-none bg-[#EA580C]/40 mix-blend-multiply"
+          />
+
+          <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-12 lg:pt-14 lg:pb-16">
+            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Left Bold Copy */}
             <motion.div
               className="lg:col-span-6 space-y-6"
@@ -598,10 +617,11 @@ export function SalesLandingClient({
               </div>
             </motion.div>
           </div>
-        </section>
+          </section>
 
-        {/* Hand-Drawn Brush Transition to Cream Marquee Band */}
-        <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
+          {/* Hand-Drawn Brush Transition to Cream Marquee Band */}
+          <BrushDivider fillColor="#FAF8F5" bgClass="bg-transparent" className="relative z-10" />
+        </div>
       </div>
 
       {/* 3. Hand-Drawn Cream Band: Local Brand Logo Ticker Strip */}
