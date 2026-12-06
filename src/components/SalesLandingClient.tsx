@@ -8,7 +8,6 @@ import {
   Gift,
   MagicStar,
   MedalStar,
-  Sms,
   Star1,
   TickCircle,
   TicketDiscount,
@@ -171,41 +170,7 @@ export function SalesLandingClient({
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 overflow-x-clip">
-      {/* 1. Top Dark Espresso Social-Proof Bar */}
-      <div className="bg-[#18181B] text-stone-200 border-b border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2 text-[11px] font-semibold">
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-0.5 text-amber-400" aria-label="4.9 out of 5 stars">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Star1 key={s} size={13} variant="Bold" color="#FBBF24" />
-              ))}
-            </span>
-            <span className="font-bold text-white">4.9/5 Rated by Local Business Owners</span>
-            <span className="hidden md:inline text-stone-400">·</span>
-            <span className="hidden md:inline text-stone-300">
-              Barbers, Cafés, Salons, Gyms &amp; Clinics · Setup in 5 Minutes
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <a
-              href="mailto:hello@visitloop.io"
-              className="hidden sm:inline-flex items-center gap-1.5 text-stone-300 hover:text-white transition"
-            >
-              <Sms size={14} variant="Bulk" color="#EA580C" />
-              hello@visitloop.io
-            </a>
-            <Link
-              href={isAuthenticated ? '/admin' : '/login'}
-              className="text-amber-300 hover:text-white font-bold transition"
-            >
-              {isAuthenticated ? 'Dashboard' : 'Owner Login'}
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Vibrant Burnt Orange Sticky Header & Editorial Hero */}
+      {/* 1. Vibrant Burnt Orange Sticky Header & Editorial Hero */}
       <div className="bg-[#EA580C] text-white relative">
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
