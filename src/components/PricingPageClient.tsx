@@ -38,7 +38,7 @@ export function PricingPageClient({
   hasActiveAccess,
   checkoutCanceled,
 }: PricingPageClientProps) {
-  const [interval, setInterval] = useState<'monthly' | 'annual'>('monthly');
+  const [interval, setInterval] = useState<'monthly' | 'quarterly'>('monthly');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   return (
@@ -95,20 +95,20 @@ export function PricingPageClient({
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              Monthly ($79/mo)
+              Monthly (40,000 Ft/mo)
             </button>
             <button
               type="button"
-              onClick={() => setInterval('annual')}
+              onClick={() => setInterval('quarterly')}
               className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
-                interval === 'annual'
+                interval === 'quarterly'
                   ? 'bg-[#18181B] text-white shadow-xs'
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              Annual ($790/yr)
+              3 Months (100,000 Ft)
               <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
-                Save $158
+                Save 20,000 Ft
               </span>
             </button>
           </div>
@@ -123,12 +123,12 @@ export function PricingPageClient({
             <div className="inline-flex items-center gap-2 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
               Starter Plan · 1 / 1 Restaurant
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-5xl font-black tracking-tight text-stone-900">
-                {interval === 'monthly' ? '$79' : '$790'}
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900">
+                {interval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}
               </span>
               <span className="text-sm font-bold text-stone-500">
-                {interval === 'monthly' ? '/ month' : '/ year'}
+                {interval === 'monthly' ? '/ month' : '/ 3 months'}
               </span>
             </div>
             <p className="text-sm text-stone-600 leading-relaxed">
@@ -180,6 +180,7 @@ export function PricingPageClient({
       </main>
 
       <BillingCheckoutModal
+        key={interval}
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         defaultInterval={interval}

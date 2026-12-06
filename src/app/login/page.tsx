@@ -166,7 +166,7 @@ export default function OwnerLoginPage() {
             href="/pricing"
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
-            New to TablePulse AI? Start your 1-restaurant plan ($79/mo)
+            New to TablePulse AI? Start your 1-restaurant plan (40,000 Ft/mo)
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

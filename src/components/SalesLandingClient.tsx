@@ -77,9 +77,9 @@ export function SalesLandingClient({
   hasActiveAccess,
 }: SalesLandingClientProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [pricingInterval, setPricingInterval] = useState<'monthly' | 'annual'>('monthly');
+  const [pricingInterval, setPricingInterval] = useState<'monthly' | 'quarterly'>('monthly');
 
-  function openCheckout(interval: 'monthly' | 'annual' = pricingInterval) {
+  function openCheckout(interval: 'monthly' | 'quarterly' = pricingInterval) {
     setPricingInterval(interval);
     setCheckoutOpen(true);
   }
@@ -236,7 +236,7 @@ export function SalesLandingClient({
                     onClick={() => openCheckout('monthly')}
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition-colors"
                   >
-                    Launch Your Restaurant — $79/mo
+                    Launch Your Restaurant — 40,000 Ft/mo
                     <ArrowRight className="h-4 w-4" />
                   </motion.button>
                 )}
@@ -556,16 +556,16 @@ export function SalesLandingClient({
               </button>
               <button
                 type="button"
-                onClick={() => setPricingInterval('annual')}
+                onClick={() => setPricingInterval('quarterly')}
                 className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
-                  pricingInterval === 'annual'
+                  pricingInterval === 'quarterly'
                     ? 'bg-white text-[#18181B] shadow-sm'
                     : 'text-white hover:text-amber-200'
                 }`}
               >
-                Annual
+                3 Months
                 <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] text-white">
-                  2 Mo Free
+                  Save 20,000 Ft
                 </span>
               </button>
             </div>
@@ -581,12 +581,12 @@ export function SalesLandingClient({
               <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-3.5 py-1 text-xs font-black text-[#EA580C] uppercase tracking-wider">
                 Starter Plan · 1 Restaurant Location
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-5xl sm:text-6xl font-black tracking-tight text-[#18181B]">
-                  {pricingInterval === 'monthly' ? '$79' : '$790'}
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#18181B]">
+                  {pricingInterval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}
                 </span>
                 <span className="text-sm font-bold text-stone-500">
-                  {pricingInterval === 'monthly' ? '/ month' : '/ year ($65.80/mo)'}
+                  {pricingInterval === 'monthly' ? '/ month' : '/ 3 months (33,333 Ft/mo)'}
                 </span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
@@ -663,6 +663,7 @@ export function SalesLandingClient({
       </footer>
 
       <BillingCheckoutModal
+        key={pricingInterval}
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         defaultInterval={pricingInterval}

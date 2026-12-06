@@ -10,7 +10,7 @@ const checkoutSchema = z.object({
   email: z.string().trim().email('Please enter a valid work email').optional(),
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
   mode: z.enum(['signup', 'signin']).optional().default('signup'),
-  billingInterval: z.enum(['monthly', 'annual']).optional().default('monthly'),
+  billingInterval: z.enum(['monthly', 'quarterly', 'annual']).optional().default('monthly'),
 });
 
 export async function POST(request: NextRequest) {
@@ -143,9 +143,12 @@ export async function POST(request: NextRequest) {
   }
 
   const monthlyPriceId = env.stripePriceIdMonthly();
-  const annualPriceId = env.stripePriceIdAnnual();
+  const quarterlyPriceId = env.stripePriceIdQuarterly();
 
-  const priceId = billingInterval === 'annual' && annualPriceId ? annualPriceId : monthlyPriceId;
+  const priceId =
+    (billingInterval === 'quarterly' || billingInterval === 'annual') && quarterlyPriceId
+      ? quarterlyPriceId
+      : monthlyPriceId;
 
   if (!priceId) {
     return NextResponse.json(

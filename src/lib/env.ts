@@ -33,6 +33,8 @@ export const env = {
   stripeSecretKey: () => optionalEnv('STRIPE_SECRET_KEY'),
   stripePublishableKey: () => optionalEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'),
   stripePriceIdMonthly: () => optionalEnv('STRIPE_PRICE_ID_MONTHLY'),
+  stripePriceIdQuarterly: () =>
+    optionalEnv('STRIPE_PRICE_ID_QUARTERLY') || optionalEnv('STRIPE_PRICE_ID_ANNUAL'),
   stripePriceIdAnnual: () => optionalEnv('STRIPE_PRICE_ID_ANNUAL'),
   stripeWebhookSecret: () => optionalEnv('STRIPE_WEBHOOK_SECRET'),
   superAdminEmails: () =>

@@ -7,7 +7,7 @@ import { X, ArrowRight, Loader2, ShieldCheck, CheckCircle2, Sparkles } from 'luc
 interface BillingCheckoutModalProps {
   open: boolean;
   onClose: () => void;
-  defaultInterval?: 'monthly' | 'annual';
+  defaultInterval?: 'monthly' | 'quarterly';
   isAuthenticated?: boolean;
   userEmail?: string;
 }
@@ -19,7 +19,7 @@ export function BillingCheckoutModal({
   isAuthenticated = false,
   userEmail = '',
 }: BillingCheckoutModalProps) {
-  const [billingInterval, setBillingInterval] = useState<'monthly' | 'annual'>(defaultInterval);
+  const [billingInterval, setBillingInterval] = useState<'monthly' | 'quarterly'>(defaultInterval);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [email, setEmail] = useState(userEmail);
   const [password, setPassword] = useState('');
@@ -120,23 +120,23 @@ export function BillingCheckoutModal({
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <p className="text-xs font-extrabold">$79 / month</p>
+                  <p className="text-xs font-extrabold">40,000 Ft / month</p>
                   <p className="text-[10px] text-stone-500">Flexible monthly billing</p>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setBillingInterval('annual')}
+                  onClick={() => setBillingInterval('quarterly')}
                   className={`rounded-xl py-2.5 px-3 text-left transition relative ${
-                    billingInterval === 'annual'
+                    billingInterval === 'quarterly'
                       ? 'bg-white text-stone-900 shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
                   <span className="absolute -top-2 right-2 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
-                    2 Mo Free
+                    Save 20k Ft
                   </span>
-                  <p className="text-xs font-extrabold">$790 / year</p>
-                  <p className="text-[10px] text-stone-500">$65.80/mo billed yearly</p>
+                  <p className="text-xs font-extrabold">100,000 Ft / 3 mo</p>
+                  <p className="text-[10px] text-stone-500">33,333 Ft/mo · Billed 3-monthly</p>
                 </button>
               </div>
 
