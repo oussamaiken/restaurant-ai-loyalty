@@ -20,6 +20,7 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
   { code: 'CAD', label: 'Canadian Dollar (CA$)', symbol: 'CA$' },
   { code: 'AUD', label: 'Australian Dollar (A$)', symbol: 'A$' },
   { code: 'CHF', label: 'Swiss Franc (CHF)', symbol: 'CHF' },
+  { code: 'HUF', label: 'Hungarian Forint (Ft)', symbol: 'Ft' },
   { code: 'JPY', label: 'Japanese Yen (¥)', symbol: '¥' },
   { code: 'INR', label: 'Indian Rupee (₹)', symbol: '₹' },
   { code: 'BRL', label: 'Brazilian Real (R$)', symbol: 'R$' },
