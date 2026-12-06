@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   staff_pin TEXT NOT NULL DEFAULT '1234' CHECK (staff_pin ~ '^[0-9]{4}$'),
   timezone TEXT NOT NULL DEFAULT 'America/New_York',
   currency TEXT NOT NULL DEFAULT 'USD',
+  logo_url TEXT NOT NULL DEFAULT '',
   owner_email TEXT NOT NULL DEFAULT '',
   brand_primary_color TEXT NOT NULL DEFAULT '#D97706',
   brand_accent_color TEXT NOT NULL DEFAULT '#111827',
@@ -296,7 +297,8 @@ SELECT
   timezone,
   brand_primary_color,
   brand_accent_color,
-  currency
+  currency,
+  logo_url
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

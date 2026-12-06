@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatDateTimeUtc } from '@/lib/date';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Customer, Reward } from '@/types/database';
 
 interface StaffPortalClientProps {
@@ -23,6 +24,7 @@ interface StaffPortalClientProps {
     slug: string;
     brand_primary_color: string;
     brand_accent_color: string;
+    logo_url?: string;
   };
   initialAuthenticated: boolean;
 }
@@ -240,11 +242,19 @@ export function StaffPortalClient({
       <div className="mx-auto max-w-md space-y-5">
         {/* Header */}
         <header className="flex items-center justify-between rounded-2xl bg-white p-4 border border-stone-200 shadow-xs">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-              Staff Validation Portal
-            </p>
-            <h1 className="text-lg font-extrabold text-stone-900">{restaurant.name}</h1>
+          <div className="flex items-center gap-3 min-w-0">
+            <RestaurantAvatar
+              name={restaurant.name}
+              logoUrl={restaurant.logo_url}
+              primaryColor={primaryColor}
+              sizeClass="h-10 w-10"
+            />
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                Staff Validation Portal
+              </p>
+              <h1 className="truncate text-lg font-extrabold text-stone-900">{restaurant.name}</h1>
+            </div>
           </div>
 
           {authenticated ? (

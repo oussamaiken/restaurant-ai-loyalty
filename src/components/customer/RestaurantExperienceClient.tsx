@@ -6,6 +6,7 @@ import { Gift, Sparkles, UtensilsCrossed, Ticket } from 'lucide-react';
 import { LeadCaptureModal } from './LeadCaptureModal';
 import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { MenuItem, PublicRestaurant } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
@@ -73,19 +74,21 @@ export function RestaurantExperienceClient({
       {/* Top Restaurant Header */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-block h-3 w-3 rounded-full shrink-0"
-                style={{ backgroundColor: primaryColor }}
-              />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <RestaurantAvatar
+              name={restaurant.name}
+              logoUrl={restaurant.logo_url}
+              primaryColor={primaryColor}
+              sizeClass="h-9 w-9"
+            />
+            <div className="min-w-0">
               <h1 className="truncate text-lg font-extrabold tracking-tight text-stone-900">
                 {restaurant.name}
               </h1>
+              <p className="text-xs text-stone-500">
+                {tableNumber ? `Table ${tableNumber} · ` : ''}AI Menu &amp; VIP Loyalty
+              </p>
             </div>
-            <p className="text-xs text-stone-500">
-              {tableNumber ? `Table ${tableNumber} · ` : ''}AI Menu &amp; VIP Loyalty
-            </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

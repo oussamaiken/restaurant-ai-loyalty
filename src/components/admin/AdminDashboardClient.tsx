@@ -21,6 +21,7 @@ import { MenuManager } from './MenuManager';
 import { CrmTable, type CrmCustomerRow } from './CrmTable';
 import { QrGenerator } from './QrGenerator';
 import { SettingsForm } from './SettingsForm';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { MenuItem, Restaurant } from '@/types/database';
 
 type AdminTab = 'overview' | 'menu' | 'crm' | 'qr' | 'settings';
@@ -104,12 +105,19 @@ export function AdminDashboardClient({
       <header className="print:hidden sticky top-0 z-30 border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white font-black"
-              style={{ backgroundColor: restaurant.brand_primary_color || '#D97706' }}
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              title="Update restaurant profile image"
+              className="rounded-xl transition hover:opacity-90"
             >
-              {restaurant.name.slice(0, 1).toUpperCase()}
-            </div>
+              <RestaurantAvatar
+                name={restaurant.name}
+                logoUrl={restaurant.logo_url}
+                primaryColor={restaurant.brand_primary_color || '#D97706'}
+                sizeClass="h-9 w-9"
+              />
+            </button>
             <div className="min-w-0">
               <h1 className="truncate text-base font-extrabold text-stone-900">
                 {restaurant.name}

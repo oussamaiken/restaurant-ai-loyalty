@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { FeedbackFunnel } from './FeedbackFunnel';
 import { formatDateUtc } from '@/lib/date';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 interface DigitalPassClientProps {
@@ -93,12 +94,22 @@ export function DigitalPassClient({
               <h1 className="mt-1 text-2xl font-extrabold">{customer.full_name}</h1>
               <p className="text-xs text-white/70">{customer.phone || customer.email}</p>
             </div>
-            <div
-              className="flex h-11 w-11 items-center justify-center rounded-2xl text-white"
-              style={{ backgroundColor: primaryColor }}
-            >
-              <Award className="h-6 w-6" />
-            </div>
+            {restaurant.logo_url ? (
+              <RestaurantAvatar
+                name={restaurant.name}
+                logoUrl={restaurant.logo_url}
+                primaryColor={primaryColor}
+                sizeClass="h-12 w-12"
+                roundedClass="rounded-2xl"
+              />
+            ) : (
+              <div
+                className="flex h-11 w-11 items-center justify-center rounded-2xl text-white"
+                style={{ backgroundColor: primaryColor }}
+              >
+                <Award className="h-6 w-6" />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 rounded-2xl bg-white/10 p-3.5">

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Save, Loader2, CheckCircle2 } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Save, Loader2, CheckCircle2, Upload, Trash2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Restaurant } from '@/types/database';
 
 const COMMON_TIMEZONES = [
@@ -41,6 +42,7 @@ export function SettingsForm({
   const [staffPin, setStaffPin] = useState(restaurant?.staff_pin || '1234');
   const [timezone, setTimezone] = useState(restaurant?.timezone || 'America/New_York');
   const [currency, setCurrency] = useState(restaurant?.currency || 'USD');
+  const [logoUrl, setLogoUrl] = useState(restaurant?.logo_url || '');
   const [ownerEmail, setOwnerEmail] = useState(restaurant?.owner_email || defaultOwnerEmail);
   const [brandPrimaryColor, setBrandPrimaryColor] = useState(
     restaurant?.brand_primary_color || '#D97706'
@@ -54,8 +56,68 @@ export function SettingsForm({
   );
 
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  async function handleLogoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setError(null);
+    setSavedNotice(false);
+    setUploadingLogo(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/admin/logo', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to upload image');
+        return;
+      }
+
+      setLogoUrl(data.logo_url);
+      setSavedNotice(true);
+      onSaved(data.restaurant);
+    } catch {
+      setError('Network error while uploading image');
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleRemoveLogo() {
+    setError(null);
+    setSavedNotice(false);
+    if (mode === 'create') {
+      setLogoUrl('');
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      const res = await fetch('/api/admin/logo', { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to remove image');
+        return;
+      }
+      setLogoUrl('');
+      setSavedNotice(true);
+      onSaved(data.restaurant);
+    } catch {
+      setError('Network error while removing image');
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
 
   function handleNameChange(val: string) {
     setName(val);
@@ -87,6 +149,7 @@ export function SettingsForm({
           staff_pin: staffPin,
           timezone,
           currency,
+          logo_url: logoUrl,
           owner_email: ownerEmail,
           brand_primary_color: brandPrimaryColor,
           brand_accent_color: brandAccentColor,
@@ -133,6 +196,63 @@ export function SettingsForm({
           Settings saved successfully!
         </div>
       )}
+
+      {/* Restaurant Profile Image / Logo */}
+      <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 flex flex-wrap items-center gap-4">
+        <RestaurantAvatar
+          name={name || 'Restaurant'}
+          logoUrl={logoUrl}
+          primaryColor={brandPrimaryColor}
+          sizeClass="h-16 w-16"
+          textClass="text-2xl"
+          roundedClass="rounded-2xl"
+        />
+        <div className="flex-1 min-w-[220px] space-y-2">
+          <div>
+            <p className="text-xs font-bold text-stone-800">Restaurant Profile Image / Logo</p>
+            <p className="text-[11px] text-stone-500">
+              Shown on your table QR menu, welcome offer, digital VIP pass, and admin header (PNG/JPG/WebP, max 2 MB).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === 'edit' && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition">
+                {uploadingLogo ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {uploadingLogo ? 'Uploading...' : 'Upload Image'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={uploadingLogo}
+                  onChange={(e) => void handleLogoUpload(e)}
+                  className="hidden"
+                />
+              </label>
+            )}
+            {logoUrl && (
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => void handleRemoveLogo()}
+                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
+              </button>
+            )}
+            <input
+              type="url"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              placeholder="Or paste image URL (https://...)"
+              className="flex-1 min-w-[180px] rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>

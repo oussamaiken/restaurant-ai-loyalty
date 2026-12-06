@@ -17,9 +17,14 @@ export default async function StaffPortalPage({
 
   const { data: restaurant } = await supabase
     .from('restaurants')
-    .select('id, name, slug, brand_primary_color, brand_accent_color')
+    .select('id, name, slug, brand_primary_color, brand_accent_color, logo_url')
     .eq('slug', restaurantSlug)
-    .maybeSingle<Pick<Restaurant, 'id' | 'name' | 'slug' | 'brand_primary_color' | 'brand_accent_color'>>();
+    .maybeSingle<
+      Pick<
+        Restaurant,
+        'id' | 'name' | 'slug' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
+      >
+    >();
 
   if (!restaurant) {
     notFound();

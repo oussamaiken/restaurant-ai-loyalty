@@ -12,6 +12,7 @@ export type Restaurant = {
   staff_pin: string;
   timezone: string;
   currency: string;
+  logo_url: string;
   owner_email: string;
   brand_primary_color: string;
   brand_accent_color: string;
@@ -30,6 +31,7 @@ export type PublicRestaurant = Pick<
   | 'welcome_offer_text'
   | 'timezone'
   | 'currency'
+  | 'logo_url'
   | 'brand_primary_color'
   | 'brand_accent_color'
 >;
@@ -129,6 +131,7 @@ export type Database = {
           staff_pin?: string;
           timezone?: string;
           currency?: string;
+          logo_url?: string;
           owner_email?: string;
           brand_primary_color?: string;
           brand_accent_color?: string;
@@ -147,6 +150,7 @@ export type Database = {
           staff_pin: string;
           timezone: string;
           currency: string;
+          logo_url: string;
           owner_email: string;
           brand_primary_color: string;
           brand_accent_color: string;

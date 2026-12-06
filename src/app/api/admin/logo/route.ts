@@ -1,0 +1,137 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import type { Restaurant } from '@/types/database';
+
+const BUCKET_NAME = 'restaurant-logos';
+const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+const ALLOWED_MIME_TYPES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+export async function POST(request: NextRequest) {
+  const ctx = await getAuthenticatedOwnerContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!ctx.restaurant) {
+    return NextResponse.json({ error: 'Create your restaurant profile first' }, { status: 400 });
+  }
+
+  try {
+    const formData = await request.formData();
+    const file = formData.get('file');
+
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: 'Please choose an image file to upload' }, { status: 400 });
+    }
+
+    const ext = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
+    if (!ext) {
+      return NextResponse.json(
+        { error: 'Unsupported image type. Please upload PNG, JPG, WebP, or GIF.' },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: 'Image must be 2 MB or smaller.' },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+
+    // Ensure the public Storage bucket exists
+    const { data: bucket } = await admin.storage.getBucket(BUCKET_NAME);
+    if (!bucket) {
+      const { error: createBucketError } = await admin.storage.createBucket(BUCKET_NAME, {
+        public: true,
+        fileSizeLimit: MAX_FILE_SIZE_BYTES,
+        allowedMimeTypes: Object.keys(ALLOWED_MIME_TYPES),
+      });
+      if (createBucketError) {
+        console.error('[API /admin/logo] Bucket creation error:', createBucketError);
+        return NextResponse.json(
+          { error: `Could not prepare image storage: ${createBucketError.message}` },
+          { status: 500 }
+        );
+      }
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const filePath = `${ctx.restaurant.id}/logo-${Date.now()}.${ext}`;
+
+    const { error: uploadError } = await admin.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, Buffer.from(arrayBuffer), {
+        contentType: file.type,
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error('[API /admin/logo] Upload error:', uploadError);
+      return NextResponse.json(
+        { error: `Failed to upload image: ${uploadError.message}` },
+        { status: 500 }
+      );
+    }
+
+    const {
+      data: { publicUrl },
+    } = admin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+
+    const { data: updatedRestaurant, error: updateError } = await admin
+      .from('restaurants')
+      .update({ logo_url: publicUrl })
+      .eq('id', ctx.restaurant.id)
+      .eq('owner_id', ctx.userId)
+      .select('*')
+      .single<Restaurant>();
+
+    if (updateError || !updatedRestaurant) {
+      return NextResponse.json(
+        { error: 'Image uploaded, but failed to save profile URL' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      logo_url: publicUrl,
+      restaurant: updatedRestaurant,
+    });
+  } catch (err) {
+    console.error('[API /admin/logo] Unexpected error:', err);
+    return NextResponse.json({ error: 'Invalid upload request' }, { status: 400 });
+  }
+}
+
+export async function DELETE() {
+  const ctx = await getAuthenticatedOwnerContext();
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!ctx.restaurant) {
+    return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+  }
+
+  const admin = createAdminClient();
+  const { data: updatedRestaurant, error } = await admin
+    .from('restaurants')
+    .update({ logo_url: '' })
+    .eq('id', ctx.restaurant.id)
+    .eq('owner_id', ctx.userId)
+    .select('*')
+    .single<Restaurant>();
+
+  if (error || !updatedRestaurant) {
+    return NextResponse.json({ error: 'Failed to remove profile image' }, { status: 500 });
+  }
+
+  return NextResponse.json({ restaurant: updatedRestaurant });
+}

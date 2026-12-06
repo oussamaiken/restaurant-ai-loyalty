@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { formatDateUtc } from '@/lib/date';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 const MONTHS = [
@@ -127,9 +128,19 @@ export function LeadCaptureModal({
             <X className="h-4 w-4" />
           </button>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide uppercase mb-3">
-            <Gift className="h-3.5 w-3.5" />
-            {tableNumber ? `Table ${tableNumber} VIP Offer` : 'VIP Table Offer'}
+          <div className="flex items-center gap-2.5 mb-3">
+            {restaurant.logo_url && (
+              <RestaurantAvatar
+                name={restaurant.name}
+                logoUrl={restaurant.logo_url}
+                primaryColor={primaryColor}
+                sizeClass="h-10 w-10"
+              />
+            )}
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide uppercase">
+              <Gift className="h-3.5 w-3.5" />
+              {tableNumber ? `Table ${tableNumber} VIP Offer` : 'VIP Table Offer'}
+            </div>
           </div>
 
           <h2 id="lead-modal-title" className="text-2xl font-extrabold leading-tight">
