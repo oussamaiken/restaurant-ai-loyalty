@@ -53,7 +53,33 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
+  const [customers, setCustomers] = useState<CrmCustomerRow[]>(initialCustomers);
+  const [negativeAlerts, setNegativeAlerts] =
+    useState<NegativeFeedbackAlert[]>(initialNegativeAlerts);
+  const [metrics, setMetrics] = useState<AnalyticsMetrics>(initialMetrics);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+
+  function handleDeleteCustomer(customerId: string) {
+    const removed = customers.find((c) => c.id === customerId);
+    setCustomers((prev) => prev.filter((c) => c.id !== customerId));
+    setNegativeAlerts((prev) => prev.filter((a) => a.customer_id !== customerId));
+    if (removed) {
+      const removedRewards = removed.rewards.length;
+      const removedRedeemed = removed.rewards.filter((r) => r.status === 'redeemed').length;
+      setMetrics((prev) => {
+        const nextTotal = Math.max(0, prev.totalRewards - removedRewards);
+        const nextRedeemed = Math.max(0, prev.redeemedRewards - removedRedeemed);
+        return {
+          ...prev,
+          leadsCaptured: Math.max(0, prev.leadsCaptured - 1),
+          totalRewards: nextTotal,
+          redeemedRewards: nextRedeemed,
+          redemptionRate:
+            nextTotal > 0 ? Math.round((nextRedeemed / nextTotal) * 1000) / 10 : 0,
+        };
+      });
+    }
+  }
 
   async function handleSignOut() {
     const supabase = createClient();
@@ -172,8 +198,8 @@ export function AdminDashboardClient({
         {activeTab === 'overview' && (
           <AnalyticsOverview
             restaurant={restaurant}
-            metrics={initialMetrics}
-            negativeAlerts={initialNegativeAlerts}
+            metrics={metrics}
+            negativeAlerts={negativeAlerts}
             onSwitchTab={setActiveTab}
           />
         )}
@@ -196,7 +222,11 @@ export function AdminDashboardClient({
           />
         )}
         {activeTab === 'crm' && (
-          <CrmTable customers={initialCustomers} negativeAlerts={initialNegativeAlerts} />
+          <CrmTable
+            customers={customers}
+            negativeAlerts={negativeAlerts}
+            onDeleteCustomer={handleDeleteCustomer}
+          />
         )}
         {activeTab === 'qr' && (
           <QrGenerator

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Search, AlertTriangle, Cake, Award } from 'lucide-react';
+import { Search, AlertTriangle, Cake, Award, Trash2, Loader2 } from 'lucide-react';
 import { formatDateTimeUtc, formatDateUtc } from '@/lib/date';
 import type { Customer, Reward } from '@/types/database';
 import type { NegativeFeedbackAlert } from './AnalyticsOverview';
@@ -13,12 +13,16 @@ export interface CrmCustomerRow extends Customer {
 interface CrmTableProps {
   customers: CrmCustomerRow[];
   negativeAlerts: NegativeFeedbackAlert[];
+  onDeleteCustomer: (customerId: string) => void;
 }
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
+export function CrmTable({ customers, negativeAlerts, onDeleteCustomer }: CrmTableProps) {
   const [query, setQuery] = useState('');
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -31,6 +35,27 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
         c.referral_code.toLowerCase().includes(q)
     );
   }, [customers, query]);
+
+  async function handleConfirmDelete(customerId: string) {
+    setError(null);
+    setDeletingId(customerId);
+    try {
+      const res = await fetch(`/api/admin/customers?id=${encodeURIComponent(customerId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not delete customer');
+        return;
+      }
+      setConfirmId(null);
+      onDeleteCustomer(customerId);
+    } catch {
+      setError('Network error deleting customer');
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -97,6 +122,12 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
           </div>
         </div>
 
+        {error && (
+          <div className="mx-5 mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-stone-50 text-stone-500 uppercase">
@@ -107,12 +138,13 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                 <th className="px-4 py-3 font-semibold">Visits &amp; Points</th>
                 <th className="px-4 py-3 font-semibold">Rewards</th>
                 <th className="px-4 py-3 font-semibold">Referral Code</th>
+                <th className="px-4 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-stone-500">
                     No customers match your search.
                   </td>
                 </tr>
@@ -166,6 +198,41 @@ export function CrmTable({ customers, negativeAlerts }: CrmTableProps) {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-stone-700">{customer.referral_code}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {confirmId === customer.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={deletingId === customer.id}
+                            onClick={() => void handleConfirmDelete(customer.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                          >
+                            {deletingId === customer.id && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingId === customer.id}
+                            onClick={() => setConfirmId(null)}
+                            className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-600 hover:bg-stone-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmId(customer.id)}
+                          className="inline-flex items-center gap-1 rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                          title={`Delete ${customer.email}`}
+                          aria-label={`Delete ${customer.email}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
