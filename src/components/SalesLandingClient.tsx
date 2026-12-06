@@ -615,15 +615,29 @@ export function SalesLandingClient({
           </h2>
         </div>
 
-        <div className="relative overflow-hidden py-2">
-          <div className="animate-marquee flex items-center gap-6">
+        <div className="relative overflow-hidden py-3">
+          <div className="animate-marquee flex items-center gap-5">
             {[...BRAND_TICKER, ...BRAND_TICKER].map((brand, idx) => (
               <div
                 key={`${brand}-${idx}`}
-                className="inline-flex shrink-0 items-center gap-2.5 rounded-2xl border border-stone-200 bg-white px-6 py-3 shadow-2xs"
+                className="relative inline-flex shrink-0 items-center justify-center gap-2.5 px-10 sm:px-12 py-4"
               >
-                <span className="h-2.5 w-2.5 rounded-full bg-[#EA580C]" />
-                <span className="text-sm font-black tracking-wide text-stone-900">{brand}</span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[#18181B]"
+                  style={{
+                    maskImage: 'url(/brand/marquee-brush.svg)',
+                    WebkitMaskImage: 'url(/brand/marquee-brush.svg)',
+                    maskSize: '100% 100%',
+                    WebkitMaskSize: '100% 100%',
+                    maskRepeat: 'no-repeat',
+                    WebkitMaskRepeat: 'no-repeat',
+                  }}
+                />
+                <span className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-[#EA580C]" />
+                <span className="relative z-10 uppercase text-white font-bold tracking-wider text-xs md:text-sm whitespace-nowrap">
+                  {brand}
+                </span>
               </div>
             ))}
           </div>
