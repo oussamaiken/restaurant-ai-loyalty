@@ -7,14 +7,12 @@ import {
   ArrowRight3,
   Gift,
   MagicStar,
-  MedalStar,
   Star1,
   TickCircle,
   TicketDiscount,
   TrendUp,
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
-import { LottieBadge } from '@/components/LottieBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
@@ -24,6 +22,10 @@ import {
   DoubleUnderline,
   MarkerCircle,
   SparkleDoodleBurst,
+  StepConnectorArrow,
+  StepQrScanIcon,
+  StepReviewShieldIcon,
+  StepWheelAiIcon,
   TiltedSticker,
 } from '@/components/HandDrawnAccents';
 
@@ -48,30 +50,24 @@ const BRAND_TICKER = [
 const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
-    lottie: 'qr-phone-scan' as const,
-    customIcon: '/brand/scan-barcode.svg',
-    icon: null,
-    iconColor: '#EA580C',
+    iconType: 'qr' as const,
+    tag: 'Instant Scan',
     title: 'Customer Scans Your QR',
     description:
       'Visitors scan a sleek counter, chair, or table QR card and immediately see your catalog, perks, and Spin-the-Wheel welcome prompt—no app download required.',
   },
   {
     step: '02',
-    lottie: 'step-wheel' as const,
-    customIcon: null,
-    icon: Gift,
-    iconColor: '#FBBF24',
+    iconType: 'wheel' as const,
+    tag: 'Play + AI Help',
     title: 'Spin & Ask AI Concierge',
     description:
       'Guests enter their birthday & email to unlock an instant reward while your AI concierge recommends top services, treatments, or dishes.',
   },
   {
     step: '03',
-    lottie: 'step-star' as const,
-    customIcon: null,
-    icon: MedalStar,
-    iconColor: '#FBBF24',
+    iconType: 'shield' as const,
+    tag: 'Reputation Loop',
     title: '5-Star Google Reviews',
     description:
       '4–5 star ratings route straight to your Google Maps review page; lower ratings trigger an instant private alert directly to the business owner.',
@@ -632,67 +628,98 @@ export function SalesLandingClient({
       {/* Hand-Drawn Brush Transition into Deep Espresso Painted Section */}
       <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
 
-      {/* 4. Deep Espresso Section: Animated Lottie "How It Works" */}
+      {/* 4. Deep Espresso Section: Cohesive Vector "How It Works" Loop */}
       <section id="how-it-works" className="bg-[#18181B] text-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45 }}
-            className="max-w-3xl space-y-3"
-          >
-            <span className="inline-flex rounded-full bg-[#EA580C]/20 border border-[#EA580C]/40 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-orange-400">
-              How It Works
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
-              Three Steps From QR Scan{' '}
-              <span className="block mt-2">
-                <span className="text-stroke-white">To Loyal </span>
-                <DoubleUnderline color="#EA580C">
-                  <span className="text-stroke-white">VIP REGULAR</span>
-                </DoubleUnderline>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.45 }}
+              className="max-w-3xl space-y-3"
+            >
+              <span className="inline-flex rounded-full bg-[#EA580C]/20 border border-[#EA580C]/40 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-orange-400">
+                How It Works
               </span>
-            </h2>
-          </motion.div>
+              <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
+                Three Steps From QR Scan{' '}
+                <span className="block mt-2">
+                  <span className="text-stroke-white">To Loyal </span>
+                  <DoubleUnderline color="#EA580C">
+                    <span className="text-stroke-white">VIP REGULAR</span>
+                  </DoubleUnderline>
+                </span>
+              </h2>
+            </motion.div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {HOW_IT_WORKS_STEPS.map((item, idx) => {
-              const StepIcon = item.icon;
-              return (
-                <motion.div
-                  key={item.step}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.45, delay: idx * 0.1 }}
-                  className="rounded-3xl border border-white/10 bg-white/[0.04] p-7 space-y-5 hover:border-[#EA580C]/60 hover:bg-white/[0.07] transition"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="rounded-2xl bg-black/50 p-2 border border-white/10">
-                      <LottieBadge name={item.lottie} className="h-14 w-14" />
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 border border-white/10">
-                        {item.customIcon ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.customIcon} alt={item.title} className="h-5 w-5" />
-                        ) : StepIcon ? (
-                          <StepIcon size={20} variant="Bulk" color={item.iconColor} />
-                        ) : null}
-                      </div>
-                      <span className="text-3xl font-black text-stroke-white opacity-70">
-                        {item.step}
-                      </span>
-                    </div>
+            {/* Open-space Top-Right Hand-Crafted Sticker & Sparkle Stars */}
+            <div className="relative hidden sm:inline-flex items-center self-start md:self-end pr-4 pt-2">
+              <SparkleDoodleBurst
+                color="#F59E0B"
+                className="h-14 w-14 -mr-3 -mt-6 opacity-90"
+              />
+              <TiltedSticker
+                tilt={4}
+                hoverTilt={-3}
+                useBrushFrame
+                bgClass="bg-[#FDE68A]"
+                textClass="text-[#18181B]"
+                className="text-[11px] shadow-lg"
+              >
+                ZERO APP FRICTION
+              </TiltedSticker>
+              <svg
+                viewBox="0 0 28 28"
+                fill="none"
+                aria-hidden="true"
+                className="h-6 w-6 -ml-1.5 mt-7 text-[#EA580C]"
+              >
+                <path
+                  d="M14 2 L16.2 11.2 L25.5 13.5 L16.2 15.8 L14 25 L11.8 15.8 L2.5 13.5 L11.8 11.2 Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </div>
+          </div>
+
+          <div className="relative grid grid-cols-1 gap-7 md:grid-cols-3 md:gap-9">
+            {/* Desktop Hand-Drawn Curved Connectors Between Cards */}
+            <StepConnectorArrow className="hidden md:block absolute left-[33.333%] top-12 -translate-x-1/2 w-12 h-6 z-20" />
+            <StepConnectorArrow className="hidden md:block absolute left-[66.666%] top-12 -translate-x-1/2 w-12 h-6 z-20" />
+
+            {HOW_IT_WORKS_STEPS.map((item, idx) => (
+              <motion.div
+                key={item.step}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                whileHover={{ y: -5 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: idx * 0.1 }}
+                className="group relative rounded-3xl border border-white/10 bg-white/[0.04] p-7 space-y-5 hover:border-[#EA580C]/40 hover:shadow-[0_18px_42px_-12px_rgba(234,88,12,0.4)] hover:bg-white/[0.07] transition-all duration-300"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#111113] p-2 border border-[#EA580C]/30 shadow-[0_0_24px_-6px_rgba(234,88,12,0.35)] group-hover:border-[#F59E0B]/60 transition-colors">
+                    {item.iconType === 'qr' && <StepQrScanIcon className="h-12 w-12" />}
+                    {item.iconType === 'wheel' && <StepWheelAiIcon className="h-12 w-12" />}
+                    {item.iconType === 'shield' && <StepReviewShieldIcon className="h-12 w-12" />}
                   </div>
-                  <div className="space-y-2">
-                    <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
-                    <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
+
+                  <div className="flex items-center gap-2.5">
+                    <span className="rounded-full bg-[#EA580C]/15 border border-[#EA580C]/35 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      {item.tag}
+                    </span>
+                    <span className="text-3xl font-black text-stroke-white opacity-75">
+                      {item.step}
+                    </span>
                   </div>
-                </motion.div>
-              );
-            })}
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
+                  <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
+                </div>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
