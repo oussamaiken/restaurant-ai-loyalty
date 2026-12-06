@@ -25,7 +25,7 @@ export function RestaurantExperienceClient({
   referralCode,
 }: RestaurantExperienceClientProps) {
   const [customerToken, setCustomerToken] = useState<string | null>(null);
-  const [modalOpen, setModalOpen] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'chat' | 'menu'>('chat');
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [unlockedGift, setUnlockedGift] = useState<{ label: string; code: string } | null>(null);
@@ -35,15 +35,50 @@ export function RestaurantExperienceClient({
   const storageKey = `tablepulse_pass_${restaurant.slug}`;
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        setCustomerToken(saved);
-        setModalOpen(false);
+    let cancelled = false;
+
+    async function checkSavedPass() {
+      let saved: string | null = null;
+      try {
+        saved = window.localStorage.getItem(storageKey);
+      } catch {
+        saved = null;
       }
-    } catch {
-      // Ignore storage errors in private browsing
+
+      if (!saved) {
+        if (!cancelled) setModalOpen(true);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/pass/${encodeURIComponent(saved)}`);
+        if (cancelled) return;
+
+        if (res.ok) {
+          setCustomerToken(saved);
+          setModalOpen(false);
+        } else {
+          // Stale or deleted customer token in localStorage — clear it and open the wheel
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {
+            // Ignore storage errors
+          }
+          setCustomerToken(null);
+          setModalOpen(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setCustomerToken(saved);
+          setModalOpen(false);
+        }
+      }
     }
+
+    void checkSavedPass();
+    return () => {
+      cancelled = true;
+    };
   }, [storageKey]);
 
   useEffect(() => {
