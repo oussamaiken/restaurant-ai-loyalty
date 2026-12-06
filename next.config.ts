@@ -21,6 +21,7 @@ function getAllowedDevOrigins(): string[] {
 
 export default function config(phase: string): NextConfig {
   return {
+    devIndicators: false,
     allowedDevOrigins: getAllowedDevOrigins(),
     ...(process.platform === "win32" && phase === PHASE_PRODUCTION_BUILD
       ? {
