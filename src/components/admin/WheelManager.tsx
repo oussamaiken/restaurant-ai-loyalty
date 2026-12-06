@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { SpinWheel } from '@/components/customer/SpinWheel';
+import { BrushBadge } from '@/components/BrushBadge';
 import type { Restaurant, WheelPrize } from '@/types/database';
 
 interface WheelManagerProps {
@@ -194,13 +195,20 @@ export function WheelManager({
   return (
     <div className="space-y-6">
       {/* Mode Toggle Banner */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
-            <Sparkles className="h-3.5 w-3.5" />
+      <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <BrushBadge
+            variant="tag"
+            brushClassName="text-[#EA580C]/20"
+            className="px-4 py-1"
+            contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+          >
+            <Sparkles className="h-3 w-3" />
             Gamified Lead Capture
-          </div>
-          <h2 className="text-lg font-extrabold text-stone-900">Spin-the-Wheel Reward Mode</h2>
+          </BrushBadge>
+          <h2 className="text-lg font-black uppercase tracking-tight text-[#18181B]">
+            Spin-the-Wheel Reward Mode
+          </h2>
           <p className="text-xs text-stone-500">
             {gamificationEnabled
               ? 'Guests spin your customized prize wheel after entering their details.'
@@ -322,17 +330,24 @@ export function WheelManager({
             <button
               type="submit"
               disabled={adding || !newLabel.trim()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+              className="group cursor-pointer transition-transform hover:-translate-y-0.5 disabled:opacity-50"
             >
-              {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-              Add Slice to Wheel
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                className="px-6 py-2.5"
+                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+              >
+                {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                Add Slice to Wheel
+              </BrushBadge>
             </button>
           </form>
 
           {/* Existing Prizes List */}
-          <div className="rounded-2xl border border-stone-200 bg-white shadow-xs overflow-hidden">
-            <div className="border-b border-stone-200 px-5 py-3.5 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-stone-900">
+          <div className="rounded-2xl border border-[#18181B]/10 bg-white shadow-xs overflow-hidden">
+            <div className="border-b border-[#18181B]/10 bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
                 Wheel Slices ({prizes.length})
               </h3>
               <span className="text-xs text-stone-500">Total active weight: {totalActiveWeight}</span>

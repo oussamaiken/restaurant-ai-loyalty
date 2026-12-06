@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Download, Printer, ExternalLink, Wifi, AlertCircle } from 'lucide-react';
+import { BrushBadge } from '@/components/BrushBadge';
 import type { Restaurant } from '@/types/database';
 
 interface QrGeneratorProps {
@@ -66,12 +67,12 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
+      <div className="print:hidden rounded-2xl border border-[#18181B]/10 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-600 mb-1">
-                From Table #
+              <label className="block text-xs font-bold text-stone-600 mb-1">
+                From Station / Table #
               </label>
               <input
                 type="number"
@@ -79,12 +80,12 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 max={200}
                 value={startTable}
                 onChange={(e) => setStartTable(Number(e.target.value) || 1)}
-                className="w-28 rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                className="w-28 rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-600 mb-1">
-                To Table # (max 30/batch)
+              <label className="block text-xs font-bold text-stone-600 mb-1">
+                To # (max 30/batch)
               </label>
               <input
                 type="number"
@@ -92,11 +93,11 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 max={200}
                 value={endTable}
                 onChange={(e) => setEndTable(Number(e.target.value) || 1)}
-                className="w-36 rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                className="w-36 rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 text-sm focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
             </div>
             <div className="min-w-[260px] flex-1">
-              <label className="block text-xs font-semibold text-stone-600 mb-1">
+              <label className="block text-xs font-bold text-stone-600 mb-1">
                 QR Target Base URL
               </label>
               <input
@@ -104,7 +105,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder="https://your-domain.com"
-                className="w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-sm"
+                className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 font-mono text-sm focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -112,10 +113,17 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-stone-800"
+            className="group cursor-pointer transition-transform hover:-translate-y-0.5"
           >
-            <Printer className="h-4 w-4" />
-            Print Table Tent Cards
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+              className="px-6 py-2.5"
+              contentClassName="gap-2 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4" />
+              Print QR Stand Cards
+            </BrushBadge>
           </button>
         </div>
 

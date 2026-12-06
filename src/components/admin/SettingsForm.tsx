@@ -5,6 +5,7 @@ import { Save, Loader2, CheckCircle2, Upload, Trash2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { normalizeSocialUrl } from '@/lib/social';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { BrushBadge } from '@/components/BrushBadge';
 import type { Restaurant } from '@/types/database';
 
 const COMMON_TIMEZONES = [
@@ -200,11 +201,11 @@ export function SettingsForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-5 max-w-3xl"
+      className="rounded-2xl border border-[#18181B]/10 bg-white p-6 shadow-xs space-y-5 max-w-3xl"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-stone-900">
+          <h2 className="text-lg font-black uppercase tracking-tight text-[#18181B]">
             {mode === 'create' ? 'Set Up Your Business' : 'Business & Automation Settings'}
           </h2>
           <p className="text-xs text-stone-500">
@@ -587,10 +588,17 @@ export function SettingsForm({
       <button
         type="submit"
         disabled={saving}
-        className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-3 text-sm font-bold text-white hover:bg-stone-800 disabled:opacity-60"
+        className="group cursor-pointer transition-transform hover:-translate-y-0.5 disabled:opacity-60"
       >
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-        {mode === 'create' ? 'Create Restaurant & Launch' : 'Save Restaurant Settings'}
+        <BrushBadge
+          variant="eyebrow"
+          brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+          className="px-7 py-3"
+          contentClassName="gap-2 text-xs sm:text-sm font-black uppercase tracking-wider text-white whitespace-nowrap"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {mode === 'create' ? 'Create Business & Launch' : 'Save Business Settings'}
+        </BrushBadge>
       </button>
     </form>
   );

@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
+import { BrushBadge } from '@/components/BrushBadge';
 import type { MenuItem } from '@/types/database';
 
 interface MenuManagerProps {
@@ -315,11 +316,11 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
 
   return (
     <div className="space-y-6">
-      {/* Add / Edit Dish Form */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
+      {/* Add / Edit Item Form */}
+      <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-stone-900">
-            {editingId ? 'Edit Menu Item' : 'Add New Menu Item'}
+          <h2 className="text-base font-black uppercase tracking-tight text-[#18181B]">
+            {editingId ? 'Edit Menu / Service Item' : 'Add New Menu / Service Item'}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
@@ -329,7 +330,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
                 disabled={savingCurrency}
                 onChange={(e) => void handleCurrencySelect(e.target.value)}
                 aria-label="Store Currency"
-                className="rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-bold text-stone-800 focus:border-amber-500 focus:bg-white focus:outline-none"
+                className="rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
               >
                 {SUPPORTED_CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -394,9 +395,16 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
                 type="button"
                 disabled={saving || !bulkText.trim()}
                 onClick={() => void handleBulkImport()}
-                className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+                className="group cursor-pointer disabled:opacity-50"
               >
-                {saving ? 'Importing...' : 'Import Dishes'}
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#18181B] group-hover:text-[#EA580C] transition-colors"
+                  className="px-6 py-2"
+                  contentClassName="text-xs font-black uppercase tracking-wider text-white"
+                >
+                  {saving ? 'Importing...' : 'Import Items'}
+                </BrushBadge>
               </button>
             </div>
           </div>
@@ -561,29 +569,36 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+              className="group cursor-pointer transition-transform hover:-translate-y-0.5 disabled:opacity-50"
             >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : editingId ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Plus className="h-3.5 w-3.5" />
-              )}
-              {editingId ? 'Save Changes' : 'Add Dish to Menu'}
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                className="px-7 py-2.5"
+                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : editingId ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                {editingId ? 'Save Changes' : 'Add to Catalog'}
+              </BrushBadge>
             </button>
           </div>
         </form>
       </div>
 
       {/* Menu Table */}
-      <div className="rounded-2xl border border-stone-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-stone-200 px-5 py-3.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-stone-900">
-            Menu Knowledge Base ({items.length} dishes)
+      <div className="rounded-2xl border border-[#18181B]/10 bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-[#18181B]/10 bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between">
+          <h3 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
+            Catalog Knowledge Base ({items.length} items)
           </h3>
-          <span className="text-xs text-stone-500">
-            AI Menu Assistant reads only available items
+          <span className="text-xs font-medium text-stone-500">
+            AI Concierge reads only available items
           </span>
         </div>
 

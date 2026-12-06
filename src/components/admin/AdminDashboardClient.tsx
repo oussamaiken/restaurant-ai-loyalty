@@ -12,6 +12,8 @@ import {
   Disc,
 } from 'lucide-react';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BrushBadge } from '@/components/BrushBadge';
+import { BrushDivider } from '@/components/BrushDivider';
 import { createClient } from '@/lib/supabase/client';
 import {
   AnalyticsOverview,
@@ -102,20 +104,30 @@ export function AdminDashboardClient({
 
   if (!restaurant) {
     return (
-      <div className="min-h-screen bg-stone-100 px-4 py-10">
-        <div className="mx-auto max-w-3xl space-y-6">
-          <div className="flex items-center justify-between">
-            <VisitLoopLogo tone="on-light" />
+      <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
+        <div className="bg-[#18181B] text-white">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 py-4">
+            <VisitLoopLogo tone="on-dark" subtitle="Owner Setup" />
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+              className="group cursor-pointer transition-transform hover:-translate-y-0.5"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                className="px-6 py-2"
+                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </BrushBadge>
             </button>
           </div>
+        </div>
+        <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
 
+        <div className="mx-auto max-w-3xl px-4 py-8">
           <SettingsForm
             mode="create"
             restaurant={null}
@@ -140,46 +152,69 @@ export function AdminDashboardClient({
   ];
 
   return (
-    <div className="min-h-screen bg-stone-100 pb-16">
-      {/* Top Navbar */}
-      <header className="print:hidden sticky top-0 z-30 border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              title="Update restaurant profile image"
-              className="rounded-xl transition hover:opacity-90"
-            >
-              <RestaurantAvatar
-                name={restaurant.name}
-                logoUrl={restaurant.logo_url}
-                primaryColor={restaurant.brand_primary_color || '#D97706'}
-                sizeClass="h-9 w-9"
-              />
-            </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-extrabold text-stone-900">
-                {restaurant.name}
-              </h1>
-              <p className="truncate text-[11px] text-stone-500">
-                Owner Dashboard · {userEmail}
-              </p>
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 pb-16 overflow-x-clip">
+      {/* Editorial Charcoal Brand Header & Brush-Stroke Nav */}
+      <header className="print:hidden sticky top-0 z-30 bg-[#18181B] text-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 py-3.5 border-b border-white/10">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <VisitLoopLogo tone="on-dark" />
+
+            <span className="hidden sm:block h-7 w-px bg-white/15" aria-hidden="true" />
+
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                title="Update business profile image"
+                className="rounded-xl ring-2 ring-[#EA580C]/40 transition hover:ring-[#EA580C]"
+              >
+                <RestaurantAvatar
+                  name={restaurant.name}
+                  logoUrl={restaurant.logo_url}
+                  primaryColor={restaurant.brand_primary_color || '#EA580C'}
+                  sizeClass="h-9 w-9"
+                />
+              </button>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-sm sm:text-base font-black tracking-tight text-white">
+                    {restaurant.name}
+                  </h1>
+                  <BrushBadge
+                    variant="tag"
+                    brushClassName="text-[#EA580C]/25"
+                    className="hidden sm:inline-flex px-4 py-1"
+                    contentClassName="text-[10px] font-black uppercase tracking-wider text-amber-300"
+                  >
+                    Owner
+                  </BrushBadge>
+                </div>
+                <p className="truncate text-[11px] font-medium text-stone-400">
+                  {userEmail}
+                </p>
+              </div>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+            className="group cursor-pointer transition-transform hover:-translate-y-0.5 shrink-0"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+              className="px-6 py-2.5"
+              contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </BrushBadge>
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 border-t border-stone-100">
+        <nav className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 sm:px-6 py-2.5">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -188,22 +223,35 @@ export function AdminDashboardClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition ${
-                  active
-                    ? 'border-stone-900 text-stone-900'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                }`}
+                className="shrink-0 cursor-pointer transition"
               >
-                <Icon className="h-4 w-4" />
-                {tab.label}
+                {active ? (
+                  <BrushBadge
+                    variant="eyebrow"
+                    brushClassName="text-[#EA580C]"
+                    className="px-5 py-2"
+                    contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                  >
+                    <Icon className="h-4 w-4 text-amber-200" />
+                    {tab.label}
+                  </BrushBadge>
+                ) : (
+                  <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-400 hover:bg-white/5 hover:text-white transition whitespace-nowrap">
+                    <Icon className="h-4 w-4" />
+                    {tab.label}
+                  </span>
+                )}
               </button>
             );
           })}
-        </div>
+        </nav>
       </header>
 
+      {/* Hand-Drawn Dark Brush Transition into Warm Cream Workspace */}
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip className="print:hidden" />
+
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 pt-6">
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
         {activeTab === 'overview' && (
           <AnalyticsOverview
             restaurant={restaurant}

@@ -109,9 +109,9 @@ export function CrmTable({ customers, negativeAlerts, onDeleteCustomer }: CrmTab
       </section>
 
       {/* Customer CRM List */}
-      <section className="rounded-2xl border border-stone-200 bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-stone-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-stone-900">
+      <section className="rounded-2xl border border-[#18181B]/10 bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-[#18181B]/10 bg-[#FAF8F5] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
             VIP Customer Directory ({filtered.length})
           </h3>
           <div className="relative w-full sm:w-72">
@@ -121,7 +121,7 @@ export function CrmTable({ customers, negativeAlerts, onDeleteCustomer }: CrmTab
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search name, phone, email, ref..."
-              className="w-full rounded-xl border border-stone-200 bg-stone-50 pl-8 pr-3 py-1.5 text-xs focus:border-amber-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-stone-200 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-[#EA580C] focus:outline-none"
             />
           </div>
         </div>
