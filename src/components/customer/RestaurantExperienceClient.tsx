@@ -28,6 +28,7 @@ export function RestaurantExperienceClient({
   const [modalOpen, setModalOpen] = useState(true);
   const [mobileTab, setMobileTab] = useState<'chat' | 'menu'>('chat');
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+  const [unlockedGift, setUnlockedGift] = useState<{ label: string; code: string } | null>(null);
 
   const primaryColor = restaurant.brand_primary_color || '#D97706';
   const accentColor = restaurant.brand_accent_color || '#111827';
@@ -69,6 +70,14 @@ export function RestaurantExperienceClient({
   function handleAskAboutDish(dishName: string) {
     setMobileTab('chat');
     setPendingPrompt(`Tell me about "${dishName}" — ingredients, allergens, and what pairs well with it.`);
+  }
+
+  function handleGoToMenu(gift?: { label: string; code: string } | null) {
+    if (gift) {
+      setUnlockedGift(gift);
+    }
+    setMobileTab('menu');
+    setModalOpen(false);
   }
 
   return (
@@ -148,6 +157,34 @@ export function RestaurantExperienceClient({
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 pt-5">
+        {unlockedGift && customerToken && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                style={{ backgroundColor: primaryColor }}
+              >
+                <Gift className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-stone-900">
+                  Gift Unlocked: {unlockedGift.label}
+                </p>
+                <p className="text-xs text-stone-600">
+                  Show code <span className="font-mono font-bold text-stone-900">{unlockedGift.code}</span> to your server
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/pass/${customerToken}`}
+              className="rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:opacity-95"
+              style={{ backgroundColor: accentColor }}
+            >
+              View Digital Pass
+            </Link>
+          </div>
+        )}
+
         {!customerToken && (
           <div
             className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-white shadow-sm"
@@ -217,6 +254,7 @@ export function RestaurantExperienceClient({
         referralCode={referralCode}
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
+        onGoToMenu={handleGoToMenu}
         onSuccess={handleLeadSuccess}
       />
     </div>

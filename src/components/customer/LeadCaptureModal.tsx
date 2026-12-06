@@ -1,8 +1,17 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2, Trophy } from 'lucide-react';
+import {
+  Gift,
+  Sparkles,
+  X,
+  CheckCircle2,
+  ArrowRight,
+  Loader2,
+  UtensilsCrossed,
+  Ticket,
+} from 'lucide-react';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ConfettiBurst, SpinWheel } from './SpinWheel';
@@ -41,6 +50,7 @@ interface LeadCaptureModalProps {
   referralCode: string | null;
   isOpen: boolean;
   onClose: () => void;
+  onGoToMenu: (gift?: { label: string; code: string } | null) => void;
   onSuccess: (customerToken: string, customerName: string) => void;
 }
 
@@ -51,6 +61,7 @@ export function LeadCaptureModal({
   referralCode,
   isOpen,
   onClose,
+  onGoToMenu,
   onSuccess,
 }: LeadCaptureModalProps) {
   const [fullName, setFullName] = useState('');
@@ -63,13 +74,49 @@ export function LeadCaptureModal({
   const [step, setStep] = useState<'form' | 'spinning' | 'result'>('form');
   const [winningIndex, setWinningIndex] = useState<number | null>(null);
   const [result, setResult] = useState<LeadResultState | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [autoRedirectPaused, setAutoRedirectPaused] = useState(false);
 
   const useWheel = Boolean(restaurant.gamification_enabled && wheelPrizes.length > 0);
   const primaryColor = restaurant.brand_primary_color || '#D97706';
 
+  const activeRewards = result?.rewards.filter((r) => r.status === 'active') ?? [];
+  const displayReward = activeRewards[0] ?? null;
+  const displayCode = result?.promoCode || displayReward?.code || null;
+  const displayLabel = result?.wonPrizeLabel || displayReward?.description || null;
+  const displayExpiry = result?.expiresAt || displayReward?.expires_at || null;
+
   const handleSpinComplete = useCallback(() => {
     setStep('result');
+    setCountdown(5);
+    setAutoRedirectPaused(false);
   }, []);
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      step !== 'result' ||
+      autoRedirectPaused ||
+      countdown === null ||
+      !result ||
+      result.alreadyClaimed
+    ) {
+      return;
+    }
+
+    if (countdown <= 0) {
+      onGoToMenu(
+        displayLabel && displayCode ? { label: displayLabel, code: displayCode } : null
+      );
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [isOpen, step, autoRedirectPaused, countdown, result, displayLabel, displayCode, onGoToMenu]);
 
   if (!isOpen) return null;
 
@@ -122,6 +169,7 @@ export function LeadCaptureModal({
 
         if (alreadyClaimed || data.gamificationDisabled) {
           setStep('result');
+          setCountdown(null);
         } else {
           setWinningIndex(typeof data.winningPrizeIndex === 'number' ? data.winningPrizeIndex : 0);
           setStep('spinning');
@@ -136,6 +184,7 @@ export function LeadCaptureModal({
         });
         onSuccess(data.customer.access_token, data.customer.full_name);
         setStep('result');
+        setCountdown(data.isExisting ? null : 5);
       }
     } catch {
       setError('Network error while submitting. Please try again.');
@@ -144,13 +193,8 @@ export function LeadCaptureModal({
     }
   }
 
-  const activeRewards = result?.rewards.filter((r) => r.status === 'active') ?? [];
-  const displayReward = activeRewards[0] ?? null;
-  const displayCode = result?.promoCode || displayReward?.code || null;
-  const displayLabel = result?.wonPrizeLabel || displayReward?.description || null;
-  const displayExpiry = result?.expiresAt || displayReward?.expires_at || null;
-
   const showConfetti = Boolean(step === 'result' && result && !result.alreadyClaimed && useWheel);
+  const giftArg = displayLabel && displayCode ? { label: displayLabel, code: displayCode } : null;
 
   return (
     <div
@@ -223,55 +267,73 @@ export function LeadCaptureModal({
               />
               <div className="space-y-1">
                 <p className="text-base font-extrabold text-stone-900">Good luck!</p>
-                <p className="text-xs text-stone-500">Spinning your VIP prize wheel...</p>
+                <p className="text-xs text-stone-500">Spinning your VIP gift wheel...</p>
               </div>
             </div>
           )}
 
           {step === 'result' && result && (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                {useWheel && !result.alreadyClaimed ? (
-                  <Trophy className="h-7 w-7" />
-                ) : (
-                  <CheckCircle2 className="h-7 w-7" />
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-xl font-extrabold text-stone-900">
-                  {result.alreadyClaimed
-                    ? `Welcome back, ${result.customer.full_name.split(' ')[0]}!`
-                    : useWheel && displayLabel
-                      ? `Congratulations! You won: ${displayLabel}`
-                      : `You're in, ${result.customer.full_name.split(' ')[0]}!`}
-                </h3>
-                <p className="mt-1 text-sm text-stone-600">
-                  {result.alreadyClaimed
-                    ? 'You already claimed your welcome reward — we loaded your existing VIP pass below.'
-                    : result.emailError
-                      ? 'Your reward code and digital pass are ready below!'
-                      : 'Your reward code and digital pass are ready — we also emailed a copy to you.'}
-                </p>
-                {result.emailError && !result.alreadyClaimed && (
-                  <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    Email not delivered: {result.emailError}
-                  </p>
-                )}
-              </div>
-
-              {displayCode ? (
-                <div className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-                    Active Reward Code
+              {result.alreadyClaimed ? (
+                <>
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                    <CheckCircle2 className="h-7 w-7" />
                   </div>
-                  <div className="mt-1 font-mono text-3xl font-black tracking-widest text-stone-900">
+                  <div>
+                    <h3 className="text-xl font-extrabold text-stone-900">
+                      Welcome back, {result.customer.full_name.split(' ')[0]}!
+                    </h3>
+                    <p className="mt-1 text-sm text-stone-600">
+                      You already claimed your welcome gift — we loaded your VIP pass below.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Wrapped VIP Gift Reveal */}
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 shadow-sm animate-bounce">
+                    <Gift className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                      <Sparkles className="h-3 w-3" />
+                      Your Gift Is Unlocked
+                    </span>
+                    <h3 className="mt-2 text-xl font-extrabold text-stone-900">
+                      Congratulations, {result.customer.full_name.split(' ')[0]}!
+                    </h3>
+                    <p className="mt-1 text-xs text-stone-600">
+                      {result.emailError
+                        ? 'Your gift voucher is saved to your Digital Pass below.'
+                        : 'We also sent your gift voucher to your email inbox.'}
+                    </p>
+                    {result.emailError && (
+                      <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Email not delivered: {result.emailError}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Gift Voucher Ticket */}
+              {displayCode ? (
+                <div
+                  className="relative overflow-hidden rounded-2xl border-2 border-dashed bg-gradient-to-br from-amber-50 via-white to-amber-50/70 p-4 shadow-sm"
+                  style={{ borderColor: primaryColor }}
+                >
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-amber-800">
+                    Gift From {restaurant.name}
+                  </div>
+                  {displayLabel && (
+                    <div className="mt-1 text-lg font-black text-stone-900">{displayLabel}</div>
+                  )}
+                  <div className="mt-2 inline-block rounded-xl bg-white px-4 py-1.5 border border-amber-200 font-mono text-2xl font-black tracking-widest text-stone-900">
                     {displayCode}
                   </div>
-                  {displayLabel && <p className="mt-1 text-xs font-semibold text-stone-700">{displayLabel}</p>}
                   {displayExpiry && (
-                    <p className="mt-1 text-[11px] text-stone-500">
-                      Expires {formatDateUtc(displayExpiry)}
+                    <p className="mt-2 text-[11px] text-stone-500">
+                      Valid until {formatDateUtc(displayExpiry)}
                     </p>
                   )}
                 </div>
@@ -283,22 +345,50 @@ export function LeadCaptureModal({
                 </div>
               )}
 
-              <div className="flex flex-col gap-2.5 pt-2">
-                <Link
-                  href={`/pass/${result.customer.access_token}`}
+              {/* Smooth Redirect Progress Bar to Menu */}
+              {!result.alreadyClaimed && countdown !== null && !autoRedirectPaused && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
+                    <span>Taking you to the menu in {countdown}s...</span>
+                    <button
+                      type="button"
+                      onClick={() => setAutoRedirectPaused(true)}
+                      className="text-amber-700 hover:underline"
+                    >
+                      Stay here
+                    </button>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                    <div
+                      className="h-full rounded-full transition-all duration-1000 ease-linear"
+                      style={{
+                        width: `${((5 - countdown) / 5) * 100}%`,
+                        backgroundColor: primaryColor,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onGoToMenu(giftArg)}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  Open My Digital Pass
+                  <UtensilsCrossed className="h-4 w-4" />
+                  Explore Menu Now
                   <ArrowRight className="h-4 w-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-full rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
-                >
-                  Browse AI Menu
                 </button>
+                <Link
+                  href={`/pass/${result.customer.access_token}`}
+                  onClick={() => setAutoRedirectPaused(true)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
+                >
+                  <Ticket className="h-4 w-4" />
+                  Open My Digital Pass
+                </Link>
               </div>
             </div>
           )}
@@ -404,7 +494,7 @@ export function LeadCaptureModal({
 
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={() => onGoToMenu(null)}
                   className="w-full py-1.5 text-center text-xs font-medium text-stone-500 hover:text-stone-700"
                 >
                   No thanks, just show me the menu
