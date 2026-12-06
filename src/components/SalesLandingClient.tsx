@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight3,
   Gift,
@@ -79,6 +79,28 @@ const STARTER_FEATURES = [
   '4-Digit Staff PIN Portal & Live Conversion Analytics',
 ];
 
+const DEMO_WHEEL_PRIZES = [
+  { label: 'Free Tiramisu Dessert', code: 'WIN-8X92' },
+  { label: '15% OFF Next Visit', code: 'VIP-15PT' },
+  { label: 'Free Espresso & Biscotti', code: 'CAFE-77A' },
+  { label: 'Complimentary Appetizer', code: 'CHEF-40K' },
+];
+
+const CONFETTI_BITS = [
+  { x: -46, y: -42, rot: -45, color: '#EA580C' },
+  { x: -24, y: -56, rot: 35, color: '#FBBF24' },
+  { x: 6, y: -60, rot: -20, color: '#10B981' },
+  { x: 34, y: -52, rot: 55, color: '#3B82F6' },
+  { x: 54, y: -36, rot: 25, color: '#EC4899' },
+  { x: 64, y: -12, rot: 80, color: '#F59E0B' },
+  { x: 56, y: 18, rot: -65, color: '#EA580C' },
+  { x: 36, y: 38, rot: 40, color: '#10B981' },
+  { x: 10, y: 46, rot: -35, color: '#FBBF24' },
+  { x: -22, y: 42, rot: 60, color: '#EC4899' },
+  { x: -48, y: 26, rot: -75, color: '#3B82F6' },
+  { x: -58, y: -8, rot: 15, color: '#F59E0B' },
+];
+
 export function SalesLandingClient({
   isAuthenticated,
   userEmail,
@@ -87,6 +109,45 @@ export function SalesLandingClient({
 }: SalesLandingClientProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pricingInterval, setPricingInterval] = useState<'monthly' | 'quarterly'>('monthly');
+
+  // Interactive Hero Phone Spin-the-Wheel state
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [spinCount, setSpinCount] = useState(0);
+  const [wonPrize, setWonPrize] = useState<(typeof DEMO_WHEEL_PRIZES)[number] | null>(null);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const spinTimerRef = useRef<number | null>(null);
+  const confettiTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+      if (confettiTimerRef.current) window.clearTimeout(confettiTimerRef.current);
+    };
+  }, []);
+
+  function handleTestSpin() {
+    if (isSpinning) return;
+    if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+    if (confettiTimerRef.current) window.clearTimeout(confettiTimerRef.current);
+
+    const nextIndex = spinCount % DEMO_WHEEL_PRIZES.length;
+    const prize = DEMO_WHEEL_PRIZES[nextIndex];
+
+    setShowConfetti(false);
+    setIsSpinning(true);
+    setSpinCount((c) => c + 1);
+    setWheelAngle((prev) => prev + 1080 + nextIndex * 90 + 45);
+
+    spinTimerRef.current = window.setTimeout(() => {
+      setIsSpinning(false);
+      setWonPrize(prize);
+      setShowConfetti(true);
+      confettiTimerRef.current = window.setTimeout(() => {
+        setShowConfetti(false);
+      }, 1500);
+    }, 1850);
+  }
 
   function openCheckout(interval: 'monthly' | 'quarterly' = pricingInterval) {
     setPricingInterval(interval);
@@ -184,22 +245,64 @@ export function SalesLandingClient({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="inline-flex items-center gap-3 rounded-2xl border border-white/25 bg-black/20 px-3.5 py-2 backdrop-blur-xs">
-                <LottieBadge name="qr-spark" className="h-9 w-9" />
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
-                    Built for Restaurants
-                  </p>
-                  <p className="text-xs font-bold text-white">
-                    AI Menu Concierge + Spin-to-Win Loyalty
-                  </p>
+              {/* Top Hero Pill + Tilted Sticker Badges */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex items-center gap-3 rounded-2xl border border-white/25 bg-black/20 px-3.5 py-2 backdrop-blur-xs">
+                  <LottieBadge name="qr-spark" className="h-9 w-9" />
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                      Built for Restaurants
+                    </p>
+                    <p className="text-xs font-bold text-white">
+                      AI Menu Concierge + Spin-to-Win Loyalty
+                    </p>
+                  </div>
                 </div>
+
+                <motion.span
+                  initial={{ rotate: -4 }}
+                  whileHover={{ rotate: 3, scale: 1.07, y: -2 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+                  className="inline-flex cursor-default items-center rounded-xl border-2 border-[#18181B] bg-[#FAF8F5] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-[3px_3px_0px_#18181B]"
+                >
+                  No App Download
+                </motion.span>
+
+                <motion.span
+                  initial={{ rotate: 3 }}
+                  whileHover={{ rotate: -4, scale: 1.07, y: -2 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+                  className="inline-flex cursor-default items-center rounded-xl border-2 border-[#18181B] bg-[#FDE68A] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-[3px_3px_0px_#18181B]"
+                >
+                  5-Min Setup
+                </motion.span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-black uppercase tracking-tight leading-[0.98]">
+              <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-black uppercase tracking-tight leading-[1.02]">
                 <span className="block text-white">Boring Menus</span>
                 <span className="block text-stroke-white mt-1">
-                  Cost You Repeat Guests.
+                  Cost You{' '}
+                  <span className="relative inline-block pb-2">
+                    <span className="text-stroke-white">Repeat Guests.</span>
+                    {/* Hand-drawn marker underline accent */}
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ scaleX: 0, opacity: 0.7 }}
+                      animate={{ scaleX: 1, opacity: 1 }}
+                      transition={{ duration: 0.65, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      style={{
+                        transformOrigin: 'left center',
+                        backgroundColor: '#FDE68A',
+                        maskImage: 'url(/brand/scribble-underline.svg)',
+                        WebkitMaskImage: 'url(/brand/scribble-underline.svg)',
+                        maskSize: '100% 100%',
+                        WebkitMaskSize: '100% 100%',
+                        maskRepeat: 'no-repeat',
+                        WebkitMaskRepeat: 'no-repeat',
+                      }}
+                      className="pointer-events-none absolute -bottom-1 left-0 right-0 h-4 sm:h-5"
+                    />
+                  </span>
                 </span>
               </h1>
 
@@ -209,33 +312,62 @@ export function SalesLandingClient({
                 5-star Google reviews.
               </p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                {hasRestaurant || hasActiveAccess ? (
-                  <BrushButton
-                    href={hasRestaurant ? '/admin' : '/onboarding'}
-                    variant="dark-white"
-                    size="lg"
+              {/* Curved Hand-Drawn Arrow + Primary Brush CTAs */}
+              <div className="relative pt-2 space-y-2">
+                <div className="hidden sm:flex items-center gap-2 pl-3 text-[11px] font-black uppercase tracking-wider text-[#FDE68A]">
+                  <svg
+                    viewBox="0 0 92 44"
+                    fill="none"
+                    className="h-9 w-20 shrink-0 text-[#FDE68A]"
+                    aria-hidden="true"
                   >
-                    {primaryCtaLabel}
-                    <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                  </BrushButton>
-                ) : (
-                  <BrushButton
-                    onClick={() => openCheckout('monthly')}
-                    variant="dark-white"
-                    size="lg"
-                  >
-                    Launch Your Restaurant — 40,000 Ft/mo
-                    <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                  </BrushButton>
-                )}
+                    <path
+                      d="M8 7 C28 3, 52 10, 62 34"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M50 28 L63 36 L69 22"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="-rotate-2 rounded-lg bg-black/25 px-2.5 py-0.5 border border-[#FDE68A]/40">
+                    Launch in 5 mins!
+                  </span>
+                </div>
 
-                <a
-                  href="#showcase"
-                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
-                >
-                  Explore Live Preview
-                </a>
+                <div className="flex flex-wrap items-center gap-4">
+                  {hasRestaurant || hasActiveAccess ? (
+                    <BrushButton
+                      href={hasRestaurant ? '/admin' : '/onboarding'}
+                      variant="dark-white"
+                      size="lg"
+                    >
+                      {primaryCtaLabel}
+                      <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
+                    </BrushButton>
+                  ) : (
+                    <BrushButton
+                      onClick={() => openCheckout('monthly')}
+                      variant="dark-white"
+                      size="lg"
+                    >
+                      Launch Your Restaurant — 40,000 Ft/mo
+                      <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
+                    </BrushButton>
+                  )}
+
+                  <a
+                    href="#showcase"
+                    className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
+                  >
+                    Explore Live Preview
+                  </a>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
@@ -338,29 +470,98 @@ export function SalesLandingClient({
                   </div>
 
                   <div className="space-y-3 p-3.5 bg-[#FAF8F5]">
-                    {/* Spin Gift */}
-                    <div className="rounded-2xl border border-amber-200 bg-white p-3 shadow-2xs flex items-center gap-3">
-                      <svg viewBox="0 0 64 64" className="h-11 w-11 shrink-0" aria-hidden="true">
-                        <circle cx="32" cy="32" r="30" fill="#18181B" />
-                        <path d="M32 32 L32 4 A28 28 0 0 1 60 32 Z" fill="#10B981" />
-                        <path d="M32 32 L60 32 A28 28 0 0 1 32 60 Z" fill="#3B82F6" />
-                        <path d="M32 32 L32 60 A28 28 0 0 1 4 32 Z" fill="#F59E0B" />
-                        <path d="M32 32 L4 32 A28 28 0 0 1 32 4 Z" fill="#EC4899" />
-                        <circle cx="32" cy="32" r="8" fill="#FFFFFF" />
-                      </svg>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
-                          <Gift size={13} variant="Bulk" color="#EA580C" />
-                          Gift Unlocked
+                    {/* Interactive Clickable Spin-the-Wheel with Mini Confetti */}
+                    <button
+                      type="button"
+                      onClick={handleTestSpin}
+                      disabled={isSpinning}
+                      aria-label="Tap to test Spin-the-Wheel reward"
+                      className="group relative w-full overflow-visible rounded-2xl border-2 border-amber-300 bg-white p-3 text-left shadow-xs hover:border-[#EA580C] hover:shadow-md transition cursor-pointer disabled:cursor-wait"
+                    >
+                      {/* Mini Confetti Celebration Burst */}
+                      <AnimatePresence>
+                        {showConfetti && (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-9 top-8 z-30"
+                          >
+                            {CONFETTI_BITS.map((bit, idx) => (
+                              <motion.span
+                                key={`conf-${spinCount}-${idx}`}
+                                initial={{ x: 0, y: 0, scale: 0.4, opacity: 1, rotate: 0 }}
+                                animate={{
+                                  x: bit.x,
+                                  y: bit.y,
+                                  scale: [0.6, 1.15, 0.8],
+                                  opacity: [1, 1, 0],
+                                  rotate: bit.rot * 2.5,
+                                }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 1.15, ease: [0.16, 1, 0.3, 1] }}
+                                style={{ backgroundColor: bit.color }}
+                                className="absolute block h-2 w-2.5 rounded-xs"
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </AnimatePresence>
+
+                      <div className="flex items-center gap-3">
+                        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+                          {/* Top Wheel Pointer */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-1.5 left-1/2 z-20 -translate-x-1/2 h-0 w-0 border-x-[5px] border-x-transparent border-t-[7px] border-t-[#18181B]"
+                          />
+                          <motion.svg
+                            viewBox="0 0 64 64"
+                            className="h-12 w-12"
+                            aria-hidden="true"
+                            animate={{ rotate: wheelAngle }}
+                            transition={{ duration: 1.85, ease: [0.16, 1, 0.3, 1] }}
+                          >
+                            <circle cx="32" cy="32" r="30" fill="#18181B" />
+                            <path d="M32 32 L32 4 A28 28 0 0 1 60 32 Z" fill="#10B981" />
+                            <path d="M32 32 L60 32 A28 28 0 0 1 32 60 Z" fill="#3B82F6" />
+                            <path d="M32 32 L32 60 A28 28 0 0 1 4 32 Z" fill="#F59E0B" />
+                            <path d="M32 32 L4 32 A28 28 0 0 1 32 4 Z" fill="#EC4899" />
+                            <circle cx="32" cy="32" r="8" fill="#FFFFFF" />
+                            <circle cx="32" cy="32" r="3.5" fill="#EA580C" />
+                          </motion.svg>
                         </div>
-                        <p className="truncate text-xs font-extrabold text-stone-900">
-                          Free Tiramisu Dessert
-                        </p>
-                        <p className="font-mono text-[11px] font-bold text-stone-500">
-                          Code: WIN-8X92
-                        </p>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                              <Gift size={13} variant="Bulk" color="#EA580C" />
+                              {isSpinning
+                                ? 'Spinning Wheel...'
+                                : wonPrize
+                                  ? 'Gift Unlocked!'
+                                  : 'Interactive Demo'}
+                            </span>
+                            <span className="rounded-full bg-[#18181B] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#FDE68A] group-hover:bg-[#EA580C] group-hover:text-white transition">
+                              {isSpinning ? '...' : wonPrize ? 'Spin Again' : 'Tap to Test Spin'}
+                            </span>
+                          </div>
+
+                          <p className="truncate text-xs font-extrabold text-stone-900 mt-0.5">
+                            {isSpinning
+                              ? 'Choosing your table prize...'
+                              : wonPrize
+                                ? wonPrize.label
+                                : 'Win a Free Dessert or 15% Off!'}
+                          </p>
+                          <p className="font-mono text-[11px] font-bold text-stone-500">
+                            {isSpinning
+                              ? 'Good luck!'
+                              : wonPrize
+                                ? `Code: ${wonPrize.code}`
+                                : 'Tap wheel to test live'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    </button>
 
                     {/* AI Menu Concierge */}
                     <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-2xs space-y-2">
@@ -403,12 +604,27 @@ export function SalesLandingClient({
         <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
       </div>
 
-      {/* 3. Torn-Paper Cream Band: Restaurant Logo Ticker Strip */}
+      {/* 3. Hand-Drawn Cream Band: Restaurant Logo Ticker Strip */}
       <section className="bg-[#FAF8F5] py-10 space-y-6">
         <div className="mx-auto max-w-7xl px-4 text-center">
           <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900">
             Trusted By Modern{' '}
-            <span className="text-stroke-orange">Hospitality Teams</span>
+            <span className="relative inline-block px-4 py-1.5">
+              <span className="text-stroke-orange">Hospitality Teams</span>
+              <span
+                aria-hidden="true"
+                style={{
+                  backgroundColor: '#EA580C',
+                  maskImage: 'url(/brand/scribble-oval.svg)',
+                  WebkitMaskImage: 'url(/brand/scribble-oval.svg)',
+                  maskSize: '100% 100%',
+                  WebkitMaskSize: '100% 100%',
+                  maskRepeat: 'no-repeat',
+                  WebkitMaskRepeat: 'no-repeat',
+                }}
+                className="pointer-events-none absolute -inset-1 opacity-75"
+              />
+            </span>
           </h2>
         </div>
 
@@ -532,33 +748,48 @@ export function SalesLandingClient({
               table QR codes for your restaurant in minutes.
             </p>
 
-            {/* Billing Interval Pill Toggle */}
-            <div className="inline-flex items-center rounded-full bg-[#18181B]/30 p-1.5 border border-white/20">
-              <button
-                type="button"
-                onClick={() => setPricingInterval('monthly')}
-                className={`rounded-full px-5 py-2 text-xs font-black transition ${
-                  pricingInterval === 'monthly'
-                    ? 'bg-white text-[#18181B] shadow-sm'
-                    : 'text-white hover:text-amber-200'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setPricingInterval('quarterly')}
-                className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
-                  pricingInterval === 'quarterly'
-                    ? 'bg-white text-[#18181B] shadow-sm'
-                    : 'text-white hover:text-amber-200'
-                }`}
-              >
-                3 Months
-                <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] text-white">
-                  Save 20,000 Ft
-                </span>
-              </button>
+            {/* Billing Interval Pill Toggle + Hand-Drawn Arrow Accent */}
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <div className="inline-flex items-center rounded-full bg-[#18181B]/30 p-1.5 border border-white/20">
+                <button
+                  type="button"
+                  onClick={() => setPricingInterval('monthly')}
+                  className={`rounded-full px-5 py-2 text-xs font-black transition ${
+                    pricingInterval === 'monthly'
+                      ? 'bg-white text-[#18181B] shadow-sm'
+                      : 'text-white hover:text-amber-200'
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPricingInterval('quarterly')}
+                  className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
+                    pricingInterval === 'quarterly'
+                      ? 'bg-white text-[#18181B] shadow-sm'
+                      : 'text-white hover:text-amber-200'
+                  }`}
+                >
+                  3 Months
+                  <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] text-white">
+                    Save 20,000 Ft
+                  </span>
+                </button>
+              </div>
+              <span
+                aria-hidden="true"
+                style={{
+                  backgroundColor: '#FDE68A',
+                  maskImage: 'url(/brand/scribble-arrow.svg)',
+                  WebkitMaskImage: 'url(/brand/scribble-arrow.svg)',
+                  maskSize: '100% 100%',
+                  WebkitMaskSize: '100% 100%',
+                  maskRepeat: 'no-repeat',
+                  WebkitMaskRepeat: 'no-repeat',
+                }}
+                className="hidden sm:inline-block h-5 w-16 rotate-180 opacity-90"
+              />
             </div>
           </div>
 
