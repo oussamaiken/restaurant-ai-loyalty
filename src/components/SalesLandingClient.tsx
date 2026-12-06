@@ -1,0 +1,674 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight,
+  Bot,
+  Check,
+  CheckCircle2,
+  Mail,
+  Sparkles,
+  Star,
+  Ticket,
+  TrendingUp,
+} from 'lucide-react';
+import { LottieBadge } from '@/components/LottieBadge';
+import { TornPaperDivider } from '@/components/TornPaperDivider';
+import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
+import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
+
+interface SalesLandingClientProps {
+  isAuthenticated: boolean;
+  userEmail: string;
+  hasRestaurant: boolean;
+  hasActiveAccess: boolean;
+}
+
+const BRAND_TICKER = [
+  'TRATTORIA MAESTRALE',
+  'ROAST & CRUMB',
+  'SMASHHAUS',
+  'OSTERIA VERDE',
+  'BISTRO SOLEIL',
+  'NORI & SAKE',
+  'CASA LIMONE',
+  'COPPER KETTLE',
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    lottie: 'step-scan' as const,
+    title: 'Guest Scans Table QR',
+    description:
+      'Diners scan a sleek table card and immediately see your dish photos, allergens, and Spin-the-Wheel gift prompt—no app download required.',
+  },
+  {
+    step: '02',
+    lottie: 'step-wheel' as const,
+    title: 'Spin & Ask AI Concierge',
+    description:
+      'Guests enter their birthday & email to unlock an instant gift while your AI server recommends dishes matched to dietary preferences.',
+  },
+  {
+    step: '03',
+    lottie: 'step-star' as const,
+    title: '5-Star Google Reviews',
+    description:
+      '4–5 star ratings route straight to your Google Maps review page; low ratings trigger an instant private alert to the owner.',
+  },
+];
+
+const STARTER_FEATURES = [
+  '1 Full Restaurant Location & Custom /r/[slug] Hub',
+  'Unlimited Table QR Codes & Printable Tent Cards',
+  'Spin-the-Wheel Reward Engine & Digital Guest Pass',
+  'Gemini AI Menu Concierge (Allergen & Pairing Smart)',
+  'Automated SMS & Email Birthday & Expiry Reminders',
+  '4-Digit Staff PIN Portal & Live Conversion Analytics',
+];
+
+export function SalesLandingClient({
+  isAuthenticated,
+  userEmail,
+  hasRestaurant,
+  hasActiveAccess,
+}: SalesLandingClientProps) {
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pricingInterval, setPricingInterval] = useState<'monthly' | 'annual'>('monthly');
+
+  function openCheckout(interval: 'monthly' | 'annual' = pricingInterval) {
+    setPricingInterval(interval);
+    setCheckoutOpen(true);
+  }
+
+  const primaryCtaLabel = hasRestaurant
+    ? 'Open Owner Dashboard'
+    : hasActiveAccess
+      ? 'Finish Setup Wizard'
+      : 'Start My Restaurant';
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 overflow-x-clip">
+      {/* 1. Top Dark Espresso Social-Proof Bar */}
+      <div className="bg-[#18181B] text-stone-200 border-b border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2 text-[11px] font-semibold">
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-0.5 text-amber-400" aria-label="4.9 out of 5 stars">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Star key={s} className="h-3 w-3 fill-amber-400" />
+              ))}
+            </span>
+            <span className="font-bold text-white">4.9/5 Rated by Restaurant Owners</span>
+            <span className="hidden md:inline text-stone-400">·</span>
+            <span className="hidden md:inline text-stone-300">
+              Self-Serve 1-Restaurant SaaS · Setup in 5 Minutes
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <a
+              href="mailto:hello@tablepulse.ai"
+              className="hidden sm:inline-flex items-center gap-1.5 text-stone-300 hover:text-white transition"
+            >
+              <Mail className="h-3 w-3 text-[#EA580C]" />
+              hello@tablepulse.ai
+            </a>
+            <Link
+              href={isAuthenticated ? '/admin' : '/login'}
+              className="text-amber-300 hover:text-white font-bold transition"
+            >
+              {isAuthenticated ? 'Dashboard' : 'Owner Login'}
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Vibrant Burnt Orange Sticky Header & Editorial Hero */}
+      <div className="bg-[#EA580C] text-white relative">
+        <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-amber-400 shadow-md group-hover:scale-105 transition">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="leading-tight">
+                <span className="block text-base font-black tracking-tight text-white">
+                  TABLEPULSE <span className="text-amber-200">AI</span>
+                </span>
+                <span className="block text-[10px] font-bold uppercase tracking-widest text-orange-100">
+                  Hospitality Growth Engine
+                </span>
+              </div>
+            </Link>
+
+            <nav className="hidden md:flex items-center gap-7 text-xs font-extrabold uppercase tracking-wider text-orange-50">
+              <a href="#how-it-works" className="hover:text-white transition">
+                How It Works
+              </a>
+              <a href="#showcase" className="hover:text-white transition">
+                Use Cases
+              </a>
+              <Link href="/pricing" className="hover:text-white transition">
+                Pricing
+              </Link>
+              <Link href="/login" className="hover:text-white transition">
+                Owner Login
+              </Link>
+            </nav>
+
+            <div className="flex items-center gap-2.5">
+              {hasRestaurant ? (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition"
+                >
+                  Owner Dashboard
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              ) : (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.04, y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => openCheckout('monthly')}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 sm:px-5 py-2.5 text-xs font-black text-[#18181B] shadow-md hover:bg-[#18181B] hover:text-white transition-colors"
+                >
+                  Get Started
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </motion.button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Hero Section */}
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-10 pb-12 lg:pt-14 lg:pb-16">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            {/* Left Bold Copy */}
+            <motion.div
+              className="lg:col-span-6 space-y-6"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="inline-flex items-center gap-3 rounded-2xl border border-white/25 bg-black/20 px-3.5 py-2 backdrop-blur-xs">
+                <LottieBadge name="qr-spark" className="h-9 w-9" />
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                    Built for Restaurants
+                  </p>
+                  <p className="text-xs font-bold text-white">
+                    AI Menu Concierge + Spin-to-Win Loyalty
+                  </p>
+                </div>
+              </div>
+
+              <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-black uppercase tracking-tight leading-[0.98]">
+                <span className="block text-white">Boring Menus</span>
+                <span className="block text-stroke-white mt-1">
+                  Cost You Repeat Guests.
+                </span>
+              </h1>
+
+              <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
+                Static PDF QR menus waste every table visit. TablePulse AI turns each scan into an
+                instant spin-the-wheel welcome reward, an allergen-smart AI waiter, and verified
+                5-star Google reviews.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                {hasRestaurant || hasActiveAccess ? (
+                  <Link
+                    href={hasRestaurant ? '/admin' : '/onboarding'}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition"
+                  >
+                    {primaryCtaLabel}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04, y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => openCheckout('monthly')}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-xl hover:bg-white hover:text-[#18181B] transition-colors"
+                  >
+                    Launch Your Restaurant — $79/mo
+                    <ArrowRight className="h-4 w-4" />
+                  </motion.button>
+                )}
+
+                <a
+                  href="#showcase"
+                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
+                >
+                  Explore Live Preview
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  1 Restaurant Per Plan
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  Guided 3-Step Setup
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                  Live in 5 Minutes
+                </span>
+              </div>
+            </motion.div>
+
+            {/* Right Interactive Phone Preview + Floating Micro-Badges */}
+            <motion.div
+              className="lg:col-span-6 flex justify-center lg:justify-end relative"
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {/* Floating Stat Badge Left */}
+              <motion.div
+                animate={{ y: [0, -7, 0] }}
+                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                className="hidden sm:flex absolute -left-2 top-14 z-20 items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-stone-900 shadow-2xl border border-stone-100"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-black">+38% Repeat Visits</p>
+                  <p className="text-[10px] font-semibold text-stone-500">SMS &amp; Birthday Club</p>
+                </div>
+              </motion.div>
+
+              {/* Floating Review Badge Bottom Right */}
+              <motion.div
+                animate={{ y: [0, 7, 0] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="hidden sm:flex absolute -right-2 bottom-16 z-20 items-center gap-2 rounded-2xl bg-[#18181B] px-4 py-3 text-white shadow-2xl border border-white/15"
+              >
+                <div className="flex items-center gap-0.5 text-amber-400">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star key={s} className="h-3.5 w-3.5 fill-amber-400" />
+                  ))}
+                </div>
+                <span className="text-xs font-extrabold">2.4x Google Reviews</span>
+              </motion.div>
+
+              {/* Phone Mockup */}
+              <div className="relative w-full max-w-[340px]">
+                <div className="rounded-[44px] border-[10px] border-[#18181B] bg-stone-50 shadow-2xl overflow-hidden text-stone-900">
+                  <div className="flex justify-center bg-white pt-2 pb-1">
+                    <div className="h-1.5 w-20 rounded-full bg-stone-200" />
+                  </div>
+
+                  {/* Cover Header */}
+                  <div className="relative h-28 overflow-hidden bg-stone-900 px-4 pt-3 text-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/hero-cover.jpg"
+                      alt="Trattoria Maestrale dining terrace"
+                      className="absolute inset-0 h-full w-full object-cover opacity-85"
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/45"
+                      aria-hidden="true"
+                    />
+                    <div className="relative flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+                      <span className="rounded-full bg-black/45 px-2.5 py-0.5">
+                        Table 4 · VIP Menu
+                      </span>
+                      <span className="rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-white">
+                        Open Now
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white px-4 pb-3">
+                    <div className="flex items-end justify-between -mt-6 relative z-10">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EA580C] text-lg font-black text-white ring-4 ring-white shadow-md">
+                        T
+                      </div>
+                      <span className="rounded-full bg-[#18181B] px-2.5 py-1 text-[10px] font-bold text-white inline-flex items-center gap-1">
+                        <Ticket className="h-3 w-3 text-amber-400" />
+                        150 pts
+                      </span>
+                    </div>
+                    <div className="mt-1.5">
+                      <p className="text-sm font-extrabold text-stone-900">Trattoria Maestrale</p>
+                      <p className="text-[11px] text-stone-500">
+                        Artisan Italian Kitchen · AI Digital Menu
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 p-3.5 bg-[#FAF8F5]">
+                    {/* Spin Gift */}
+                    <div className="rounded-2xl border border-amber-200 bg-white p-3 shadow-2xs flex items-center gap-3">
+                      <svg viewBox="0 0 64 64" className="h-11 w-11 shrink-0" aria-hidden="true">
+                        <circle cx="32" cy="32" r="30" fill="#18181B" />
+                        <path d="M32 32 L32 4 A28 28 0 0 1 60 32 Z" fill="#10B981" />
+                        <path d="M32 32 L60 32 A28 28 0 0 1 32 60 Z" fill="#3B82F6" />
+                        <path d="M32 32 L32 60 A28 28 0 0 1 4 32 Z" fill="#F59E0B" />
+                        <path d="M32 32 L4 32 A28 28 0 0 1 32 4 Z" fill="#EC4899" />
+                        <circle cx="32" cy="32" r="8" fill="#FFFFFF" />
+                      </svg>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                          <Sparkles className="h-3 w-3" />
+                          Gift Unlocked
+                        </div>
+                        <p className="truncate text-xs font-extrabold text-stone-900">
+                          Free Tiramisu Dessert
+                        </p>
+                        <p className="font-mono text-[11px] font-bold text-stone-500">
+                          Code: WIN-8X92
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* AI Menu Concierge */}
+                    <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-2xs space-y-2">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-stone-500">
+                        <Bot className="h-3.5 w-3.5 text-[#EA580C]" />
+                        AI Menu Concierge
+                      </div>
+                      <div className="rounded-xl bg-[#18181B] px-2.5 py-1.5 text-[11px] text-white ml-6">
+                        Any signature seafood pasta tonight?
+                      </div>
+                      <div className="rounded-xl bg-amber-50 border border-amber-100 px-2.5 py-2 text-[11px] text-stone-800 mr-2 space-y-2">
+                        <p>
+                          Try our <strong>Seafood Spaghetti (Frutti di Mare)</strong> with fresh
+                          mussels, calamari &amp; prawns!
+                        </p>
+                        <div className="flex items-center gap-2 rounded-lg bg-white p-1.5 border border-amber-200/70">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/hero-seafood-pasta.jpg"
+                            alt="Seafood Spaghetti (Frutti di Mare)"
+                            className="h-10 w-10 rounded-md object-cover shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[10px] font-extrabold text-stone-900">
+                              Seafood Spaghetti
+                            </p>
+                            <p className="text-[10px] font-bold text-[#EA580C]">Main · Chef Pick</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Organic Torn Paper Divider to Cream Marquee Band */}
+        <TornPaperDivider fillColor="#FAF8F5" />
+      </div>
+
+      {/* 3. Torn-Paper Cream Band: Restaurant Logo Ticker Strip */}
+      <section className="bg-[#FAF8F5] py-10 space-y-6">
+        <div className="mx-auto max-w-7xl px-4 text-center">
+          <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900">
+            Trusted By Modern{' '}
+            <span className="text-stroke-orange">Hospitality Teams</span>
+          </h2>
+        </div>
+
+        <div className="relative overflow-hidden py-2">
+          <div className="animate-marquee flex items-center gap-6">
+            {[...BRAND_TICKER, ...BRAND_TICKER].map((brand, idx) => (
+              <div
+                key={`${brand}-${idx}`}
+                className="inline-flex shrink-0 items-center gap-2.5 rounded-2xl border border-stone-200 bg-white px-6 py-3 shadow-2xs"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-[#EA580C]" />
+                <span className="text-sm font-black tracking-wide text-stone-900">{brand}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Torn Divider into Deep Espresso Ink How-It-Works */}
+      <div className="bg-[#FAF8F5]">
+        <TornPaperDivider fillColor="#18181B" />
+      </div>
+
+      {/* 4. Deep Espresso Section: Animated Lottie "How It Works" */}
+      <section id="how-it-works" className="bg-[#18181B] text-white py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45 }}
+            className="max-w-3xl space-y-3"
+          >
+            <span className="inline-flex rounded-full bg-[#EA580C]/20 border border-[#EA580C]/40 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-orange-400">
+              How It Works
+            </span>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
+              Three Steps From Table Scan{' '}
+              <span className="block text-stroke-white mt-1">To Loyal VIP Regular</span>
+            </h2>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {HOW_IT_WORKS_STEPS.map((item, idx) => (
+              <motion.div
+                key={item.step}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: idx * 0.1 }}
+                className="rounded-3xl border border-white/10 bg-white/[0.04] p-7 space-y-5 hover:border-[#EA580C]/60 hover:bg-white/[0.07] transition"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="rounded-2xl bg-black/50 p-2 border border-white/10">
+                    <LottieBadge name={item.lottie} className="h-14 w-14" />
+                  </div>
+                  <span className="text-3xl font-black text-stroke-white opacity-70">
+                    {item.step}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
+                  <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="bg-[#18181B]">
+        <TornPaperDivider fillColor="#FAF8F5" />
+      </div>
+
+      {/* 5. Warm Cream Section: Interactive Swiper Use Case Carousel */}
+      <section id="showcase" className="bg-[#FAF8F5] py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45 }}
+            className="max-w-3xl space-y-2"
+          >
+            <span className="text-xs font-black uppercase tracking-widest text-[#EA580C]">
+              Interactive Showcase
+            </span>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-stone-900 leading-none">
+              Built For Every{' '}
+              <span className="text-stroke-ink">Dining Concept</span>
+            </h2>
+            <p className="text-sm sm:text-base text-stone-600 pt-1">
+              Swipe through live hospitality playbooks and toggle between Spin-the-Wheel gifts, AI
+              concierge pairing, and Google Review conversion.
+            </p>
+          </motion.div>
+
+          <ShowcaseCarousel />
+        </div>
+      </section>
+
+      <div className="bg-[#FAF8F5]">
+        <TornPaperDivider fillColor="#EA580C" />
+      </div>
+
+      {/* 6. Transparent SaaS Pricing Section (#pricing) */}
+      <section id="pricing" className="bg-[#EA580C] text-white py-16 sm:py-24">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
+          <div className="text-center space-y-4">
+            <span className="inline-flex rounded-full bg-[#18181B] px-4 py-1.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
+              Simple Self-Serve SaaS Pricing
+            </span>
+            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
+              One Flat Plan.{' '}
+              <span className="text-stroke-white">Every Growth Tool Included.</span>
+            </h2>
+            <p className="text-sm sm:text-base text-orange-100 max-w-xl mx-auto">
+              Start immediately via Stripe Checkout, unlock your 3-step setup wizard, and publish
+              table QR codes for your restaurant in minutes.
+            </p>
+
+            {/* Billing Interval Pill Toggle */}
+            <div className="inline-flex items-center rounded-full bg-[#18181B]/30 p-1.5 border border-white/20">
+              <button
+                type="button"
+                onClick={() => setPricingInterval('monthly')}
+                className={`rounded-full px-5 py-2 text-xs font-black transition ${
+                  pricingInterval === 'monthly'
+                    ? 'bg-white text-[#18181B] shadow-sm'
+                    : 'text-white hover:text-amber-200'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setPricingInterval('annual')}
+                className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
+                  pricingInterval === 'annual'
+                    ? 'bg-white text-[#18181B] shadow-sm'
+                    : 'text-white hover:text-amber-200'
+                }`}
+              >
+                Annual
+                <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] text-white">
+                  2 Mo Free
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            className="rounded-[36px] bg-[#FAF8F5] text-stone-900 p-8 sm:p-10 shadow-2xl border-4 border-[#18181B] grid grid-cols-1 gap-8 lg:grid-cols-12 items-center"
+          >
+            <div className="lg:col-span-6 space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-3.5 py-1 text-xs font-black text-[#EA580C] uppercase tracking-wider">
+                Starter Plan · 1 Restaurant Location
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-5xl sm:text-6xl font-black tracking-tight text-[#18181B]">
+                  {pricingInterval === 'monthly' ? '$79' : '$790'}
+                </span>
+                <span className="text-sm font-bold text-stone-500">
+                  {pricingInterval === 'monthly' ? '/ month' : '/ year ($65.80/mo)'}
+                </span>
+              </div>
+              <p className="text-sm text-stone-600 leading-relaxed">
+                Everything needed for one independent restaurant, café, or bistro to capture table
+                guests, answer dietary questions automatically, and bring diners back.
+              </p>
+
+              {hasRestaurant || hasActiveAccess ? (
+                <Link
+                  href={hasRestaurant ? '/admin' : '/onboarding'}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-7 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition"
+                >
+                  {primaryCtaLabel}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => openCheckout(pricingInterval)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-8 py-4 text-sm font-black text-white shadow-lg hover:bg-[#EA580C] transition-colors"
+                >
+                  Start My Restaurant
+                  <ArrowRight className="h-4 w-4" />
+                </motion.button>
+              )}
+            </div>
+
+            <div className="lg:col-span-6 rounded-3xl bg-white border border-stone-200 p-6 space-y-3.5">
+              <p className="text-xs font-black uppercase tracking-widest text-stone-400">
+                Included With Your Account
+              </p>
+              <ul className="space-y-3">
+                {STARTER_FEATURES.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-[#18181B] text-stone-400 border-t border-white/10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-2 text-white font-black">
+            <Sparkles className="h-4 w-4 text-[#EA580C]" />
+            TablePulse AI
+          </div>
+          <div className="flex flex-wrap items-center gap-6 font-semibold">
+            <Link href="/pricing" className="hover:text-white transition">
+              Pricing
+            </Link>
+            <Link href="/login" className="hover:text-white transition">
+              Owner Login
+            </Link>
+            <Link href="/onboarding" className="hover:text-white transition">
+              Setup Wizard
+            </Link>
+            <Link href="/admin" className="hover:text-white transition">
+              Admin Dashboard
+            </Link>
+          </div>
+          <p className="text-[11px] text-stone-500">
+            1-Restaurant Hospitality Loyalty &amp; AI Concierge SaaS
+          </p>
+        </div>
+      </footer>
+
+      <BillingCheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        defaultInterval={pricingInterval}
+        isAuthenticated={isAuthenticated}
+        userEmail={userEmail}
+      />
+    </div>
+  );
+}

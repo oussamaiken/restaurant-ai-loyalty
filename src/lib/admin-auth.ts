@@ -1,12 +1,20 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import type { Restaurant } from '@/types/database';
+import { env } from '@/lib/env';
+import type { Restaurant, Subscription } from '@/types/database';
 
-export async function getAuthenticatedOwnerContext(): Promise<{
+export interface AuthenticatedOwnerContext {
   userId: string;
   userEmail: string;
   restaurant: Restaurant | null;
-} | null> {
+  restaurantCount: number;
+  subscription: Subscription | null;
+  isSuperAdmin: boolean;
+  hasActiveAccess: boolean;
+  canCreateRestaurant: boolean;
+}
+
+export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwnerContext | null> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -17,18 +25,58 @@ export async function getAuthenticatedOwnerContext(): Promise<{
     return null;
   }
 
+  const userEmail = user.email || '';
   const admin = createAdminClient();
-  const { data: restaurant } = await admin
-    .from('restaurants')
-    .select('*')
-    .eq('owner_id', user.id)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle<Restaurant>();
+
+  const [{ data: restaurants }, subscriptionRes] = await Promise.all([
+    admin
+      .from('restaurants')
+      .select('*')
+      .eq('owner_id', user.id)
+      .order('created_at', { ascending: true })
+      .returns<Restaurant[]>(),
+    admin
+      .from('subscriptions')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle<Subscription>(),
+  ]);
+
+  const ownedRestaurants = restaurants ?? [];
+  const restaurant = ownedRestaurants[0] ?? null;
+  const restaurantCount = ownedRestaurants.length;
+
+  // Handle pre-migration state cleanly if subscriptions table isn't created yet
+  const subscriptionTableMissing =
+    subscriptionRes.error?.code === '42P01' || subscriptionRes.error?.code === 'PGRST205';
+  const subscription = subscriptionTableMissing ? null : (subscriptionRes.data ?? null);
+
+  const appMetaSuperAdmin =
+    typeof user.app_metadata?.role === 'string' && user.app_metadata.role === 'super_admin';
+  const envSuperAdmin =
+    userEmail.length > 0 && env.superAdminEmails().includes(userEmail.toLowerCase());
+  const isSuperAdmin = Boolean(
+    appMetaSuperAdmin || envSuperAdmin || subscription?.is_super_admin
+  );
+
+  const hasPaidSubscription =
+    subscription?.status === 'active' || subscription?.status === 'trialing';
+
+  // Existing seed / grandfathered restaurant owners keep full admin access without interruption
+  const isGrandfatheredSeedOwner = restaurant !== null;
+
+  const hasActiveAccess = isSuperAdmin || hasPaidSubscription || isGrandfatheredSeedOwner;
+  const maxRestaurants = subscription?.max_restaurants ?? 1;
+  const canCreateRestaurant = isSuperAdmin || (hasPaidSubscription && restaurantCount < maxRestaurants);
 
   return {
     userId: user.id,
-    userEmail: user.email || '',
-    restaurant: restaurant ?? null,
+    userEmail,
+    restaurant,
+    restaurantCount,
+    subscription,
+    isSuperAdmin,
+    hasActiveAccess,
+    canCreateRestaurant,
   };
 }

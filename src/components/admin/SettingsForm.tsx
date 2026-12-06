@@ -25,6 +25,7 @@ interface SettingsFormProps {
   mode: 'create' | 'edit';
   restaurant: Restaurant | null;
   defaultOwnerEmail: string;
+  planBadgeText?: string;
   onSaved: (restaurant: Restaurant) => void;
 }
 
@@ -32,6 +33,7 @@ export function SettingsForm({
   mode,
   restaurant,
   defaultOwnerEmail,
+  planBadgeText = '1 / 1 Restaurant Active',
   onSaved,
 }: SettingsFormProps) {
   const [name, setName] = useState(restaurant?.name || '');
@@ -200,13 +202,21 @@ export function SettingsForm({
       onSubmit={handleSubmit}
       className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs space-y-5 max-w-3xl"
     >
-      <div>
-        <h2 className="text-lg font-extrabold text-stone-900">
-          {mode === 'create' ? 'Set Up Your Restaurant' : 'Restaurant & Automation Settings'}
-        </h2>
-        <p className="text-xs text-stone-500">
-          Configure branding, Google Review funnel, Staff PIN, and messaging sender details.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold text-stone-900">
+            {mode === 'create' ? 'Set Up Your Restaurant' : 'Restaurant & Automation Settings'}
+          </h2>
+          <p className="text-xs text-stone-500">
+            Configure branding, Google Review funnel, Staff PIN, and messaging sender details.
+          </p>
+        </div>
+        {mode === 'edit' && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-800">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+            {planBadgeText}
+          </span>
+        )}
       </div>
 
       {error && (

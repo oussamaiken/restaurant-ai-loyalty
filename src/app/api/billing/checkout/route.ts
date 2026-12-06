@@ -1,0 +1,199 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { env } from '@/lib/env';
+import { getStripeClient } from '@/lib/stripe';
+import type { Subscription } from '@/types/database';
+
+const checkoutSchema = z.object({
+  email: z.string().trim().email('Please enter a valid work email').optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters').optional(),
+  mode: z.enum(['signup', 'signin']).optional().default('signup'),
+  billingInterval: z.enum(['monthly', 'annual']).optional().default('monthly'),
+});
+
+export async function POST(request: NextRequest) {
+  const stripe = getStripeClient();
+  if (!stripe) {
+    return NextResponse.json(
+      {
+        error:
+          'Stripe billing is not configured yet. Please add STRIPE_SECRET_KEY and STRIPE_PRICE_ID_MONTHLY to your environment.',
+      },
+      { status: 503 }
+    );
+  }
+
+  let rawBody: unknown = {};
+  try {
+    rawBody = await request.json();
+  } catch {
+    rawBody = {};
+  }
+
+  const parsed = checkoutSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Invalid checkout request' },
+      { status: 400 }
+    );
+  }
+
+  const { email, password, mode, billingInterval } = parsed.data;
+  const supabase = await createClient();
+  const admin = createAdminClient();
+
+  let {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'Please enter your email and a password to continue to checkout.' },
+        { status: 400 }
+      );
+    }
+
+    const normalizedEmail = email.toLowerCase();
+
+    if (mode === 'signin') {
+      const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+      if (signInErr || !signInData.user) {
+        return NextResponse.json(
+          { error: signInErr?.message || 'Invalid email or password' },
+          { status: 401 }
+        );
+      }
+      user = signInData.user;
+    } else {
+      const { data: createdData, error: createErr } = await admin.auth.admin.createUser({
+        email: normalizedEmail,
+        password,
+        email_confirm: true,
+      });
+
+      if (createErr) {
+        const msg = createErr.message.toLowerCase();
+        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
+          // Allow seamless continuation if they entered the matching password for an existing account
+          const { data: fallbackSignIn, error: fallbackErr } =
+            await supabase.auth.signInWithPassword({
+              email: normalizedEmail,
+              password,
+            });
+          if (fallbackErr || !fallbackSignIn.user) {
+            return NextResponse.json(
+              { error: 'An account with this email already exists. Please switch to Sign In.' },
+              { status: 409 }
+            );
+          }
+          user = fallbackSignIn.user;
+        } else {
+          return NextResponse.json({ error: createErr.message }, { status: 400 });
+        }
+      } else if (createdData.user) {
+        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+        if (signInErr || !signInData.user) {
+          return NextResponse.json(
+            { error: signInErr?.message || 'Could not initialize owner session' },
+            { status: 500 }
+          );
+        }
+        user = signInData.user;
+      }
+    }
+  }
+
+  if (!user) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
+  // Check if user already has an active subscription or restaurant
+  const [{ data: existingRestaurant }, { data: existingSub }] = await Promise.all([
+    admin
+      .from('restaurants')
+      .select('id')
+      .eq('owner_id', user.id)
+      .limit(1)
+      .maybeSingle<{ id: string }>(),
+    admin
+      .from('subscriptions')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle<Subscription>(),
+  ]);
+
+  const hasActiveSub =
+    existingSub?.status === 'active' || existingSub?.status === 'trialing';
+
+  if (existingRestaurant && (hasActiveSub || env.superAdminEmails().includes((user.email || '').toLowerCase()))) {
+    return NextResponse.json({ redirectUrl: '/admin' });
+  }
+
+  if (hasActiveSub && !existingRestaurant) {
+    return NextResponse.json({ redirectUrl: '/onboarding' });
+  }
+
+  const monthlyPriceId = env.stripePriceIdMonthly();
+  const annualPriceId = env.stripePriceIdAnnual();
+
+  const priceId = billingInterval === 'annual' && annualPriceId ? annualPriceId : monthlyPriceId;
+
+  if (!priceId) {
+    return NextResponse.json(
+      {
+        error:
+          'STRIPE_PRICE_ID_MONTHLY is missing. Add your Stripe Price ID to start Checkout.',
+      },
+      { status: 503 }
+    );
+  }
+
+  const origin =
+    request.headers.get('origin') || env.appUrl();
+
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    ...(existingSub?.stripe_customer_id
+      ? { customer: existingSub.stripe_customer_id }
+      : { customer_email: user.email || undefined }),
+    client_reference_id: user.id,
+    line_items: [
+      {
+        price: priceId,
+        quantity: 1,
+      },
+    ],
+    allow_promotion_codes: true,
+    metadata: {
+      user_id: user.id,
+      plan_tier: 'single_restaurant',
+      billing_interval: billingInterval,
+    },
+    subscription_data: {
+      metadata: {
+        user_id: user.id,
+        plan_tier: 'single_restaurant',
+      },
+    },
+    success_url: `${origin}/onboarding?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/pricing?checkout=canceled`,
+  });
+
+  if (!session.url) {
+    return NextResponse.json(
+      { error: 'Stripe did not return a Checkout URL.' },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ url: session.url });
+}

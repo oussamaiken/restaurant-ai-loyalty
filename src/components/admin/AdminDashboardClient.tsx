@@ -42,6 +42,9 @@ interface AdminDashboardClientProps {
   initialNegativeAlerts: NegativeFeedbackAlert[];
   appUrl: string;
   suggestedNetworkUrl?: string | null;
+  isSuperAdmin?: boolean;
+  restaurantCount?: number;
+  maxRestaurants?: number;
 }
 
 export function AdminDashboardClient({
@@ -56,6 +59,9 @@ export function AdminDashboardClient({
   initialNegativeAlerts,
   appUrl,
   suggestedNetworkUrl,
+  isSuperAdmin = false,
+  restaurantCount = 1,
+  maxRestaurants = 1,
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
@@ -248,6 +254,11 @@ export function AdminDashboardClient({
             mode="edit"
             restaurant={restaurant}
             defaultOwnerEmail={userEmail}
+            planBadgeText={
+              isSuperAdmin
+                ? `Super Admin · ${restaurantCount} Location${restaurantCount === 1 ? '' : 's'} Active`
+                : `${Math.min(restaurantCount, maxRestaurants)} / ${maxRestaurants} Restaurant Active`
+            }
             onSaved={(updated) => setRestaurant(updated)}
           />
         )}

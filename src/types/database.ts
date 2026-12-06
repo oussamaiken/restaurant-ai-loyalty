@@ -138,6 +138,22 @@ export type WheelPrize = {
   created_at: string;
 };
 
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled';
+
+export type Subscription = {
+  id: string;
+  user_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  plan_tier: string;
+  status: SubscriptionStatus;
+  max_restaurants: number;
+  is_super_admin: boolean;
+  current_period_end: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -439,6 +455,36 @@ export type Database = {
             referencedColumns: ['id'];
           }
         ];
+      };
+      subscriptions: {
+        Row: Subscription;
+        Insert: {
+          id?: string;
+          user_id: string;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          plan_tier?: string;
+          status?: SubscriptionStatus;
+          max_restaurants?: number;
+          is_super_admin?: boolean;
+          current_period_end?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          user_id: string;
+          stripe_customer_id: string | null;
+          stripe_subscription_id: string | null;
+          plan_tier: string;
+          status: SubscriptionStatus;
+          max_restaurants: number;
+          is_super_admin: boolean;
+          current_period_end: string | null;
+          created_at: string;
+          updated_at: string;
+        }>;
+        Relationships: [];
       };
     };
     Views: {

@@ -30,4 +30,14 @@ export const env = {
   resendFromEmail: () => optionalEnv('RESEND_FROM_EMAIL', 'onboarding@resend.dev'),
   cronSecret: () => requireEnv('CRON_SECRET'),
   staffSessionSecret: () => requireEnv('STAFF_SESSION_SECRET'),
+  stripeSecretKey: () => optionalEnv('STRIPE_SECRET_KEY'),
+  stripePublishableKey: () => optionalEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'),
+  stripePriceIdMonthly: () => optionalEnv('STRIPE_PRICE_ID_MONTHLY'),
+  stripePriceIdAnnual: () => optionalEnv('STRIPE_PRICE_ID_ANNUAL'),
+  stripeWebhookSecret: () => optionalEnv('STRIPE_WEBHOOK_SECRET'),
+  superAdminEmails: () =>
+    optionalEnv('SUPER_ADMIN_EMAILS', 'oussamaiken03@gmail.com')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
 };

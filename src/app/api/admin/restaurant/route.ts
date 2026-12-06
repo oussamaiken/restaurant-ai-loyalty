@@ -54,8 +54,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant already exists for this owner' }, { status: 409 });
+  if (!ctx.hasActiveAccess) {
+    return NextResponse.json(
+      { error: 'Active subscription required to create a restaurant.' },
+      { status: 402 }
+    );
+  }
+
+  if (!ctx.canCreateRestaurant || ctx.restaurant) {
+    return NextResponse.json(
+      { error: '1 / 1 Restaurant Active — this account already manages its 1 restaurant.' },
+      { status: 409 }
+    );
   }
 
   try {
@@ -84,6 +94,12 @@ export async function POST(request: NextRequest) {
       if (error.code === '23505') {
         return NextResponse.json(
           { error: 'That URL slug is already taken. Please choose another.' },
+          { status: 409 }
+        );
+      }
+      if (error.code === '23514') {
+        return NextResponse.json(
+          { error: 'Each account may own at most 1 restaurant on the current plan.' },
           { status: 409 }
         );
       }

@@ -18,8 +18,11 @@ export async function POST(request: NextRequest) {
   if (!ctx) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Create your restaurant profile first' }, { status: 400 });
+  if (!ctx.restaurant && !ctx.hasActiveAccess) {
+    return NextResponse.json(
+      { error: 'An active subscription or restaurant profile is required to upload images.' },
+      { status: 403 }
+    );
   }
 
   try {
@@ -66,7 +69,8 @@ export async function POST(request: NextRequest) {
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const filePath = `${ctx.restaurant.id}/${kind}-${Date.now()}.${ext}`;
+    const folder = ctx.restaurant ? ctx.restaurant.id : `drafts/${ctx.userId}`;
+    const filePath = `${folder}/${kind}-${Date.now()}.${ext}`;
 
     const { error: uploadError } = await admin.storage
       .from(BUCKET_NAME)
@@ -89,6 +93,14 @@ export async function POST(request: NextRequest) {
 
     if (kind === 'menu') {
       return NextResponse.json({ image_url: publicUrl });
+    }
+
+    if (!ctx.restaurant) {
+      return NextResponse.json({
+        logo_url: kind === 'logo' ? publicUrl : '',
+        cover_image_url: kind === 'cover' ? publicUrl : '',
+        restaurant: null,
+      });
     }
 
     const updateFields =

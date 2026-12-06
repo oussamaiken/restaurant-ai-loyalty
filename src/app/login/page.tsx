@@ -60,17 +60,17 @@ export default function OwnerLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-100 flex flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-7 shadow-sm space-y-6">
+    <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl border-2 border-[#18181B] bg-white p-7 shadow-xl space-y-6">
         <div className="text-center space-y-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800"
+            className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-xs font-black text-[#EA580C]"
           >
             <Sparkles className="h-3.5 w-3.5" />
             TablePulse AI
           </Link>
-          <h1 className="text-2xl font-extrabold text-stone-900">
+          <h1 className="text-2xl font-black text-[#18181B]">
             {mode === 'signin' ? 'Restaurant Owner Login' : 'Create Owner Account'}
           </h1>
           <p className="text-xs text-stone-500">
@@ -145,7 +145,7 @@ export default function OwnerLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 py-3 text-sm font-bold text-white hover:bg-stone-800 transition disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] py-3 text-sm font-black text-white hover:bg-[#EA580C] transition disabled:opacity-60"
           >
             {loading ? (
               <>
@@ -160,6 +160,16 @@ export default function OwnerLoginPage() {
             )}
           </button>
         </form>
+
+        <div className="border-t border-stone-100 pt-4 text-center">
+          <Link
+            href="/pricing"
+            className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
+          >
+            New to TablePulse AI? Start your 1-restaurant plan ($79/mo)
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
     </div>
   );

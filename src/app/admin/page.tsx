@@ -32,31 +32,12 @@ export default async function AdminPage() {
     redirect('/login');
   }
 
+  if (!ctx.hasActiveAccess) {
+    redirect('/#pricing');
+  }
+
   if (!ctx.restaurant) {
-    return (
-      <AdminDashboardClient
-        userEmail={ctx.userEmail}
-        initialRestaurant={null}
-        initialMenuItems={[]}
-        initialWheelPrizes={[]}
-        initialMetrics={{
-          totalScans: 0,
-          leadsCaptured: 0,
-          totalRewards: 0,
-          redeemedRewards: 0,
-          redemptionRate: 0,
-          reviewsGenerated: 0,
-          totalFeedback: 0,
-          referralLeads: 0,
-          referralConversions: 0,
-        }}
-        initialDailyChart={[]}
-        initialRecentActivity={[]}
-        initialCustomers={[]}
-        initialNegativeAlerts={[]}
-        appUrl={env.appUrl()}
-      />
-    );
+    redirect('/onboarding');
   }
 
   const admin = createAdminClient();
@@ -86,6 +67,9 @@ export default async function AdminPage() {
       initialNegativeAlerts={analytics.negativeFeedbackAlerts}
       appUrl={env.appUrl()}
       suggestedNetworkUrl={getLanNetworkUrl()}
+      isSuperAdmin={ctx.isSuperAdmin}
+      restaurantCount={ctx.restaurantCount}
+      maxRestaurants={ctx.subscription?.max_restaurants ?? 1}
     />
   );
 }
