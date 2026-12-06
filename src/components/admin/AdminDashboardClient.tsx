@@ -165,7 +165,13 @@ export function AdminDashboardClient({
           />
         )}
         {activeTab === 'menu' && (
-          <MenuManager initialItems={initialMenuItems} currency={restaurant.currency || 'USD'} />
+          <MenuManager
+            initialItems={initialMenuItems}
+            currency={restaurant.currency || 'USD'}
+            onCurrencyChange={(nextCurrency) =>
+              setRestaurant((prev) => (prev ? { ...prev, currency: nextCurrency } : prev))
+            }
+          />
         )}
         {activeTab === 'crm' && (
           <CrmTable customers={initialCustomers} negativeAlerts={initialNegativeAlerts} />

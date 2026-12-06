@@ -105,10 +105,10 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const parsed = restaurantUpsertSchema.safeParse(body);
-    if (!parsed.success) {
+    const parsed = restaurantUpsertSchema.partial().safeParse(body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Invalid restaurant settings' },
+        { error: parsed.success ? 'No settings provided' : parsed.error.issues[0]?.message || 'Invalid restaurant settings' },
         { status: 400 }
       );
     }

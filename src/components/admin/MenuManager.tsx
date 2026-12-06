@@ -2,12 +2,13 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
-import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type { MenuItem } from '@/types/database';
 
 interface MenuManagerProps {
   initialItems: MenuItem[];
   currency: string;
+  onCurrencyChange: (newCurrency: string) => void;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -99,7 +100,7 @@ function parseMenuImportText(rawText: string) {
   });
 }
 
-export function MenuManager({ initialItems, currency }: MenuManagerProps) {
+export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuManagerProps) {
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -115,8 +116,33 @@ export function MenuManager({ initialItems, currency }: MenuManagerProps) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingCurrency, setSavingCurrency] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  async function handleCurrencySelect(nextCurrency: string) {
+    setError(null);
+    setStatusMsg(null);
+    setSavingCurrency(true);
+    try {
+      const res = await fetch('/api/admin/restaurant', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currency: nextCurrency }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not update currency');
+        return;
+      }
+      onCurrencyChange(nextCurrency);
+      setStatusMsg(`Store currency updated to ${nextCurrency}`);
+    } catch {
+      setError('Network error updating currency');
+    } finally {
+      setSavingCurrency(false);
+    }
+  }
 
   function resetForm() {
     setEditingId(null);
@@ -257,14 +283,32 @@ export function MenuManager({ initialItems, currency }: MenuManagerProps) {
           <h2 className="text-base font-extrabold text-stone-900">
             {editingId ? 'Edit Menu Item' : 'Add New Menu Item'}
           </h2>
-          <button
-            type="button"
-            onClick={() => setBulkOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            Bulk Import CSV / JSON
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
+              Currency:
+              <select
+                value={currency}
+                disabled={savingCurrency}
+                onChange={(e) => void handleCurrencySelect(e.target.value)}
+                aria-label="Store Currency"
+                className="rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-bold text-stone-800 focus:border-amber-500 focus:bg-white focus:outline-none"
+              >
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} ({c.symbol})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setBulkOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Bulk Import CSV / JSON
+            </button>
+          </div>
         </div>
 
         {error && (
