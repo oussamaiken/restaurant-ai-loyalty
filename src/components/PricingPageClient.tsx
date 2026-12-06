@@ -50,7 +50,7 @@ export function PricingPageClient({
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 overflow-x-clip">
       <header className="bg-[#EA580C] text-white border-b border-white/15">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
           <Link href="/" className="transition hover:opacity-95">

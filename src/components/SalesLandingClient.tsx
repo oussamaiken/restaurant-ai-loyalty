@@ -213,7 +213,7 @@ export function SalesLandingClient({
               <VisitLoopLogo tone="on-orange" subtitle="Local Business Growth Loop" />
             </Link>
 
-            <nav className="hidden md:flex items-center gap-7 text-xs font-extrabold uppercase tracking-wider text-orange-50">
+            <nav className="hidden lg:flex items-center gap-6 whitespace-nowrap text-xs font-extrabold uppercase tracking-wider text-orange-50">
               <a href="#how-it-works" className="hover:text-white transition">
                 How It Works
               </a>
