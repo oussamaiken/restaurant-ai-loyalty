@@ -616,11 +616,11 @@ export function SalesLandingClient({
         </div>
 
         <div className="relative overflow-hidden py-3">
-          <div className="animate-marquee flex items-center gap-5">
+          <div className="animate-marquee flex items-center gap-3">
             {[...BRAND_TICKER, ...BRAND_TICKER].map((brand, idx) => (
               <div
                 key={`${brand}-${idx}`}
-                className="relative inline-flex shrink-0 items-center justify-center gap-2.5 px-10 sm:px-12 py-4"
+                className="relative inline-flex shrink-0 items-center justify-center gap-2.5 pl-16 pr-28 sm:pl-20 sm:pr-32 py-4"
               >
                 <span
                   aria-hidden="true"
