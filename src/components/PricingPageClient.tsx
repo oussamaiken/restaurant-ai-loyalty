@@ -11,6 +11,7 @@ import {
   TickCircle,
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BrushDivider } from '@/components/BrushDivider';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
 interface PricingPageClientProps {
@@ -62,8 +63,9 @@ export function PricingPageClient({
           </div>
         </div>
       </header>
+      <BrushDivider fillColor="#EA580C" bgClass="bg-[#FAF8F5]" flip />
 
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 py-12 sm:py-16 space-y-10">
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-8 pb-16 space-y-10">
         {checkoutCanceled && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs font-bold text-amber-900 flex items-center gap-2.5">
             <InfoCircle size={18} variant="Bulk" color="#B45309" />
@@ -179,6 +181,25 @@ export function PricingPageClient({
           </div>
         </motion.div>
       </main>
+
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
+      <footer className="bg-[#18181B] text-stone-400">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <VisitLoopLogo tone="on-dark" />
+          <div className="flex items-center gap-6 font-semibold">
+            <Link href="/" className="hover:text-white transition">
+              Home
+            </Link>
+            <Link href="/login" className="hover:text-white transition">
+              Owner Login
+            </Link>
+            <Link href="/onboarding" className="hover:text-white transition">
+              Setup Wizard
+            </Link>
+          </div>
+          <p className="text-[11px] text-stone-500">1-Restaurant Hospitality SaaS</p>
+        </div>
+      </footer>
 
       <BillingCheckoutModal
         key={interval}

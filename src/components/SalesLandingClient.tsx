@@ -17,7 +17,7 @@ import {
 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { LottieBadge } from '@/components/LottieBadge';
-import { TornPaperDivider } from '@/components/TornPaperDivider';
+import { BrushDivider } from '@/components/BrushDivider';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 
@@ -408,8 +408,8 @@ export function SalesLandingClient({
           </div>
         </section>
 
-        {/* Organic Torn Paper Divider to Cream Marquee Band */}
-        <TornPaperDivider fillColor="#FAF8F5" />
+        {/* Hand-Drawn Brush Transition to Cream Marquee Band */}
+        <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
       </div>
 
       {/* 3. Torn-Paper Cream Band: Restaurant Logo Ticker Strip */}
@@ -436,10 +436,8 @@ export function SalesLandingClient({
         </div>
       </section>
 
-      {/* Torn Divider into Deep Espresso Ink How-It-Works */}
-      <div className="bg-[#FAF8F5]">
-        <TornPaperDivider fillColor="#18181B" />
-      </div>
+      {/* Hand-Drawn Brush Transition into Deep Espresso Painted Section */}
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
 
       {/* 4. Deep Espresso Section: Animated Lottie "How It Works" */}
       <section id="how-it-works" className="bg-[#18181B] text-white py-16 sm:py-20">
@@ -496,9 +494,7 @@ export function SalesLandingClient({
         </div>
       </section>
 
-      <div className="bg-[#18181B]">
-        <TornPaperDivider fillColor="#FAF8F5" />
-      </div>
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
 
       {/* 5. Warm Cream Section: Interactive Swiper Use Case Carousel */}
       <section id="showcase" className="bg-[#FAF8F5] py-16 sm:py-20">
@@ -527,9 +523,7 @@ export function SalesLandingClient({
         </div>
       </section>
 
-      <div className="bg-[#FAF8F5]">
-        <TornPaperDivider fillColor="#EA580C" />
-      </div>
+      <BrushDivider fillColor="#EA580C" bgClass="bg-[#FAF8F5]" />
 
       {/* 6. Transparent SaaS Pricing Section (#pricing) */}
       <section id="pricing" className="bg-[#EA580C] text-white py-16 sm:py-24">
