@@ -294,9 +294,9 @@ SELECT
   google_review_url,
   welcome_offer_text,
   timezone,
-  currency,
   brand_primary_color,
-  brand_accent_color
+  brand_accent_color,
+  currency
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
