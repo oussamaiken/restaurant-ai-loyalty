@@ -16,6 +16,7 @@ import {
 import { FeedbackFunnel } from './FeedbackFunnel';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { SocialLinksBar } from './SocialLinksBar';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 interface DigitalPassClientProps {
@@ -218,6 +219,9 @@ export function DigitalPassClient({
           primaryColor={primaryColor}
           onPointsAwarded={(pts) => setLoyaltyPoints(pts)}
         />
+
+        {/* Social Media Links */}
+        <SocialLinksBar restaurant={restaurant} />
 
         {/* Past Rewards History */}
         {pastRewards.length > 0 && (

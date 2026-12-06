@@ -14,6 +14,9 @@ export type Restaurant = {
   currency: string;
   logo_url: string;
   gamification_enabled: boolean;
+  instagram_url: string;
+  facebook_url: string;
+  tiktok_url: string;
   owner_email: string;
   brand_primary_color: string;
   brand_accent_color: string;
@@ -34,6 +37,9 @@ export type PublicRestaurant = Pick<
   | 'currency'
   | 'logo_url'
   | 'gamification_enabled'
+  | 'instagram_url'
+  | 'facebook_url'
+  | 'tiktok_url'
   | 'brand_primary_color'
   | 'brand_accent_color'
 >;
@@ -146,6 +152,9 @@ export type Database = {
           currency?: string;
           logo_url?: string;
           gamification_enabled?: boolean;
+          instagram_url?: string;
+          facebook_url?: string;
+          tiktok_url?: string;
           owner_email?: string;
           brand_primary_color?: string;
           brand_accent_color?: string;
@@ -166,6 +175,9 @@ export type Database = {
           currency: string;
           logo_url: string;
           gamification_enabled: boolean;
+          instagram_url: string;
+          facebook_url: string;
+          tiktok_url: string;
           owner_email: string;
           brand_primary_color: string;
           brand_accent_color: string;

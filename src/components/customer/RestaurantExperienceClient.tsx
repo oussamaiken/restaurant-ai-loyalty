@@ -7,6 +7,7 @@ import { LeadCaptureModal } from './LeadCaptureModal';
 import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { SocialLinksBar } from './SocialLinksBar';
 import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
@@ -279,6 +280,12 @@ export function RestaurantExperienceClient({
             />
           </div>
         </div>
+
+        {(restaurant.instagram_url || restaurant.facebook_url || restaurant.tiktok_url) && (
+          <div className="mt-6 rounded-2xl border border-stone-200 bg-white px-4 py-3.5 shadow-xs">
+            <SocialLinksBar restaurant={restaurant} compact />
+          </div>
+        )}
       </main>
 
       {/* Lead Capture Modal */}

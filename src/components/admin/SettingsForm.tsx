@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Save, Loader2, CheckCircle2, Upload, Trash2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
+import { normalizeSocialUrl } from '@/lib/social';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Restaurant } from '@/types/database';
 
@@ -43,6 +44,9 @@ export function SettingsForm({
   const [timezone, setTimezone] = useState(restaurant?.timezone || 'America/New_York');
   const [currency, setCurrency] = useState(restaurant?.currency || 'USD');
   const [logoUrl, setLogoUrl] = useState(restaurant?.logo_url || '');
+  const [instagramUrl, setInstagramUrl] = useState(restaurant?.instagram_url || '');
+  const [facebookUrl, setFacebookUrl] = useState(restaurant?.facebook_url || '');
+  const [tiktokUrl, setTiktokUrl] = useState(restaurant?.tiktok_url || '');
   const [ownerEmail, setOwnerEmail] = useState(restaurant?.owner_email || defaultOwnerEmail);
   const [brandPrimaryColor, setBrandPrimaryColor] = useState(
     restaurant?.brand_primary_color || '#D97706'
@@ -150,6 +154,9 @@ export function SettingsForm({
           timezone,
           currency,
           logo_url: logoUrl,
+          instagram_url: normalizeSocialUrl(instagramUrl, 'instagram'),
+          facebook_url: normalizeSocialUrl(facebookUrl, 'facebook'),
+          tiktok_url: normalizeSocialUrl(tiktokUrl, 'tiktok'),
           owner_email: ownerEmail,
           brand_primary_color: brandPrimaryColor,
           brand_accent_color: brandAccentColor,
@@ -308,6 +315,49 @@ export function SettingsForm({
             placeholder="https://g.page/r/your-place-id/review"
             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm"
           />
+        </div>
+
+        <div className="sm:col-span-2 rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700">
+              Social Media Contacts (Shown on Customer Menu &amp; Digital Pass)
+            </h3>
+            <p className="text-[11px] text-stone-500">
+              Enter a full profile URL or just your @username.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">Instagram</label>
+              <input
+                type="text"
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
+                placeholder="@yourrestaurant or URL"
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">Facebook</label>
+              <input
+                type="text"
+                value={facebookUrl}
+                onChange={(e) => setFacebookUrl(e.target.value)}
+                placeholder="facebook.com/yourpage"
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 mb-1">TikTok</label>
+              <input
+                type="text"
+                value={tiktokUrl}
+                onChange={(e) => setTiktokUrl(e.target.value)}
+                placeholder="@yourrestaurant or URL"
+                className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
         </div>
 
         <div>

@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   currency TEXT NOT NULL DEFAULT 'USD',
   logo_url TEXT NOT NULL DEFAULT '',
   gamification_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  instagram_url TEXT NOT NULL DEFAULT '',
+  facebook_url TEXT NOT NULL DEFAULT '',
+  tiktok_url TEXT NOT NULL DEFAULT '',
   owner_email TEXT NOT NULL DEFAULT '',
   brand_primary_color TEXT NOT NULL DEFAULT '#D97706',
   brand_accent_color TEXT NOT NULL DEFAULT '#111827',
@@ -320,7 +323,10 @@ SELECT
   brand_accent_color,
   currency,
   logo_url,
-  gamification_enabled
+  gamification_enabled,
+  instagram_url,
+  facebook_url,
+  tiktok_url
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
