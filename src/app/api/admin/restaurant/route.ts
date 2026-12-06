@@ -38,6 +38,7 @@ const restaurantUpsertSchema = z.object({
     .default('#111827'),
   sender_name: z.string().trim().max(100).optional().default(''),
   twilio_sender_number: z.string().trim().max(30).optional().default(''),
+  business_category: z.string().trim().max(40).optional(),
 });
 
 export async function GET() {
@@ -135,13 +136,33 @@ export async function PATCH(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('restaurants')
       .update(parsed.data)
       .eq('id', ctx.restaurant.id)
       .eq('owner_id', ctx.userId)
       .select('*')
       .single<Restaurant>();
+
+    if (
+      error &&
+      'business_category' in parsed.data &&
+      (error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        error.message?.includes('business_category'))
+    ) {
+      const restPayload = { ...parsed.data };
+      delete restPayload.business_category;
+      const retry = await admin
+        .from('restaurants')
+        .update(restPayload)
+        .eq('id', ctx.restaurant.id)
+        .eq('owner_id', ctx.userId)
+        .select('*')
+        .single<Restaurant>();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (error.code === '23505') {

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   brand_accent_color TEXT NOT NULL DEFAULT '#111827',
   sender_name TEXT NOT NULL DEFAULT '',
   twilio_sender_number TEXT NOT NULL DEFAULT '',
+  business_category TEXT NOT NULL DEFAULT 'restaurant',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -406,7 +407,8 @@ SELECT
   instagram_url,
   facebook_url,
   tiktok_url,
-  cover_image_url
+  cover_image_url,
+  business_category
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

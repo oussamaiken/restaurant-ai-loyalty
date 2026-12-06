@@ -1,5 +1,6 @@
 import { GoogleGenAI, type Content } from '@google/genai';
 import { env } from '@/lib/env';
+import { getIndustryPreset } from '@/lib/industryPresets';
 import type { MenuItem } from '@/types/database';
 
 let genAiClient: GoogleGenAI | null = null;
@@ -40,11 +41,16 @@ export function serializeMenuContext(menuItems: MenuItem[]): string {
 export function buildMenuAssistantSystemInstruction(
   restaurantName: string,
   menuItems: MenuItem[],
-  currency = 'USD'
+  currency = 'USD',
+  businessCategory?: string | null
 ): string {
   const menuJson = serializeMenuContext(menuItems);
+  const preset = getIndustryPreset(businessCategory);
 
-  return `You are a warm, knowledgeable concierge at "${restaurantName}".
+  return `You are a ${preset.conciergeRoleDescription} at "${restaurantName}".
+
+INDUSTRY FOCUS (${preset.label}):
+${preset.conciergeSystemPromptHint}
 
 STRICT RULES — YOU MUST FOLLOW THESE AT ALL TIMES:
 1. CATALOG & MENU GROUNDING: Answer questions ONLY using the MENU/SERVICE JSON provided below. NEVER invent, guess, or assume any item, service, dish, price, ingredient, or allergen that is not explicitly listed in the JSON.
@@ -67,21 +73,28 @@ export async function generateMenuAssistantReply({
   restaurantName,
   menuItems,
   currency = 'USD',
+  businessCategory,
   history,
   userMessage,
 }: {
   restaurantName: string;
   menuItems: MenuItem[];
   currency?: string;
+  businessCategory?: string | null;
   history: ChatTurn[];
   userMessage: string;
 }): Promise<string> {
   if (menuItems.length === 0) {
-    return `Welcome to ${restaurantName}! Our digital menu is currently being updated by our kitchen team. Please ask your server for today's fresh specials and allergen guide.`;
+    return `Welcome to ${restaurantName}! Our digital catalog is currently being updated by our team. Please ask a staff member for today's featured options and recommendations.`;
   }
 
   const ai = getGeminiClient();
-  const systemInstruction = buildMenuAssistantSystemInstruction(restaurantName, menuItems, currency);
+  const systemInstruction = buildMenuAssistantSystemInstruction(
+    restaurantName,
+    menuItems,
+    currency,
+    businessCategory
+  );
 
   // Keep the most recent 12 turns to control latency and token usage
   const recentHistory = history.slice(-12);

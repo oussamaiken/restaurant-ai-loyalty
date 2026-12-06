@@ -16,12 +16,21 @@ import {
 } from 'lucide-react';
 import { Gift, Reserve, Shop } from 'iconsax-reactjs';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { BrushBadge } from '@/components/BrushBadge';
+import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import {
+  getIndustryPreset,
+  INDUSTRY_PRESETS,
+  normalizeBusinessCategory,
+  type BusinessCategory,
+} from '@/lib/industryPresets';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 
 interface OnboardingWizardClientProps {
   userEmail: string;
   checkoutSuccess: boolean;
+  initialCategory?: BusinessCategory;
 }
 
 interface WizardPrize {
@@ -38,213 +47,6 @@ interface WizardMenuItem {
   ingredients: string;
 }
 
-type BusinessType =
-  | 'barber'
-  | 'restaurant'
-  | 'gym'
-  | 'clinic'
-  | 'retail'
-  | 'other';
-
-const BUSINESS_TYPES: { id: BusinessType; label: string; samplePlaceholder: string; slugHint: string }[] = [
-  { id: 'barber', label: 'Barbershop / Salon', samplePlaceholder: 'Maison Trim & Co.', slugHint: 'maison-trim' },
-  { id: 'restaurant', label: 'Restaurant / Café', samplePlaceholder: 'Trattoria Maestrale', slugHint: 'bistro-maestrale' },
-  { id: 'gym', label: 'Fitness / Gym', samplePlaceholder: 'PulseForm Studio', slugHint: 'pulseform-studio' },
-  { id: 'clinic', label: 'Clinic / Healthcare', samplePlaceholder: 'Lumina Skin Clinic', slugHint: 'lumina-clinic' },
-  { id: 'retail', label: 'Retail / Shop', samplePlaceholder: 'Veloce Concept Store', slugHint: 'veloce-store' },
-  { id: 'other', label: 'Other Local Business', samplePlaceholder: 'Avenue Studio', slugHint: 'avenue-studio' },
-];
-
-const DEFAULT_PRIZES: WizardPrize[] = [
-  { label: 'Complimentary Drink', color: '#10B981', probability_weight: 40 },
-  { label: 'Free Express Add-On', color: '#3B82F6', probability_weight: 30 },
-  { label: '15% OFF Next Visit', color: '#EA580C', probability_weight: 20 },
-  { label: 'VIP Mystery Gift', color: '#EC4899', probability_weight: 10 },
-];
-
-const SAMPLE_ITEMS_BY_TYPE: Record<BusinessType, WizardMenuItem[]> = {
-  barber: [
-    {
-      category: 'Cuts',
-      name: 'Signature Skin Fade & Style',
-      description: 'Precision scissor & clipper cut with straight-razor finish and warm towel.',
-      price: 38,
-      ingredients: 'cut, hot towel, neck shave, styling clay',
-    },
-    {
-      category: 'Beard',
-      name: 'Beard Sculpt & Hot Towel',
-      description: 'Hot eucalyptus steam towel, razor line-up, and cedarwood beard oil.',
-      price: 26,
-      ingredients: 'eucalyptus towel, razor line-up, beard oil',
-    },
-    {
-      category: 'Retail',
-      name: 'Matte Texture Styling Clay',
-      description: 'Strong-hold natural matte finish formulated without parabens.',
-      price: 24,
-      ingredients: 'kaolin clay, beeswax, essential oils',
-    },
-    {
-      category: 'Refreshments',
-      name: 'Artisan Double Espresso',
-      description: 'Freshly pulled single-origin espresso served at your chair.',
-      price: 4,
-      ingredients: 'arabica espresso',
-    },
-  ],
-  restaurant: [
-    {
-      category: 'Appetizers',
-      name: 'Bruschetta al Pomodoro',
-      description: 'Toasted sourdough topped with vine tomatoes, garlic, basil, and olive oil.',
-      price: 9.5,
-      ingredients: 'sourdough, tomatoes, garlic, basil, olive oil',
-    },
-    {
-      category: 'Main',
-      name: 'Truffle Tagliatelle',
-      description: 'Fresh egg ribbon pasta in black truffle cream and aged parmigiano.',
-      price: 21.0,
-      ingredients: 'pasta, black truffle, cream, parmesan, butter',
-    },
-    {
-      category: 'Desserts',
-      name: 'Classic Tiramisu',
-      description: 'Espresso-soaked ladyfingers layered with whipped mascarpone cream.',
-      price: 8.5,
-      ingredients: 'mascarpone, espresso, eggs, sugar, cocoa',
-    },
-    {
-      category: 'Drinks',
-      name: 'Blood Orange Spritz',
-      description: 'Sparkling Sicilian blood orange mocktail with rosemary sprig.',
-      price: 7.0,
-      ingredients: 'blood orange juice, sparkling water, rosemary',
-    },
-  ],
-  gym: [
-    {
-      category: 'Coaching',
-      name: '1-on-1 Personal Training Session',
-      description: '50-minute custom strength, mobility, and body-composition coaching.',
-      price: 65,
-      ingredients: '50-min coaching, movement screen, program tracking',
-    },
-    {
-      category: 'Classes',
-      name: 'Signature HIIT & Conditioning',
-      description: 'High-energy 45-minute coached circuit with heart-rate recovery zones.',
-      price: 24,
-      ingredients: '45-min coached class, chilled eucalyptus towel',
-    },
-    {
-      category: 'Recovery',
-      name: 'Whey Isolate Protein Shake',
-      description: 'Velvety cacao & banana recovery blend with 32g grass-fed protein.',
-      price: 8.5,
-      ingredients: 'whey isolate, cacao, banana, almond milk',
-    },
-    {
-      category: 'Passes',
-      name: 'Weekend Recovery Lounge Pass',
-      description: 'Access to infrared sauna, cold plunge, and percussion therapy.',
-      price: 30,
-      ingredients: 'sauna, cold plunge, massage gun',
-    },
-  ],
-  clinic: [
-    {
-      category: 'Treatments',
-      name: 'HydraFacial Glow Session',
-      description: 'Deep pore extraction, lymphatic drainage, and peptide hydration infusion.',
-      price: 120,
-      ingredients: 'hyaluronic acid, peptides, gentle exfoliation',
-    },
-    {
-      category: 'Consults',
-      name: '3D Skin & Wellness Assessment',
-      description: 'Full skin barrier imaging and personalized treatment roadmap.',
-      price: 45,
-      ingredients: 'skin imaging, specialist consult, custom plan',
-    },
-    {
-      category: 'Add-Ons',
-      name: 'Red LED Collagen Therapy',
-      description: '20-minute calming medical-grade red & near-infrared light session.',
-      price: 35,
-      ingredients: 'red LED 633nm, calming mist',
-    },
-    {
-      category: 'Skincare',
-      name: 'Barrier Defense SPF 50 Serum',
-      description: 'Featherlight zinc & niacinamide daily sun protection (no white cast).',
-      price: 42,
-      ingredients: 'zinc oxide, niacinamide, ceramides',
-    },
-  ],
-  retail: [
-    {
-      category: 'Best Sellers',
-      name: 'Signature Discovery Gift Box',
-      description: 'Curated set of three full-size house favorites wrapped ready to gift.',
-      price: 55,
-      ingredients: 'gift packaging, card note, travel pouch',
-    },
-    {
-      category: 'Apparel',
-      name: 'Heavyweight Studio Canvas Tote',
-      description: 'Reinforced 16oz organic cotton everyday tote with interior pocket.',
-      price: 28,
-      ingredients: '100% organic cotton',
-    },
-    {
-      category: 'Care',
-      name: 'Botanical Room & Linen Mist',
-      description: 'Bergamot, cedarwood, and vetiver blend in refillable amber glass.',
-      price: 22,
-      ingredients: 'bergamot, cedarwood, vetiver',
-    },
-    {
-      category: 'VIP Perks',
-      name: 'Gift Wrapping & Express Pickup',
-      description: 'Complimentary same-day counter hold and embossed ribbon finish.',
-      price: 0,
-      ingredients: 'embossed ribbon, gift tag',
-    },
-  ],
-  other: [
-    {
-      category: 'Services',
-      name: 'Signature Express Package',
-      description: 'Our most popular customer experience completed in 30 minutes.',
-      price: 35,
-      ingredients: 'priority check-in, personalized service',
-    },
-    {
-      category: 'Featured',
-      name: 'VIP Full Experience',
-      description: 'Complete service session with complimentary upgrade and follow-up.',
-      price: 75,
-      ingredients: 'full session, priority slot, gift pass',
-    },
-    {
-      category: 'Add-Ons',
-      name: 'Starter Care Kit',
-      description: 'Take-home essentials curated by our team for longer-lasting results.',
-      price: 20,
-      ingredients: 'travel kit, care guide',
-    },
-    {
-      category: 'Perks',
-      name: 'Bring-a-Friend Welcome Pass',
-      description: 'Shareable VIP invite with 20% off for both you and a friend.',
-      price: 0,
-      ingredients: 'referral pass',
-    },
-  ],
-};
-
 function toSlug(raw: string): string {
   return raw
     .toLowerCase()
@@ -259,12 +61,14 @@ function toSlug(raw: string): string {
 export function OnboardingWizardClient({
   userEmail,
   checkoutSuccess,
+  initialCategory = 'restaurant',
 }: OnboardingWizardClientProps) {
   const router = useRouter();
+  const initialPreset = getIndustryPreset(initialCategory);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1: Brand & Imagery
-  const [businessType, setBusinessType] = useState<BusinessType>('barber');
+  // Step 1: Industry, Brand & Imagery
+  const [businessType, setBusinessType] = useState<BusinessCategory>(initialPreset.id);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -279,20 +83,47 @@ export function OnboardingWizardClient({
 
   // Step 2: Wheel Prizes & Google Review URL
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
-  const [welcomeOfferText, setWelcomeOfferText] = useState(
-    'Spin the wheel for an instant welcome gift!'
-  );
-  const [prizes, setPrizes] = useState<WizardPrize[]>(DEFAULT_PRIZES);
+  const [welcomeOfferText, setWelcomeOfferText] = useState(initialPreset.welcomeOfferText);
+  const [prizes, setPrizes] = useState<WizardPrize[]>(initialPreset.wheelPrizes);
 
   // Step 3: Staff PIN & Starter Services / Menu Items
   const [staffPin, setStaffPin] = useState('1234');
-  const [menuItems, setMenuItems] = useState<WizardMenuItem[]>([]);
+  const [menuItems, setMenuItems] = useState<WizardMenuItem[]>(initialPreset.catalogItems);
   const [newDishCategory, setNewDishCategory] = useState('Featured');
   const [newDishName, setNewDishName] = useState('');
   const [newDishPrice, setNewDishPrice] = useState('25');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedCategory = window.localStorage.getItem('visitloop_selected_category');
+      if (savedCategory && initialCategory === 'restaurant') {
+        const nextCat = normalizeBusinessCategory(savedCategory);
+        const preset = getIndustryPreset(nextCat);
+        setBusinessType(nextCat);
+        setWelcomeOfferText(preset.welcomeOfferText);
+        setPrizes(preset.wheelPrizes);
+        setMenuItems(preset.catalogItems);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [initialCategory]);
+
+  function handleSelectCategory(nextCategory: BusinessCategory) {
+    const preset = INDUSTRY_PRESETS[nextCategory];
+    setBusinessType(nextCategory);
+    setWelcomeOfferText(preset.welcomeOfferText);
+    setPrizes(preset.wheelPrizes);
+    setMenuItems(preset.catalogItems);
+    try {
+      window.localStorage.setItem('visitloop_selected_category', nextCategory);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // Auto-check slug availability whenever slug changes
   useEffect(() => {
@@ -409,6 +240,7 @@ export function OnboardingWizardClient({
           google_review_url: googleReviewUrl.trim(),
           welcome_offer_text: welcomeOfferText.trim(),
           staff_pin: staffPin,
+          business_category: businessType,
           wheel_prizes: prizes.filter((p) => p.label.trim().length > 0),
           menu_items: menuItems,
         }),
@@ -429,7 +261,7 @@ export function OnboardingWizardClient({
     }
   }
 
-  const activeBusinessMeta = BUSINESS_TYPES.find((b) => b.id === businessType) ?? BUSINESS_TYPES[0];
+  const activeBusinessMeta = getIndustryPreset(businessType);
   const stepsMeta = [
     { id: 1 as const, label: 'Business & URL', icon: Shop },
     { id: 2 as const, label: 'Wheel & Reviews', icon: Gift },
@@ -537,29 +369,26 @@ export function OnboardingWizardClient({
                   </p>
                 </div>
 
-                {/* Business Type Selector */}
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-2">
-                    Business Type *
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {BUSINESS_TYPES.map((bt) => {
-                      const selected = businessType === bt.id;
-                      return (
-                        <button
-                          key={bt.id}
-                          type="button"
-                          onClick={() => setBusinessType(bt.id)}
-                          className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
-                            selected
-                              ? 'border-[#EA580C] bg-orange-50 text-[#EA580C] shadow-2xs'
-                              : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'
-                          }`}
-                        >
-                          {bt.label}
-                        </button>
-                      );
-                    })}
+                {/* 1-Click Industry Category Picker */}
+                <IndustryCategoryPicker
+                  mode="full"
+                  value={businessType}
+                  onChange={handleSelectCategory}
+                />
+
+                <div className="rounded-2xl border border-[#EA580C]/25 bg-[#FFF7ED] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-[#18181B]">
+                    <BrushBadge
+                      variant="tag"
+                      brushClassName="text-[#EA580C]"
+                      className="px-4 py-1"
+                      contentClassName="text-[10px] font-black uppercase tracking-wider text-white"
+                    >
+                      Starter Kit Ready
+                    </BrushBadge>
+                    <span>
+                      Auto-loaded {activeBusinessMeta.label} wheel prizes, {activeBusinessMeta.qrLocationLabel} labels &amp; catalog items!
+                    </span>
                   </div>
                 </div>
 
@@ -919,11 +748,11 @@ export function OnboardingWizardClient({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setMenuItems(SAMPLE_ITEMS_BY_TYPE[businessType])}
+                      onClick={() => setMenuItems(activeBusinessMeta.catalogItems)}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-black text-amber-900 hover:bg-amber-200 transition"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      1-Click Load {activeBusinessMeta.label.split(' ')[0]} Presets
+                      Reload {activeBusinessMeta.label.split(' ')[0]} Presets
                     </button>
                   </div>
 

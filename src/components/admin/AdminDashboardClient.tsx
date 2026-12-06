@@ -73,6 +73,8 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(initialMenuItems);
+  const [wheelPrizes, setWheelPrizes] = useState<WheelPrize[]>(initialWheelPrizes);
   const [customers, setCustomers] = useState<CrmCustomerRow[]>(initialCustomers);
   const [negativeAlerts, setNegativeAlerts] =
     useState<NegativeFeedbackAlert[]>(initialNegativeAlerts);
@@ -272,7 +274,7 @@ export function AdminDashboardClient({
         )}
         {activeTab === 'menu' && (
           <MenuManager
-            initialItems={initialMenuItems}
+            initialItems={menuItems}
             currency={restaurant.currency || 'USD'}
             onCurrencyChange={(nextCurrency) =>
               setRestaurant((prev) => (prev ? { ...prev, currency: nextCurrency } : prev))
@@ -282,7 +284,7 @@ export function AdminDashboardClient({
         {activeTab === 'wheel' && (
           <WheelManager
             restaurant={restaurant}
-            initialPrizes={initialWheelPrizes}
+            initialPrizes={wheelPrizes}
             onGamificationChange={(enabled) =>
               setRestaurant((prev) => (prev ? { ...prev, gamification_enabled: enabled } : prev))
             }
@@ -313,6 +315,12 @@ export function AdminDashboardClient({
                 : `${Math.min(restaurantCount, maxRestaurants)} / ${maxRestaurants} Restaurant Active`
             }
             onSaved={(updated) => setRestaurant(updated)}
+            onPresetApplied={({ restaurant: nextRest, wheelPrizes: nextPrizes, menuItems: nextItems }) => {
+              setRestaurant(nextRest);
+              if (nextPrizes.length > 0) setWheelPrizes(nextPrizes);
+              if (nextItems.length > 0) setMenuItems(nextItems);
+              router.refresh();
+            }}
           />
         )}
       </main>

@@ -1,12 +1,18 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Save, Loader2, CheckCircle2, Upload, Trash2 } from 'lucide-react';
+import { Save, Loader2, CheckCircle2, Upload, Trash2, Sparkles } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@/lib/currency';
 import { normalizeSocialUrl } from '@/lib/social';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { BrushBadge } from '@/components/BrushBadge';
-import type { Restaurant } from '@/types/database';
+import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import {
+  getIndustryPreset,
+  normalizeBusinessCategory,
+  type BusinessCategory,
+} from '@/lib/industryPresets';
+import type { MenuItem, Restaurant, WheelPrize } from '@/types/database';
 
 const COMMON_TIMEZONES = [
   'America/New_York',
@@ -28,6 +34,11 @@ interface SettingsFormProps {
   defaultOwnerEmail: string;
   planBadgeText?: string;
   onSaved: (restaurant: Restaurant) => void;
+  onPresetApplied?: (result: {
+    restaurant: Restaurant;
+    wheelPrizes: WheelPrize[];
+    menuItems: MenuItem[];
+  }) => void;
 }
 
 export function SettingsForm({
@@ -36,7 +47,11 @@ export function SettingsForm({
   defaultOwnerEmail,
   planBadgeText = '1 / 1 Restaurant Active',
   onSaved,
+  onPresetApplied,
 }: SettingsFormProps) {
+  const [businessCategory, setBusinessCategory] = useState<BusinessCategory>(() =>
+    normalizeBusinessCategory(restaurant?.business_category)
+  );
   const [name, setName] = useState(restaurant?.name || '');
   const [slug, setSlug] = useState(restaurant?.slug || '');
   const [welcomeOfferText, setWelcomeOfferText] = useState(
@@ -64,6 +79,8 @@ export function SettingsForm({
   );
 
   const [saving, setSaving] = useState(false);
+  const [applyingPreset, setApplyingPreset] = useState(false);
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,10 +171,52 @@ export function SettingsForm({
     }
   }
 
+  async function handleApplyPreset() {
+    setError(null);
+    setSavedNotice(false);
+    setPresetNotice(null);
+    setApplyingPreset(true);
+
+    try {
+      const res = await fetch('/api/admin/apply-preset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessCategory,
+          replaceWheel: true,
+          seedCatalogIfEmpty: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not apply store type preset');
+        return;
+      }
+
+      if (data.restaurant?.welcome_offer_text) {
+        setWelcomeOfferText(data.restaurant.welcome_offer_text);
+      }
+      setPresetNotice(
+        `Loaded recommended Wheel Offers, QR Labels & AI Concierge prompts for ${data.presetLabel}!`
+      );
+      onSaved(data.restaurant);
+      onPresetApplied?.({
+        restaurant: data.restaurant,
+        wheelPrizes: data.wheelPrizes ?? [],
+        menuItems: data.menuItems ?? [],
+      });
+    } catch {
+      setError('Network error while loading industry presets');
+    } finally {
+      setApplyingPreset(false);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSavedNotice(false);
+    setPresetNotice(null);
     setSaving(true);
 
     try {
@@ -165,6 +224,7 @@ export function SettingsForm({
         method: mode === 'create' ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          business_category: businessCategory,
           name,
           slug,
           welcome_offer_text: welcomeOfferText,
@@ -213,10 +273,20 @@ export function SettingsForm({
           </p>
         </div>
         {mode === 'edit' && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-800">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            {planBadgeText}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#18181B]"
+              className="px-5 py-1.5"
+              contentClassName="text-[10px] font-black uppercase tracking-wider text-amber-300 whitespace-nowrap"
+            >
+              Active: {getIndustryPreset(businessCategory).label}
+            </BrushBadge>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              {planBadgeText}
+            </span>
+          </div>
         )}
       </div>
 
@@ -231,6 +301,69 @@ export function SettingsForm({
           Settings saved successfully!
         </div>
       )}
+      {presetNotice && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#EA580C]/30 bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-bold text-[#18181B]">
+          <Sparkles className="h-4 w-4 text-[#EA580C] shrink-0" />
+          {presetNotice}
+        </div>
+      )}
+
+      {/* Switchable Store Category & 1-Click Preset Loader */}
+      <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wide text-[#18181B]">
+              Store Type &amp; AI Concierge Preset
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Switch categories or load tailored Wheel Offers, QR labels &amp; AI prompts anytime.
+            </p>
+          </div>
+          <BrushBadge
+            variant="tag"
+            brushClassName="text-[#EA580C]/20"
+            className="px-4 py-1"
+            contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+          >
+            {getIndustryPreset(businessCategory).qrLocationLabel}
+          </BrushBadge>
+        </div>
+
+        <IndustryCategoryPicker
+          mode="compact"
+          showHeading={false}
+          value={businessCategory}
+          onChange={setBusinessCategory}
+        />
+
+        {mode === 'edit' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              disabled={applyingPreset}
+              onClick={() => void handleApplyPreset()}
+              className="group cursor-pointer transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+            >
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#18181B] group-hover:text-[#EA580C] transition-colors"
+                className="px-6 py-2.5"
+                contentClassName="gap-1.5 text-[11px] font-black uppercase tracking-wider text-white whitespace-nowrap"
+              >
+                {applyingPreset ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                )}
+                Load Recommended Offers &amp; AI Prompts for My Store Type
+              </BrushBadge>
+            </button>
+            <span className="text-[11px] text-stone-500">
+              Updates Wheel prizes, welcome offer &amp; AI prompt focus
+            </span>
+          </div>
+        )}
+      </div>
 
       {/* Restaurant Profile Image / Logo */}
       <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 flex flex-wrap items-center gap-4">

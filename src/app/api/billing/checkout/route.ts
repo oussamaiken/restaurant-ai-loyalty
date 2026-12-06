@@ -11,6 +11,7 @@ const checkoutSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters').optional(),
   mode: z.enum(['signup', 'signin']).optional().default('signup'),
   billingInterval: z.enum(['monthly', 'quarterly', 'annual']).optional().default('monthly'),
+  businessCategory: z.string().trim().max(40).optional().default('restaurant'),
 });
 
 export async function POST(request: NextRequest) {
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { email, password, mode, billingInterval } = parsed.data;
+  const { email, password, mode, billingInterval, businessCategory } = parsed.data;
   const supabase = await createClient();
   const admin = createAdminClient();
 
@@ -139,7 +140,9 @@ export async function POST(request: NextRequest) {
   }
 
   if (hasActiveSub && !existingRestaurant) {
-    return NextResponse.json({ redirectUrl: '/onboarding' });
+    return NextResponse.json({
+      redirectUrl: `/onboarding?category=${encodeURIComponent(businessCategory)}`,
+    });
   }
 
   const monthlyPriceId = env.stripePriceIdMonthly();
@@ -180,14 +183,16 @@ export async function POST(request: NextRequest) {
       user_id: user.id,
       plan_tier: 'single_restaurant',
       billing_interval: billingInterval,
+      business_category: businessCategory,
     },
     subscription_data: {
       metadata: {
         user_id: user.id,
         plan_tier: 'single_restaurant',
+        business_category: businessCategory,
       },
     },
-    success_url: `${origin}/onboarding?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    success_url: `${origin}/onboarding?checkout=success&session_id={CHECKOUT_SESSION_ID}&category=${encodeURIComponent(businessCategory)}`,
     cancel_url: `${origin}/pricing?checkout=canceled`,
   });
 

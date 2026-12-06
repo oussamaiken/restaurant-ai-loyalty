@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Send, Bot, User, Sparkles, Loader2 } from 'lucide-react';
 import { formatPrice } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
+import { getIndustryPreset } from '@/lib/industryPresets';
 import type { MenuItem } from '@/types/database';
 
 interface ChatMessage {
@@ -11,16 +12,10 @@ interface ChatMessage {
   message: string;
 }
 
-const SUGGESTED_PROMPTS = [
-  'What is gluten-free & safe for celiac?',
-  'Show me your vegan dishes',
-  'Which main pairs best with a drink?',
-  'Any dishes without nuts or dairy?',
-];
-
 interface AiMenuChatProps {
   restaurantSlug: string;
   restaurantName: string;
+  businessCategory?: string | null;
   menuItems: MenuItem[];
   currency: string;
   primaryColor: string;
@@ -32,6 +27,7 @@ interface AiMenuChatProps {
 export function AiMenuChat({
   restaurantSlug,
   restaurantName,
+  businessCategory,
   menuItems,
   currency,
   primaryColor,
@@ -39,10 +35,11 @@ export function AiMenuChat({
   pendingPrompt,
   onPendingPromptConsumed,
 }: AiMenuChatProps) {
+  const preset = getIndustryPreset(businessCategory);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
-      message: `Hi there! I'm your AI menu assistant for ${restaurantName}. Ask me about ingredients, allergens, dietary options, or drink pairings!`,
+      message: preset.conciergeGreeting(restaurantName),
     },
   ]);
   const [input, setInput] = useState('');
@@ -150,8 +147,8 @@ export function AiMenuChat({
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-stone-900">AI Menu Server</h3>
-            <p className="text-[11px] text-stone-500">Allergen-aware &amp; grounded in live menu</p>
+            <h3 className="text-sm font-bold text-stone-900">{preset.conciergeTitle}</h3>
+            <p className="text-[11px] text-stone-500">Grounded in live {preset.catalogLabel.toLowerCase()}</p>
           </div>
         </div>
       </div>
@@ -227,7 +224,7 @@ export function AiMenuChat({
 
       {/* Quick Prompts */}
       <div className="flex gap-1.5 overflow-x-auto border-t border-stone-100 bg-white px-3 py-2">
-        {SUGGESTED_PROMPTS.map((prompt) => (
+        {preset.conciergeSuggestedQuestions.map((prompt) => (
           <button
             key={prompt}
             type="button"

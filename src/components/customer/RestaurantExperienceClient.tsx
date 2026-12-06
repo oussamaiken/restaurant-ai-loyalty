@@ -7,6 +7,7 @@ import { LeadCaptureModal } from './LeadCaptureModal';
 import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { getIndustryPreset } from '@/lib/industryPresets';
 import { SocialLinksBar } from './SocialLinksBar';
 import { FeedbackFunnel } from './FeedbackFunnel';
 import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
@@ -34,6 +35,7 @@ export function RestaurantExperienceClient({
 
   const primaryColor = restaurant.brand_primary_color || '#D97706';
   const accentColor = restaurant.brand_accent_color || '#111827';
+  const preset = getIndustryPreset(restaurant.business_category);
   const storageKey = `tablepulse_pass_${restaurant.slug}`;
 
   useEffect(() => {
@@ -138,7 +140,7 @@ export function RestaurantExperienceClient({
           <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
           {tableNumber && (
             <span className="absolute left-4 top-4 rounded-full bg-black/50 backdrop-blur-xs px-3 py-1 text-xs font-bold text-white">
-              Table {tableNumber}
+              {preset.qrStationWord} {tableNumber}
             </span>
           )}
         </div>
@@ -161,7 +163,7 @@ export function RestaurantExperienceClient({
                   {restaurant.name}
                 </h1>
                 <p className="text-xs text-stone-500">
-                  AI Menu Concierge &amp; VIP Loyalty Rewards
+                  {preset.conciergeTitle} &amp; VIP Loyalty Rewards
                 </p>
               </div>
             </div>
@@ -205,7 +207,7 @@ export function RestaurantExperienceClient({
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            AI Menu Server
+            {preset.conciergeTitle}
           </button>
           <button
             type="button"
@@ -217,7 +219,7 @@ export function RestaurantExperienceClient({
             }`}
           >
             <UtensilsCrossed className="h-3.5 w-3.5" />
-            Digital Menu ({menuItems.length})
+            {preset.catalogLabel} ({menuItems.length})
           </button>
         </div>
       </header>
@@ -293,6 +295,7 @@ export function RestaurantExperienceClient({
               <AiMenuChat
                 restaurantSlug={restaurant.slug}
                 restaurantName={restaurant.name}
+                businessCategory={restaurant.business_category}
                 menuItems={menuItems}
                 currency={restaurant.currency || 'USD'}
                 primaryColor={primaryColor}

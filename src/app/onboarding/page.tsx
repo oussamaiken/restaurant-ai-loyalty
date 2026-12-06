@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { getStripeClient, syncStripeSubscriptionToDatabase } from '@/lib/stripe';
+import { normalizeBusinessCategory } from '@/lib/industryPresets';
 import { OnboardingWizardClient } from '@/components/onboarding/OnboardingWizardClient';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string; session_id?: string }>;
+  searchParams: Promise<{ checkout?: string; session_id?: string; category?: string }>;
 }) {
   const [ctx, params] = await Promise.all([
     getAuthenticatedOwnerContext(),
@@ -21,17 +22,22 @@ export default async function OnboardingPage({
   }
 
   let hasActiveAccess = ctx.hasActiveAccess;
+  let initialCategory = normalizeBusinessCategory(params.category);
 
   // Immediately reconcile Stripe Checkout session if returning from Stripe before webhook arrives
-  if (!hasActiveAccess && params.session_id) {
+  if (params.session_id) {
     const stripe = getStripeClient();
     if (stripe) {
       try {
         const session = await stripe.checkout.sessions.retrieve(params.session_id, {
           expand: ['subscription'],
         });
+        const sessionCategory = session.metadata?.business_category;
+        if (!params.category && sessionCategory) {
+          initialCategory = normalizeBusinessCategory(sessionCategory);
+        }
         const sessionOwner = session.client_reference_id || session.metadata?.user_id;
-        if (sessionOwner === ctx.userId) {
+        if (!hasActiveAccess && sessionOwner === ctx.userId) {
           const admin = createAdminClient();
           const subObj =
             typeof session.subscription === 'string'
@@ -78,6 +84,7 @@ export default async function OnboardingPage({
     <OnboardingWizardClient
       userEmail={ctx.userEmail}
       checkoutSuccess={params.checkout === 'success'}
+      initialCategory={initialCategory}
     />
   );
 }

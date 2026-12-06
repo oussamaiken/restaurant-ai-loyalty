@@ -23,6 +23,7 @@ export type Restaurant = {
   brand_accent_color: string;
   sender_name: string;
   twilio_sender_number: string;
+  business_category?: string;
   created_at: string;
   updated_at: string;
 };
@@ -44,6 +45,7 @@ export type PublicRestaurant = Pick<
   | 'tiktok_url'
   | 'brand_primary_color'
   | 'brand_accent_color'
+  | 'business_category'
 >;
 
 export type MenuItem = {
@@ -182,6 +184,7 @@ export type Database = {
           brand_accent_color?: string;
           sender_name?: string;
           twilio_sender_number?: string;
+          business_category?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -206,6 +209,7 @@ export type Database = {
           brand_accent_color: string;
           sender_name: string;
           twilio_sender_number: string;
+          business_category: string;
           created_at: string;
           updated_at: string;
         }>;

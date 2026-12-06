@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
+import { getIndustryPreset, normalizeBusinessCategory } from '@/lib/industryPresets';
 import type { Restaurant } from '@/types/database';
 
 const wheelPrizeInputSchema = z.object({
@@ -47,6 +48,7 @@ const onboardingSchema = z.object({
     .max(200)
     .default('Spin the wheel for an instant welcome gift!'),
   staff_pin: z.string().regex(/^\d{4}$/, 'Staff PIN must be exactly 4 digits').default('1234'),
+  business_category: z.string().trim().max(40).optional().default('restaurant'),
   wheel_prizes: z.array(wheelPrizeInputSchema).max(12).optional().default([]),
   menu_items: z.array(menuItemInputSchema).max(50).optional().default([]),
 });
@@ -89,20 +91,44 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { wheel_prizes, menu_items, ...restaurantInput } = parsed.data;
+  const { wheel_prizes, menu_items, business_category, ...restaurantInput } = parsed.data;
+  const resolvedCategory = normalizeBusinessCategory(business_category);
+  const preset = getIndustryPreset(resolvedCategory);
   const admin = createAdminClient();
 
-  const { data: restaurant, error: insertError } = await admin
+  let { data: restaurant, error: insertError } = await admin
     .from('restaurants')
     .insert({
       owner_id: ctx.userId,
       owner_email: ctx.userEmail,
       brand_primary_color: '#EA580C',
       brand_accent_color: '#18181B',
+      business_category: resolvedCategory,
       ...restaurantInput,
     })
     .select('*')
     .single<Restaurant>();
+
+  if (
+    insertError &&
+    (insertError.code === '42703' ||
+      insertError.code === 'PGRST204' ||
+      insertError.message?.includes('business_category'))
+  ) {
+    const fallbackInsert = await admin
+      .from('restaurants')
+      .insert({
+        owner_id: ctx.userId,
+        owner_email: ctx.userEmail,
+        brand_primary_color: '#EA580C',
+        brand_accent_color: '#18181B',
+        ...restaurantInput,
+      })
+      .select('*')
+      .single<Restaurant>();
+    restaurant = fallbackInsert.data;
+    insertError = fallbackInsert.error;
+  }
 
   if (insertError || !restaurant) {
     if (insertError?.code === '23505') {
@@ -123,8 +149,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (wheel_prizes.length > 0) {
-    const prizeRows = wheel_prizes.map((prize, idx) => ({
+  const effectivePrizes = wheel_prizes.length > 0 ? wheel_prizes : preset.wheelPrizes;
+  if (effectivePrizes.length > 0) {
+    const prizeRows = effectivePrizes.map((prize, idx) => ({
       restaurant_id: restaurant.id,
       label: prize.label,
       color: prize.color,

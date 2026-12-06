@@ -6,6 +6,8 @@ import { X, Loader2 } from 'lucide-react';
 import { ArrowRight3, ShieldTick, TickCircle } from 'iconsax-reactjs';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
 import { BrushButton } from '@/components/BrushButton';
+import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import type { BusinessCategory } from '@/lib/industryPresets';
 
 interface BillingCheckoutModalProps {
   open: boolean;
@@ -23,6 +25,7 @@ export function BillingCheckoutModal({
   userEmail = '',
 }: BillingCheckoutModalProps) {
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'quarterly'>(defaultInterval);
+  const [businessCategory, setBusinessCategory] = useState<BusinessCategory>('restaurant');
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [email, setEmail] = useState(userEmail);
   const [password, setPassword] = useState('');
@@ -35,13 +38,19 @@ export function BillingCheckoutModal({
     setLoading(true);
 
     try {
+      try {
+        window.localStorage.setItem('visitloop_selected_category', businessCategory);
+      } catch {
+        // Ignore storage errors
+      }
+
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           isAuthenticated
-            ? { billingInterval }
-            : { email: email.trim(), password, mode: authMode, billingInterval }
+            ? { billingInterval, businessCategory }
+            : { email: email.trim(), password, mode: authMode, billingInterval, businessCategory }
         ),
       });
 
@@ -85,7 +94,7 @@ export function BillingCheckoutModal({
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-3xl border border-stone-200 bg-[#FAF8F5] shadow-2xl"
+            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border border-stone-200 bg-[#FAF8F5] shadow-2xl"
           >
             {/* Header */}
             <div className="bg-[#EA580C] px-6 py-5 text-white flex items-start justify-between gap-4">
@@ -141,6 +150,14 @@ export function BillingCheckoutModal({
                   <p className="text-xs font-extrabold">100,000 Ft / 3 mo</p>
                   <p className="text-[10px] text-stone-500">33,333 Ft/mo · Billed 3-monthly</p>
                 </button>
+              </div>
+
+              <div className="rounded-2xl border border-[#18181B]/10 bg-white p-3.5">
+                <IndustryCategoryPicker
+                  mode="compact"
+                  value={businessCategory}
+                  onChange={setBusinessCategory}
+                />
               </div>
 
               {isAuthenticated ? (

@@ -36,10 +36,10 @@ export async function POST(request: NextRequest) {
     const { restaurantSlug, message, customerToken, sessionId, history } = parsed.data;
     const supabase = createAdminClient();
 
-    // 1. Resolve restaurant
+    // 1. Resolve restaurant (safe select('*') in case business_category migration hasn't run yet)
     const { data: restaurant } = await supabase
       .from('restaurants')
-      .select('id, name, slug, currency')
+      .select('*')
       .eq('slug', restaurantSlug.trim())
       .maybeSingle();
 
@@ -80,6 +80,8 @@ export async function POST(request: NextRequest) {
       restaurantName: restaurant.name,
       menuItems: (menuItems as MenuItem[]) ?? [],
       currency: restaurant.currency || 'USD',
+      businessCategory:
+        (restaurant as { business_category?: string | null }).business_category ?? 'restaurant',
       history,
       userMessage: message,
     });

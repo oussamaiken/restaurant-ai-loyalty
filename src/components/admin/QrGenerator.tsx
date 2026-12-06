@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Download, Printer, ExternalLink, Wifi, AlertCircle } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { getIndustryPreset } from '@/lib/industryPresets';
 import type { Restaurant } from '@/types/database';
 
 interface QrGeneratorProps {
@@ -13,6 +14,7 @@ interface QrGeneratorProps {
 }
 
 export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGeneratorProps) {
+  const preset = getIndustryPreset(restaurant.business_category);
   const [baseUrl, setBaseUrl] = useState(appUrl);
   const [startTable, setStartTable] = useState(1);
   const [endTable, setEndTable] = useState(8);
@@ -72,7 +74,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="block text-xs font-bold text-stone-600 mb-1">
-                From Station / Table #
+                From {preset.qrStationWord} # ({preset.qrLocationLabel})
               </label>
               <input
                 type="number"
@@ -161,9 +163,9 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
             >
               <div
                 className="rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white"
-                style={{ backgroundColor: restaurant.brand_primary_color || '#D97706' }}
+                style={{ backgroundColor: restaurant.brand_primary_color || '#EA580C' }}
               >
-                Table {tableNum}
+                {preset.qrStationWord} {tableNum} · {preset.qrLocationLabel}
               </div>
               <h4 className="text-sm font-extrabold text-stone-900">{restaurant.name}</h4>
 
