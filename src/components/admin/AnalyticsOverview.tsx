@@ -32,7 +32,7 @@ interface AnalyticsOverviewProps {
   restaurant: Restaurant;
   metrics: AnalyticsMetrics;
   negativeAlerts: NegativeFeedbackAlert[];
-  onSwitchTab: (tab: 'overview' | 'menu' | 'crm' | 'qr' | 'settings') => void;
+  onSwitchTab: (tab: 'overview' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings') => void;
 }
 
 export function AnalyticsOverview({

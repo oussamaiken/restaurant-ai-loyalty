@@ -1,0 +1,479 @@
+'use client';
+
+import { useMemo, useState, type FormEvent } from 'react';
+import {
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Save,
+  Loader2,
+  Sparkles,
+  CheckCircle2,
+} from 'lucide-react';
+import { SpinWheel } from '@/components/customer/SpinWheel';
+import type { Restaurant, WheelPrize } from '@/types/database';
+
+interface WheelManagerProps {
+  restaurant: Restaurant;
+  initialPrizes: WheelPrize[];
+  onGamificationChange: (enabled: boolean) => void;
+}
+
+const PRESET_COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EC4899', '#8B5CF6', '#EF4444'];
+
+export function WheelManager({
+  restaurant,
+  initialPrizes,
+  onGamificationChange,
+}: WheelManagerProps) {
+  const [gamificationEnabled, setGamificationEnabled] = useState(
+    restaurant.gamification_enabled
+  );
+  const [prizes, setPrizes] = useState<WheelPrize[]>(initialPrizes);
+  const [newLabel, setNewLabel] = useState('');
+  const [newColor, setNewColor] = useState('#8B5CF6');
+  const [newWeight, setNewWeight] = useState('25');
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [savingToggle, setSavingToggle] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const activePrizes = useMemo(() => prizes.filter((p) => p.is_active), [prizes]);
+  const totalActiveWeight = useMemo(
+    () => activePrizes.reduce((sum, p) => sum + Math.max(1, p.probability_weight), 0),
+    [activePrizes]
+  );
+
+  function getChancePercent(prize: WheelPrize): string {
+    if (!prize.is_active || totalActiveWeight <= 0) return '0.0%';
+    return `${((Math.max(1, prize.probability_weight) / totalActiveWeight) * 100).toFixed(1)}%`;
+  }
+
+  async function handleToggleGamification() {
+    const next = !gamificationEnabled;
+    setSavingToggle(true);
+    setError(null);
+    setStatusMsg(null);
+
+    try {
+      const res = await fetch('/api/admin/wheel', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gamification_enabled: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to update wheel mode');
+        return;
+      }
+      setGamificationEnabled(next);
+      onGamificationChange(next);
+      setStatusMsg(
+        next
+          ? 'Spin-the-Wheel mode enabled for table QR scans.'
+          : 'Static Welcome Offer mode enabled.'
+      );
+    } catch {
+      setError('Network error updating wheel mode');
+    } finally {
+      setSavingToggle(false);
+    }
+  }
+
+  async function handleAddPrize(e: FormEvent) {
+    e.preventDefault();
+    setAdding(true);
+    setError(null);
+    setStatusMsg(null);
+
+    try {
+      const res = await fetch('/api/admin/wheel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label: newLabel,
+          color: newColor,
+          probability_weight: Number(newWeight) || 25,
+          is_active: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to add prize');
+        return;
+      }
+      setPrizes((prev) => [...prev, data.prize]);
+      setNewLabel('');
+      setNewWeight('25');
+      setStatusMsg(`Added prize "${data.prize.label}"`);
+    } catch {
+      setError('Network error adding prize');
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleUpdatePrize(prize: WheelPrize) {
+    setBusyId(prize.id);
+    setError(null);
+    setStatusMsg(null);
+
+    try {
+      const res = await fetch('/api/admin/wheel', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: prize.id,
+          label: prize.label,
+          color: prize.color,
+          probability_weight: Math.max(1, Number(prize.probability_weight) || 1),
+          is_active: prize.is_active,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to save prize');
+        return;
+      }
+      setPrizes((prev) => prev.map((p) => (p.id === prize.id ? data.prize : p)));
+      setStatusMsg(`Saved "${data.prize.label}"`);
+    } catch {
+      setError('Network error saving prize');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleMove(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= prizes.length) return;
+
+    const reordered = [...prizes];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(target, 0, moved);
+    setPrizes(reordered);
+
+    try {
+      const res = await fetch('/api/admin/wheel', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order: reordered.map((p) => p.id) }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.prizes)) {
+        setPrizes(data.prizes);
+      }
+    } catch {
+      // Keep optimistic order if transient network hiccup
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/wheel?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setPrizes((prev) => prev.filter((p) => p.id !== id));
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to delete prize');
+      }
+    } catch {
+      setError('Network error deleting prize');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Mode Toggle Banner */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
+            <Sparkles className="h-3.5 w-3.5" />
+            Gamified Lead Capture
+          </div>
+          <h2 className="text-lg font-extrabold text-stone-900">Spin-the-Wheel Reward Mode</h2>
+          <p className="text-xs text-stone-500">
+            {gamificationEnabled
+              ? 'Guests spin your customized prize wheel after entering their details.'
+              : `Wheel is OFF — guests receive your static offer: "${restaurant.welcome_offer_text}"`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={savingToggle}
+          onClick={() => void handleToggleGamification()}
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold transition ${
+            gamificationEnabled
+              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+              : 'bg-stone-200 text-stone-700 hover:bg-stone-300'
+          }`}
+        >
+          {savingToggle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {gamificationEnabled ? 'Spin Wheel: ON' : 'Spin Wheel: OFF'}
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+          {error}
+        </div>
+      )}
+      {statusMsg && (
+        <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          <CheckCircle2 className="h-4 w-4" />
+          {statusMsg}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Live Wheel Preview */}
+        <div className="lg:col-span-5">
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs text-center space-y-4 lg:sticky lg:top-24">
+            <div>
+              <h3 className="text-sm font-extrabold text-stone-900">Live Wheel Preview</h3>
+              <p className="text-xs text-stone-500">
+                Showing {activePrizes.length} active prize slice{activePrizes.length === 1 ? '' : 's'}
+              </p>
+            </div>
+            <SpinWheel
+              prizes={activePrizes}
+              restaurantName={restaurant.name}
+              logoUrl={restaurant.logo_url}
+              primaryColor={restaurant.brand_primary_color || '#D97706'}
+              mode="idle"
+              size={280}
+            />
+          </div>
+        </div>
+
+        {/* Right: Prize Manager */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Add Prize Form */}
+          <form
+            onSubmit={handleAddPrize}
+            className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4"
+          >
+            <h3 className="text-sm font-extrabold text-stone-900">Add Wheel Prize Slice</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-6">
+                <label className="block text-xs font-semibold text-stone-600 mb-1">
+                  Prize Label
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  placeholder="Free Espresso"
+                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-semibold text-stone-600 mb-1">
+                  Probability Weight
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  required
+                  value={newWeight}
+                  onChange={(e) => setNewWeight(e.target.value)}
+                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-semibold text-stone-600 mb-1">
+                  Slice Color
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={newColor}
+                    onChange={(e) => setNewColor(e.target.value)}
+                    className="h-9 w-11 rounded-lg border border-stone-300 cursor-pointer"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {PRESET_COLORS.slice(0, 4).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setNewColor(c)}
+                        className="h-4 w-4 rounded-full border border-black/10"
+                        style={{ backgroundColor: c }}
+                        aria-label={`Select color ${c}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={adding || !newLabel.trim()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+            >
+              {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+              Add Slice to Wheel
+            </button>
+          </form>
+
+          {/* Existing Prizes List */}
+          <div className="rounded-2xl border border-stone-200 bg-white shadow-xs overflow-hidden">
+            <div className="border-b border-stone-200 px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-stone-900">
+                Wheel Slices ({prizes.length})
+              </h3>
+              <span className="text-xs text-stone-500">Total active weight: {totalActiveWeight}</span>
+            </div>
+
+            <div className="divide-y divide-stone-100">
+              {prizes.length === 0 ? (
+                <div className="p-6 text-center text-xs text-stone-500">
+                  No prizes configured yet. Add your first slice above.
+                </div>
+              ) : (
+                prizes.map((prize, idx) => (
+                  <div key={prize.id} className="p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-block h-4 w-4 rounded-full border border-black/10"
+                          style={{ backgroundColor: prize.color }}
+                        />
+                        <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                          {getChancePercent(prize)} chance
+                        </span>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={prize.is_active}
+                            onChange={(e) => {
+                              const updated = { ...prize, is_active: e.target.checked };
+                              setPrizes((prev) =>
+                                prev.map((p) => (p.id === prize.id ? updated : p))
+                              );
+                              void handleUpdatePrize(updated);
+                            }}
+                            className="h-3.5 w-3.5 rounded border-stone-300"
+                          />
+                          Active
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => void handleMove(idx, -1)}
+                          className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 disabled:opacity-30"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === prizes.length - 1}
+                          onClick={() => void handleMove(idx, 1)}
+                          className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 disabled:opacity-30"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === prize.id}
+                          onClick={() => void handleDelete(prize.id)}
+                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          title="Delete slice"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-center">
+                      <div className="sm:col-span-6">
+                        <input
+                          type="text"
+                          value={prize.label}
+                          onChange={(e) =>
+                            setPrizes((prev) =>
+                              prev.map((p) =>
+                                p.id === prize.id ? { ...p, label: e.target.value } : p
+                              )
+                            )
+                          }
+                          className="w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-medium"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={10000}
+                          value={prize.probability_weight}
+                          onChange={(e) =>
+                            setPrizes((prev) =>
+                              prev.map((p) =>
+                                p.id === prize.id
+                                  ? { ...p, probability_weight: Number(e.target.value) || 1 }
+                                  : p
+                              )
+                            )
+                          }
+                          className="w-full rounded-xl border border-stone-300 px-2.5 py-1.5 text-sm font-mono"
+                          title="Probability weight"
+                        />
+                      </div>
+                      <div className="sm:col-span-2 flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={prize.color}
+                          onChange={(e) =>
+                            setPrizes((prev) =>
+                              prev.map((p) =>
+                                p.id === prize.id ? { ...p, color: e.target.value } : p
+                              )
+                            )
+                          }
+                          className="h-8 w-10 rounded-lg border border-stone-300 cursor-pointer"
+                        />
+                      </div>
+                      <div className="sm:col-span-2 text-right">
+                        <button
+                          type="button"
+                          disabled={busyId === prize.id}
+                          onClick={() => void handleUpdatePrize(prize)}
+                          className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50"
+                        >
+                          {busyId === prize.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Save className="h-3 w-3" />
+                          )}
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

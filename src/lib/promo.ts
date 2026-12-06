@@ -15,9 +15,9 @@ export function randomCodeSegment(length: number): string {
 }
 
 /**
- * Generates a unique promo code such as APP-8X92 or BDAY-9K4M.
+ * Generates a unique promo code such as APP-8X92, WIN-8X92, or BDAY-9K4M.
  */
-export function generatePromoCode(prefix: 'APP' | 'BDAY' | 'REF' = 'APP'): string {
+export function generatePromoCode(prefix: 'APP' | 'BDAY' | 'REF' | 'WIN' = 'APP'): string {
   return `${prefix}-${randomCodeSegment(4)}`;
 }
 

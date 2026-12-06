@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
+import { Gift, Sparkles, X, CheckCircle2, ArrowRight, Loader2, Trophy } from 'lucide-react';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { Customer, PublicRestaurant, Reward } from '@/types/database';
+import { ConfettiBurst, SpinWheel } from './SpinWheel';
+import type { Customer, PublicRestaurant, Reward, WheelPrize } from '@/types/database';
 
 const MONTHS = [
   { value: 1, label: 'January' },
@@ -22,16 +23,20 @@ const MONTHS = [
   { value: 12, label: 'December' },
 ];
 
-interface LeadSuccessState {
-  isExisting: boolean;
+interface LeadResultState {
+  alreadyClaimed: boolean;
   customer: Customer;
   rewards: Reward[];
   passUrl: string;
+  wonPrizeLabel?: string | null;
+  promoCode?: string | null;
+  expiresAt?: string | null;
   emailError?: string | null;
 }
 
 interface LeadCaptureModalProps {
   restaurant: PublicRestaurant;
+  wheelPrizes: WheelPrize[];
   tableNumber: string | null;
   referralCode: string | null;
   isOpen: boolean;
@@ -41,6 +46,7 @@ interface LeadCaptureModalProps {
 
 export function LeadCaptureModal({
   restaurant,
+  wheelPrizes,
   tableNumber,
   referralCode,
   isOpen,
@@ -53,11 +59,19 @@ export function LeadCaptureModal({
   const [birthDay, setBirthDay] = useState('1');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<LeadSuccessState | null>(null);
+
+  const [step, setStep] = useState<'form' | 'spinning' | 'result'>('form');
+  const [winningIndex, setWinningIndex] = useState<number | null>(null);
+  const [result, setResult] = useState<LeadResultState | null>(null);
+
+  const useWheel = Boolean(restaurant.gamification_enabled && wheelPrizes.length > 0);
+  const primaryColor = restaurant.brand_primary_color || '#D97706';
+
+  const handleSpinComplete = useCallback(() => {
+    setStep('result');
+  }, []);
 
   if (!isOpen) return null;
-
-  const primaryColor = restaurant.brand_primary_color || '#D97706';
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -65,7 +79,8 @@ export function LeadCaptureModal({
     setSubmitting(true);
 
     try {
-      const response = await fetch('/api/leads', {
+      const endpoint = useWheel ? '/api/leads/spin' : '/api/leads';
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -85,18 +100,43 @@ export function LeadCaptureModal({
         return;
       }
 
-      setResult({
-        isExisting: Boolean(data.isExisting),
-        customer: data.customer,
-        rewards: data.rewards || [],
-        passUrl: data.passUrl,
-        emailError:
-          data.notifications?.email && !data.notifications.email.sent
-            ? data.notifications.email.error || 'Email delivery skipped'
-            : null,
-      });
+      const emailError =
+        data.notifications?.email && !data.notifications.email.sent
+          ? data.notifications.email.error || 'Email delivery skipped'
+          : null;
 
-      onSuccess(data.customer.access_token, data.customer.full_name);
+      if (useWheel) {
+        const alreadyClaimed = Boolean(data.alreadyClaimed);
+        const nextResult: LeadResultState = {
+          alreadyClaimed,
+          customer: data.customer,
+          rewards: data.rewards || [],
+          passUrl: data.passUrl,
+          wonPrizeLabel: data.prize?.label ?? data.activeReward?.description ?? null,
+          promoCode: data.promoCode ?? data.activeReward?.code ?? null,
+          expiresAt: data.expiresAt ?? data.activeReward?.expires_at ?? null,
+          emailError,
+        };
+        setResult(nextResult);
+        onSuccess(data.customer.access_token, data.customer.full_name);
+
+        if (alreadyClaimed || data.gamificationDisabled) {
+          setStep('result');
+        } else {
+          setWinningIndex(typeof data.winningPrizeIndex === 'number' ? data.winningPrizeIndex : 0);
+          setStep('spinning');
+        }
+      } else {
+        setResult({
+          alreadyClaimed: Boolean(data.isExisting),
+          customer: data.customer,
+          rewards: data.rewards || [],
+          passUrl: data.passUrl,
+          emailError,
+        });
+        onSuccess(data.customer.access_token, data.customer.full_name);
+        setStep('result');
+      }
     } catch {
       setError('Network error while submitting. Please try again.');
     } finally {
@@ -105,6 +145,12 @@ export function LeadCaptureModal({
   }
 
   const activeRewards = result?.rewards.filter((r) => r.status === 'active') ?? [];
+  const displayReward = activeRewards[0] ?? null;
+  const displayCode = result?.promoCode || displayReward?.code || null;
+  const displayLabel = result?.wonPrizeLabel || displayReward?.description || null;
+  const displayExpiry = result?.expiresAt || displayReward?.expires_at || null;
+
+  const showConfetti = Boolean(step === 'result' && result && !result.alreadyClaimed && useWheel);
 
   return (
     <div
@@ -113,7 +159,9 @@ export function LeadCaptureModal({
       aria-modal="true"
       aria-labelledby="lead-modal-title"
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl overflow-hidden max-h-[92dvh] overflow-y-auto animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl overflow-hidden max-h-[94dvh] overflow-y-auto animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <ConfettiBurst active={showConfetti} />
+
         {/* Header */}
         <div
           className="relative px-6 pt-6 pb-5 text-white"
@@ -144,10 +192,12 @@ export function LeadCaptureModal({
           </div>
 
           <h2 id="lead-modal-title" className="text-2xl font-extrabold leading-tight">
-            {restaurant.welcome_offer_text || 'Get a FREE Appetizer on your next visit!'}
+            {useWheel
+              ? 'Spin the Wheel to Win an Instant Gift for Your Next Visit!'
+              : restaurant.welcome_offer_text || 'Get a FREE Appetizer on your next visit!'}
           </h2>
           <p className="mt-1.5 text-sm text-white/90">
-            Join {restaurant.name} Rewards to unlock your instant digital pass &amp; birthday treats.
+            Join {restaurant.name} Rewards to unlock your digital pass &amp; birthday treats.
           </p>
           {referralCode && (
             <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-black/20 px-2.5 py-1 text-xs font-medium">
@@ -159,48 +209,77 @@ export function LeadCaptureModal({
 
         {/* Body */}
         <div className="p-6">
-          {result ? (
+          {step === 'spinning' && (
+            <div className="space-y-4 py-2 text-center">
+              <SpinWheel
+                prizes={wheelPrizes}
+                restaurantName={restaurant.name}
+                logoUrl={restaurant.logo_url}
+                primaryColor={primaryColor}
+                mode="spinning"
+                winningPrizeIndex={winningIndex}
+                size={270}
+                onSpinComplete={handleSpinComplete}
+              />
+              <div className="space-y-1">
+                <p className="text-base font-extrabold text-stone-900">Good luck!</p>
+                <p className="text-xs text-stone-500">Spinning your VIP prize wheel...</p>
+              </div>
+            </div>
+          )}
+
+          {step === 'result' && result && (
             <div className="space-y-4 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="h-7 w-7" />
+                {useWheel && !result.alreadyClaimed ? (
+                  <Trophy className="h-7 w-7" />
+                ) : (
+                  <CheckCircle2 className="h-7 w-7" />
+                )}
               </div>
 
               <div>
-                <h3 className="text-xl font-bold text-stone-900">
-                  {result.isExisting
+                <h3 className="text-xl font-extrabold text-stone-900">
+                  {result.alreadyClaimed
                     ? `Welcome back, ${result.customer.full_name.split(' ')[0]}!`
-                    : `You're in, ${result.customer.full_name.split(' ')[0]}!`}
+                    : useWheel && displayLabel
+                      ? `Congratulations! You won: ${displayLabel}`
+                      : `You're in, ${result.customer.full_name.split(' ')[0]}!`}
                 </h3>
                 <p className="mt-1 text-sm text-stone-600">
-                  {result.isExisting
-                    ? 'We found your existing VIP profile and loaded your rewards.'
+                  {result.alreadyClaimed
+                    ? 'You already claimed your welcome reward — we loaded your existing VIP pass below.'
                     : result.emailError
                       ? 'Your reward code and digital pass are ready below!'
                       : 'Your reward code and digital pass are ready — we also emailed a copy to you.'}
                 </p>
-                {result.emailError && (
+                {result.emailError && !result.alreadyClaimed && (
                   <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                     Email not delivered: {result.emailError}
                   </p>
                 )}
               </div>
 
-              {activeRewards.length > 0 ? (
+              {displayCode ? (
                 <div className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
                     Active Reward Code
                   </div>
                   <div className="mt-1 font-mono text-3xl font-black tracking-widest text-stone-900">
-                    {activeRewards[0].code}
+                    {displayCode}
                   </div>
-                  <p className="mt-1 text-xs text-stone-600">{activeRewards[0].description}</p>
-                  <p className="mt-1 text-[11px] text-stone-500">
-                    Expires {formatDateUtc(activeRewards[0].expires_at)}
-                  </p>
+                  {displayLabel && <p className="mt-1 text-xs font-semibold text-stone-700">{displayLabel}</p>}
+                  {displayExpiry && (
+                    <p className="mt-1 text-[11px] text-stone-500">
+                      Expires {formatDateUtc(displayExpiry)}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-600">
-                  Loyalty balance: <strong className="text-stone-900">{result.customer.loyalty_points} pts</strong> ({result.customer.visit_count} visits)
+                  Loyalty balance:{' '}
+                  <strong className="text-stone-900">{result.customer.loyalty_points} pts</strong> (
+                  {result.customer.visit_count} visits)
                 </div>
               )}
 
@@ -218,101 +297,120 @@ export function LeadCaptureModal({
                   onClick={onClose}
                   className="w-full rounded-xl border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
                 >
-                  Browse Menu &amp; Ask AI Server
+                  Browse AI Menu
                 </button>
               </div>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                  {error}
+          )}
+
+          {step === 'form' && (
+            <div className="space-y-4">
+              {useWheel && (
+                <div className="rounded-2xl bg-stone-50 border border-stone-200 py-3 px-2">
+                  <SpinWheel
+                    prizes={wheelPrizes}
+                    restaurantName={restaurant.name}
+                    logoUrl={restaurant.logo_url}
+                    primaryColor={primaryColor}
+                    mode="preview"
+                    size={164}
+                  />
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Alex Rivera"
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="alex@example.com"
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Birthday (Month &amp; Day for your birthday treat!)
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={birthMonth}
-                    onChange={(e) => setBirthMonth(e.target.value)}
-                    aria-label="Birth Month"
-                    className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
-                  >
-                    {MONTHS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={birthDay}
-                    onChange={(e) => setBirthDay(e.target.value)}
-                    aria-label="Birth Day"
-                    className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
-                  >
-                    {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                      <option key={day} value={day}>
-                        Day {day}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
-                style={{ backgroundColor: primaryColor }}
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Unlocking Your Offer...
-                  </>
-                ) : (
-                  <>
-                    Claim My Free Offer
-                    <ArrowRight className="h-4 w-4" />
-                  </>
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {error && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                    {error}
+                  </div>
                 )}
-              </button>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full py-1.5 text-center text-xs font-medium text-stone-500 hover:text-stone-700"
-              >
-                No thanks, just show me the menu
-              </button>
-            </form>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Alex Rivera"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="alex@example.com"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Birthday (Month &amp; Day for your birthday treat!)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={birthMonth}
+                      onChange={(e) => setBirthMonth(e.target.value)}
+                      aria-label="Birth Month"
+                      className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
+                    >
+                      {MONTHS.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={birthDay}
+                      onChange={(e) => setBirthDay(e.target.value)}
+                      aria-label="Birth Day"
+                      className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none"
+                    >
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                        <option key={day} value={day}>
+                          Day {day}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {useWheel ? 'Preparing Your Spin...' : 'Unlocking Your Offer...'}
+                    </>
+                  ) : (
+                    <>
+                      {useWheel ? 'Unlock My Spin' : 'Claim My Free Offer'}
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full py-1.5 text-center text-xs font-medium text-stone-500 hover:text-stone-700"
+                >
+                  No thanks, just show me the menu
+                </button>
+              </form>
+            </div>
           )}
         </div>
       </div>

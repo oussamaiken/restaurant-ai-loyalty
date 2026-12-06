@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
+import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { Customer, Feedback, MenuItem, Reward } from '@/types/database';
 
@@ -36,6 +37,7 @@ export default async function AdminPage() {
         userEmail={ctx.userEmail}
         initialRestaurant={null}
         initialMenuItems={[]}
+        initialWheelPrizes={[]}
         initialMetrics={{
           totalScans: 0,
           leadsCaptured: 0,
@@ -59,6 +61,7 @@ export default async function AdminPage() {
 
   const [
     { data: menuItems },
+    wheelPrizes,
     { count: totalScans },
     { data: customers },
     { data: rewards },
@@ -70,6 +73,7 @@ export default async function AdminPage() {
       .eq('restaurant_id', restaurantId)
       .order('category', { ascending: true })
       .order('name', { ascending: true }),
+    ensureDefaultWheelPrizes(admin, restaurantId),
     admin
       .from('qr_scans')
       .select('id', { count: 'exact', head: true })
@@ -133,6 +137,7 @@ export default async function AdminPage() {
       userEmail={ctx.userEmail}
       initialRestaurant={ctx.restaurant}
       initialMenuItems={(menuItems as MenuItem[]) ?? []}
+      initialWheelPrizes={wheelPrizes}
       initialMetrics={{
         totalScans: totalScans ?? 0,
         leadsCaptured: customerRows.length,

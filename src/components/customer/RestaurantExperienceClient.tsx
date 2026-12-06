@@ -7,11 +7,12 @@ import { LeadCaptureModal } from './LeadCaptureModal';
 import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { MenuItem, PublicRestaurant } from '@/types/database';
+import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
   restaurant: PublicRestaurant;
   menuItems: MenuItem[];
+  wheelPrizes: WheelPrize[];
   tableNumber: string | null;
   referralCode: string | null;
 }
@@ -19,6 +20,7 @@ interface RestaurantExperienceClientProps {
 export function RestaurantExperienceClient({
   restaurant,
   menuItems,
+  wheelPrizes,
   tableNumber,
   referralCode,
 }: RestaurantExperienceClientProps) {
@@ -159,9 +161,13 @@ export function RestaurantExperienceClient({
                 <Gift className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-bold">{restaurant.welcome_offer_text}</p>
+                <p className="text-sm font-bold">
+                  {restaurant.gamification_enabled && wheelPrizes.length > 0
+                    ? 'Spin the Wheel for an Instant Gift!'
+                    : restaurant.welcome_offer_text}
+                </p>
                 <p className="text-xs text-stone-300">
-                  Instant SMS &amp; Email code · Takes 15 seconds
+                  Instant Email pass &amp; promo code · Takes 15 seconds
                 </p>
               </div>
             </div>
@@ -206,6 +212,7 @@ export function RestaurantExperienceClient({
       {/* Lead Capture Modal */}
       <LeadCaptureModal
         restaurant={restaurant}
+        wheelPrizes={wheelPrizes}
         tableNumber={tableNumber}
         referralCode={referralCode}
         isOpen={modalOpen}

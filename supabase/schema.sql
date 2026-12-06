@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   timezone TEXT NOT NULL DEFAULT 'America/New_York',
   currency TEXT NOT NULL DEFAULT 'USD',
   logo_url TEXT NOT NULL DEFAULT '',
+  gamification_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   owner_email TEXT NOT NULL DEFAULT '',
   brand_primary_color TEXT NOT NULL DEFAULT '#D97706',
   brand_accent_color TEXT NOT NULL DEFAULT '#111827',
@@ -162,6 +163,26 @@ CREATE TABLE IF NOT EXISTS public.qr_scans (
 CREATE INDEX IF NOT EXISTS idx_qr_scans_restaurant_id ON public.qr_scans(restaurant_id, scanned_at DESC);
 
 -- ------------------------------------------------------------------------------
+-- 8. WHEEL PRIZES (Gamified Spin-the-Wheel Welcome Offers)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.wheel_prizes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '#F59E0B',
+  probability_weight INTEGER NOT NULL DEFAULT 25 CHECK (probability_weight >= 1),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_wheel_prizes_restaurant_order
+  ON public.wheel_prizes(restaurant_id, sort_order, created_at);
+CREATE INDEX IF NOT EXISTS idx_wheel_prizes_active
+  ON public.wheel_prizes(restaurant_id, is_active)
+  WHERE is_active = TRUE;
+
+-- ------------------------------------------------------------------------------
 -- UPDATED_AT TRIGGER FOR RESTAURANTS
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.set_updated_at()
@@ -298,7 +319,8 @@ SELECT
   brand_primary_color,
   brand_accent_color,
   currency,
-  logo_url
+  logo_url,
+  gamification_enabled
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
@@ -321,6 +343,7 @@ ALTER TABLE public.rewards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qr_scans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wheel_prizes ENABLE ROW LEVEL SECURITY;
 
 -- RESTAURANTS: Owners have full CRUD on their own restaurants
 DROP POLICY IF EXISTS "owners_select_own_restaurants" ON public.restaurants;
@@ -447,5 +470,29 @@ CREATE POLICY "owners_read_qr_scans"
     EXISTS (
       SELECT 1 FROM public.restaurants r
       WHERE r.id = qr_scans.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- WHEEL PRIZES: Public can read active prizes; owners have full CRUD
+DROP POLICY IF EXISTS "public_read_active_wheel_prizes" ON public.wheel_prizes;
+CREATE POLICY "public_read_active_wheel_prizes"
+  ON public.wheel_prizes FOR SELECT
+  TO anon, authenticated
+  USING (is_active = TRUE);
+
+DROP POLICY IF EXISTS "owners_manage_wheel_prizes" ON public.wheel_prizes;
+CREATE POLICY "owners_manage_wheel_prizes"
+  ON public.wheel_prizes FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = wheel_prizes.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = wheel_prizes.restaurant_id AND r.owner_id = auth.uid()
     )
   );

@@ -13,6 +13,7 @@ export type Restaurant = {
   timezone: string;
   currency: string;
   logo_url: string;
+  gamification_enabled: boolean;
   owner_email: string;
   brand_primary_color: string;
   brand_accent_color: string;
@@ -32,6 +33,7 @@ export type PublicRestaurant = Pick<
   | 'timezone'
   | 'currency'
   | 'logo_url'
+  | 'gamification_enabled'
   | 'brand_primary_color'
   | 'brand_accent_color'
 >;
@@ -114,6 +116,17 @@ export type QrScan = {
   scanned_at: string;
 };
 
+export type WheelPrize = {
+  id: string;
+  restaurant_id: string;
+  label: string;
+  color: string;
+  probability_weight: number;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -132,6 +145,7 @@ export type Database = {
           timezone?: string;
           currency?: string;
           logo_url?: string;
+          gamification_enabled?: boolean;
           owner_email?: string;
           brand_primary_color?: string;
           brand_accent_color?: string;
@@ -151,6 +165,7 @@ export type Database = {
           timezone: string;
           currency: string;
           logo_url: string;
+          gamification_enabled: boolean;
           owner_email: string;
           brand_primary_color: string;
           brand_accent_color: string;
@@ -367,6 +382,38 @@ export type Database = {
           scanned_at: string;
         }>;
         Relationships: [];
+      };
+      wheel_prizes: {
+        Row: WheelPrize;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          label: string;
+          color?: string;
+          probability_weight?: number;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          label: string;
+          color: string;
+          probability_weight: number;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'wheel_prizes_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
       };
     };
     Views: {

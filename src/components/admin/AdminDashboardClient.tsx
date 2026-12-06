@@ -10,6 +10,7 @@ import {
   Settings,
   LogOut,
   Sparkles,
+  Disc,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -21,15 +22,17 @@ import { MenuManager } from './MenuManager';
 import { CrmTable, type CrmCustomerRow } from './CrmTable';
 import { QrGenerator } from './QrGenerator';
 import { SettingsForm } from './SettingsForm';
+import { WheelManager } from './WheelManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { MenuItem, Restaurant } from '@/types/database';
+import type { MenuItem, Restaurant, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'menu' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 interface AdminDashboardClientProps {
   userEmail: string;
   initialRestaurant: Restaurant | null;
   initialMenuItems: MenuItem[];
+  initialWheelPrizes: WheelPrize[];
   initialMetrics: AnalyticsMetrics;
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
@@ -41,6 +44,7 @@ export function AdminDashboardClient({
   userEmail,
   initialRestaurant,
   initialMenuItems,
+  initialWheelPrizes,
   initialMetrics,
   initialCustomers,
   initialNegativeAlerts,
@@ -94,6 +98,7 @@ export function AdminDashboardClient({
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
     { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
     { id: 'menu', label: 'Menu Manager', icon: UtensilsCrossed },
+    { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
     { id: 'crm', label: 'CRM & Feedback', icon: Users },
     { id: 'qr', label: 'QR Generator', icon: QrCode },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -178,6 +183,15 @@ export function AdminDashboardClient({
             currency={restaurant.currency || 'USD'}
             onCurrencyChange={(nextCurrency) =>
               setRestaurant((prev) => (prev ? { ...prev, currency: nextCurrency } : prev))
+            }
+          />
+        )}
+        {activeTab === 'wheel' && (
+          <WheelManager
+            restaurant={restaurant}
+            initialPrizes={initialWheelPrizes}
+            onGamificationChange={(enabled) =>
+              setRestaurant((prev) => (prev ? { ...prev, gamification_enabled: enabled } : prev))
             }
           />
         )}
