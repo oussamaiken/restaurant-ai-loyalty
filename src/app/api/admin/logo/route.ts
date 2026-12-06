@@ -4,7 +4,7 @@ import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import type { Restaurant } from '@/types/database';
 
 const BUCKET_NAME = 'restaurant-logos';
-const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB
 const ALLOWED_MIME_TYPES: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -25,6 +25,8 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get('file');
+    const rawKind = String(formData.get('kind') || 'logo').toLowerCase();
+    const kind = rawKind === 'cover' ? 'cover' : rawKind === 'menu' ? 'menu' : 'logo';
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'Please choose an image file to upload' }, { status: 400 });
@@ -40,14 +42,13 @@ export async function POST(request: NextRequest) {
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
-        { error: 'Image must be 2 MB or smaller.' },
+        { error: 'Image must be 4 MB or smaller.' },
         { status: 400 }
       );
     }
 
     const admin = createAdminClient();
 
-    // Ensure the public Storage bucket exists
     const { data: bucket } = await admin.storage.getBucket(BUCKET_NAME);
     if (!bucket) {
       const { error: createBucketError } = await admin.storage.createBucket(BUCKET_NAME, {
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const filePath = `${ctx.restaurant.id}/logo-${Date.now()}.${ext}`;
+    const filePath = `${ctx.restaurant.id}/${kind}-${Date.now()}.${ext}`;
 
     const { error: uploadError } = await admin.storage
       .from(BUCKET_NAME)
@@ -86,9 +87,16 @@ export async function POST(request: NextRequest) {
       data: { publicUrl },
     } = admin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
 
+    if (kind === 'menu') {
+      return NextResponse.json({ image_url: publicUrl });
+    }
+
+    const updateFields =
+      kind === 'cover' ? { cover_image_url: publicUrl } : { logo_url: publicUrl };
+
     const { data: updatedRestaurant, error: updateError } = await admin
       .from('restaurants')
-      .update({ logo_url: publicUrl })
+      .update(updateFields)
       .eq('id', ctx.restaurant.id)
       .eq('owner_id', ctx.userId)
       .select('*')
@@ -102,7 +110,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      logo_url: publicUrl,
+      logo_url: kind === 'logo' ? publicUrl : updatedRestaurant.logo_url,
+      cover_image_url: kind === 'cover' ? publicUrl : updatedRestaurant.cover_image_url,
       restaurant: updatedRestaurant,
     });
   } catch (err) {
@@ -111,7 +120,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const ctx = await getAuthenticatedOwnerContext();
   if (!ctx) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -120,17 +129,20 @@ export async function DELETE() {
     return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
   }
 
+  const kind = request.nextUrl.searchParams.get('kind') === 'cover' ? 'cover' : 'logo';
+  const updateFields = kind === 'cover' ? { cover_image_url: '' } : { logo_url: '' };
+
   const admin = createAdminClient();
   const { data: updatedRestaurant, error } = await admin
     .from('restaurants')
-    .update({ logo_url: '' })
+    .update(updateFields)
     .eq('id', ctx.restaurant.id)
     .eq('owner_id', ctx.userId)
     .select('*')
     .single<Restaurant>();
 
   if (error || !updatedRestaurant) {
-    return NextResponse.json({ error: 'Failed to remove profile image' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to remove image' }, { status: 500 });
   }
 
   return NextResponse.json({ restaurant: updatedRestaurant });

@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TablePulse AI — Restaurant Loyalty & AI Menu Concierge',
+  title: 'TablePulse AI — AI Guest Retention & Loyalty Platform for Restaurants',
   description:
-    'Scan-to-claim table rewards, Gemini-powered allergen-aware menu assistant, staff redemption, and automated lifecycle marketing.',
+    'Turn every table QR scan into a spin-the-wheel welcome gift, allergen-aware AI menu concierge, Google review booster, and repeat VIP guest.',
 };
 
 export const viewport: Viewport = {
@@ -16,7 +16,17 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-      <body className="min-h-full bg-stone-50 text-stone-900 font-sans antialiased">{children}</body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        />
+      </head>
+      <body className="min-h-full bg-[#FAF8F5] text-stone-900 font-sans antialiased">
+        {children}
+      </body>
     </html>
   );
 }

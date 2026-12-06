@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   timezone TEXT NOT NULL DEFAULT 'America/New_York',
   currency TEXT NOT NULL DEFAULT 'USD',
   logo_url TEXT NOT NULL DEFAULT '',
+  cover_image_url TEXT NOT NULL DEFAULT '',
   gamification_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   instagram_url TEXT NOT NULL DEFAULT '',
   facebook_url TEXT NOT NULL DEFAULT '',
@@ -49,6 +50,7 @@ CREATE TABLE IF NOT EXISTS public.menu_items (
   ingredients TEXT NOT NULL DEFAULT '',
   allergens TEXT[] NOT NULL DEFAULT '{}',
   dietary_tags TEXT[] NOT NULL DEFAULT '{}',
+  image_url TEXT NOT NULL DEFAULT '',
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -328,7 +330,8 @@ SELECT
   gamification_enabled,
   instagram_url,
   facebook_url,
-  tiktok_url
+  tiktok_url,
+  cover_image_url
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

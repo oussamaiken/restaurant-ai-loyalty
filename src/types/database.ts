@@ -13,6 +13,7 @@ export type Restaurant = {
   timezone: string;
   currency: string;
   logo_url: string;
+  cover_image_url: string;
   gamification_enabled: boolean;
   instagram_url: string;
   facebook_url: string;
@@ -36,6 +37,7 @@ export type PublicRestaurant = Pick<
   | 'timezone'
   | 'currency'
   | 'logo_url'
+  | 'cover_image_url'
   | 'gamification_enabled'
   | 'instagram_url'
   | 'facebook_url'
@@ -54,6 +56,7 @@ export type MenuItem = {
   ingredients: string;
   allergens: string[];
   dietary_tags: string[];
+  image_url: string;
   is_available: boolean;
   created_at: string;
 };
@@ -153,6 +156,7 @@ export type Database = {
           timezone?: string;
           currency?: string;
           logo_url?: string;
+          cover_image_url?: string;
           gamification_enabled?: boolean;
           instagram_url?: string;
           facebook_url?: string;
@@ -176,6 +180,7 @@ export type Database = {
           timezone: string;
           currency: string;
           logo_url: string;
+          cover_image_url: string;
           gamification_enabled: boolean;
           instagram_url: string;
           facebook_url: string;
@@ -202,6 +207,7 @@ export type Database = {
           ingredients?: string;
           allergens?: string[];
           dietary_tags?: string[];
+          image_url?: string;
           is_available?: boolean;
           created_at?: string;
         };
@@ -215,6 +221,7 @@ export type Database = {
           ingredients: string;
           allergens: string[];
           dietary_tags: string[];
+          image_url: string;
           is_available: boolean;
           created_at: string;
         }>;

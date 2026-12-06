@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Search, AlertTriangle, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { formatPrice } from '@/lib/currency';
+import { DishThumbnail } from '@/components/DishThumbnail';
 import type { MenuItem } from '@/types/database';
 
 interface MenuBrowserProps {
@@ -148,29 +149,40 @@ export function MenuBrowser({ menuItems, currency, primaryColor, onAskAboutDish 
                 {items.map((item) => (
                   <article
                     key={item.id}
-                    className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs transition hover:border-stone-300"
+                    className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs transition hover:border-stone-300 hover:shadow-sm"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <h4 className="text-base font-bold text-stone-900">{item.name}</h4>
-                      <span className="shrink-0 font-mono text-sm font-bold text-stone-900">
-                        {formatPrice(item.price, currency)}
-                      </span>
+                    <div className="flex items-start justify-between gap-3.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h4 className="text-base font-extrabold text-stone-900">{item.name}</h4>
+                          <span className="shrink-0 font-mono text-sm font-extrabold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-lg">
+                            {formatPrice(item.price, currency)}
+                          </span>
+                        </div>
+
+                        {item.description && (
+                          <p className="mt-1.5 text-sm text-stone-600 leading-relaxed">
+                            {item.description}
+                          </p>
+                        )}
+
+                        {item.ingredients && (
+                          <p className="mt-1.5 text-xs text-stone-500">
+                            <span className="font-semibold text-stone-600">Ingredients:</span>{' '}
+                            {item.ingredients}
+                          </p>
+                        )}
+                      </div>
+
+                      <DishThumbnail
+                        name={item.name}
+                        imageUrl={item.image_url}
+                        sizeClass="h-22 w-22 sm:h-24 sm:w-24"
+                        roundedClass="rounded-2xl"
+                      />
                     </div>
 
-                    {item.description && (
-                      <p className="mt-1 text-sm text-stone-600 leading-relaxed">
-                        {item.description}
-                      </p>
-                    )}
-
-                    {item.ingredients && (
-                      <p className="mt-1.5 text-xs text-stone-500">
-                        <span className="font-semibold text-stone-600">Ingredients:</span>{' '}
-                        {item.ingredients}
-                      </p>
-                    )}
-
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
                       <div className="flex flex-wrap gap-1.5">
                         {item.dietary_tags?.map((tag) => (
                           <span

@@ -12,6 +12,7 @@ const menuItemInputSchema = z.object({
   ingredients: z.string().trim().max(1000).optional().default(''),
   allergens: z.array(z.string().trim().min(1)).optional().default([]),
   dietary_tags: z.array(z.string().trim().min(1)).optional().default([]),
+  image_url: z.string().trim().max(1000).optional().default(''),
   is_available: z.boolean().optional().default(true),
 });
 

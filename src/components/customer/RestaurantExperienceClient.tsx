@@ -118,59 +118,89 @@ export function RestaurantExperienceClient({
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 pb-12">
-      {/* Top Restaurant Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <RestaurantAvatar
-              name={restaurant.name}
-              logoUrl={restaurant.logo_url}
-              primaryColor={primaryColor}
-              sizeClass="h-9 w-9"
+    <div className="min-h-screen bg-[#FAF8F5] pb-12">
+      {/* Wolt-style Cover Banner + Overlapping Circular Logo Header */}
+      <div className="bg-white border-b border-stone-200">
+        <div
+          className="relative h-36 sm:h-48 w-full overflow-hidden"
+          style={{
+            background: `linear-gradient(135deg, ${primaryColor} 0%, ${accentColor} 100%)`,
+          }}
+        >
+          {restaurant.cover_image_url && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={restaurant.cover_image_url}
+              alt={`${restaurant.name} cover`}
+              className="h-full w-full object-cover"
             />
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-extrabold tracking-tight text-stone-900">
-                {restaurant.name}
-              </h1>
-              <p className="text-xs text-stone-500">
-                {tableNumber ? `Table ${tableNumber} · ` : ''}AI Menu &amp; VIP Loyalty
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {customerToken ? (
-              <Link
-                href={`/pass/${customerToken}`}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
-                style={{ backgroundColor: accentColor }}
-              >
-                <Ticket className="h-3.5 w-3.5" />
-                My Digital Pass
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
-                style={{ backgroundColor: primaryColor }}
-              >
-                <Gift className="h-3.5 w-3.5" />
-                Claim Free Offer
-              </button>
-            )}
-          </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+          {tableNumber && (
+            <span className="absolute left-4 top-4 rounded-full bg-black/50 backdrop-blur-xs px-3 py-1 text-xs font-bold text-white">
+              Table {tableNumber}
+            </span>
+          )}
         </div>
 
-        {/* Mobile Tab Switcher */}
-        <div className="mx-auto grid max-w-6xl grid-cols-2 border-t border-stone-100 lg:hidden">
+        <div className="mx-auto max-w-6xl px-4 pb-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex items-end gap-3.5 min-w-0">
+              <div className="-mt-10 relative z-10 rounded-full ring-4 ring-white shadow-lg bg-white">
+                <RestaurantAvatar
+                  name={restaurant.name}
+                  logoUrl={restaurant.logo_url}
+                  primaryColor={primaryColor}
+                  sizeClass="h-20 w-20"
+                  textClass="text-2xl"
+                  roundedClass="rounded-full"
+                />
+              </div>
+              <div className="pb-1 min-w-0">
+                <h1 className="truncate text-xl sm:text-2xl font-extrabold tracking-tight text-stone-900">
+                  {restaurant.name}
+                </h1>
+                <p className="text-xs text-stone-500">
+                  AI Menu Concierge &amp; VIP Loyalty Rewards
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 pb-1">
+              {customerToken ? (
+                <Link
+                  href={`/pass/${customerToken}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <Ticket className="h-3.5 w-3.5" />
+                  My Digital Pass
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  Claim Free Offer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Sticky Mobile Tab Switcher */}
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-md lg:hidden">
+        <div className="mx-auto grid max-w-6xl grid-cols-2">
           <button
             type="button"
             onClick={() => setMobileTab('chat')}
-            className={`flex items-center justify-center gap-2 py-2.5 text-xs font-bold border-b-2 transition ${
+            className={`flex items-center justify-center gap-2 py-3 text-xs font-bold border-b-2 transition ${
               mobileTab === 'chat'
-                ? 'border-amber-600 text-stone-900 bg-amber-50/40'
+                ? 'border-orange-600 text-stone-900 bg-orange-50/40'
                 : 'border-transparent text-stone-500'
             }`}
           >
@@ -180,9 +210,9 @@ export function RestaurantExperienceClient({
           <button
             type="button"
             onClick={() => setMobileTab('menu')}
-            className={`flex items-center justify-center gap-2 py-2.5 text-xs font-bold border-b-2 transition ${
+            className={`flex items-center justify-center gap-2 py-3 text-xs font-bold border-b-2 transition ${
               mobileTab === 'menu'
-                ? 'border-amber-600 text-stone-900 bg-amber-50/40'
+                ? 'border-orange-600 text-stone-900 bg-orange-50/40'
                 : 'border-transparent text-stone-500'
             }`}
           >
@@ -263,6 +293,8 @@ export function RestaurantExperienceClient({
               <AiMenuChat
                 restaurantSlug={restaurant.slug}
                 restaurantName={restaurant.name}
+                menuItems={menuItems}
+                currency={restaurant.currency || 'USD'}
                 primaryColor={primaryColor}
                 customerToken={customerToken}
                 pendingPrompt={pendingPrompt}

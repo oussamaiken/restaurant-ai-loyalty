@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Send, Bot, User, Sparkles, Loader2 } from 'lucide-react';
+import { formatPrice } from '@/lib/currency';
+import { DishThumbnail } from '@/components/DishThumbnail';
+import type { MenuItem } from '@/types/database';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -18,6 +21,8 @@ const SUGGESTED_PROMPTS = [
 interface AiMenuChatProps {
   restaurantSlug: string;
   restaurantName: string;
+  menuItems: MenuItem[];
+  currency: string;
   primaryColor: string;
   customerToken: string | null;
   pendingPrompt: string | null;
@@ -27,6 +32,8 @@ interface AiMenuChatProps {
 export function AiMenuChat({
   restaurantSlug,
   restaurantName,
+  menuItems,
+  currency,
   primaryColor,
   customerToken,
   pendingPrompt,
@@ -44,6 +51,26 @@ export function AiMenuChat({
     typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `sess-${Date.now()}`
   );
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const searchableItems = useMemo(
+    () =>
+      [...menuItems]
+        .filter((m) => m.name.trim().length >= 3)
+        .sort((a, b) => b.name.length - a.name.length),
+    [menuItems]
+  );
+
+  function getMentionedDishes(text: string): MenuItem[] {
+    const lower = text.toLowerCase();
+    const matched: MenuItem[] = [];
+    for (const item of searchableItems) {
+      if (lower.includes(item.name.toLowerCase())) {
+        matched.push(item);
+        if (matched.length >= 3) break;
+      }
+    }
+    return matched;
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -130,30 +157,56 @@ export function AiMenuChat({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-stone-50/50">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FAF8F5]">
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
+          const recommendedDishes =
+            !isUser && idx > 0 ? getMentionedDishes(msg.message) : [];
+
           return (
-            <div
-              key={idx}
-              className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}
-            >
-              <div
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  isUser ? 'bg-stone-800 text-white' : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {isUser ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
+            <div key={idx} className="space-y-2">
+              <div className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}>
+                <div
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                    isUser ? 'bg-stone-800 text-white' : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {isUser ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
+                </div>
+                <div
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                    isUser
+                      ? 'bg-stone-900 text-white rounded-tr-xs'
+                      : 'bg-white text-stone-800 border border-stone-200 rounded-tl-xs shadow-2xs'
+                  }`}
+                >
+                  {msg.message}
+                </div>
               </div>
-              <div
-                className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                  isUser
-                    ? 'bg-stone-900 text-white rounded-tr-xs'
-                    : 'bg-white text-stone-800 border border-stone-200 rounded-tl-xs shadow-2xs'
-                }`}
-              >
-                {msg.message}
-              </div>
+
+              {recommendedDishes.length > 0 && (
+                <div className="ml-9 flex gap-2 overflow-x-auto pb-1">
+                  {recommendedDishes.map((dish) => (
+                    <div
+                      key={dish.id}
+                      className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2 shadow-2xs shrink-0 max-w-[220px]"
+                    >
+                      <DishThumbnail
+                        name={dish.name}
+                        imageUrl={dish.image_url}
+                        sizeClass="h-11 w-11"
+                        roundedClass="rounded-lg"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-stone-900">{dish.name}</p>
+                        <p className="font-mono text-[11px] font-bold text-orange-700">
+                          {formatPrice(dish.price, currency)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}

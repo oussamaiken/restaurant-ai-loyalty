@@ -16,6 +16,8 @@ import { createClient } from '@/lib/supabase/client';
 import {
   AnalyticsOverview,
   type AnalyticsMetrics,
+  type DailyChartPoint,
+  type GuestActivityItem,
   type NegativeFeedbackAlert,
 } from './AnalyticsOverview';
 import { MenuManager } from './MenuManager';
@@ -34,6 +36,8 @@ interface AdminDashboardClientProps {
   initialMenuItems: MenuItem[];
   initialWheelPrizes: WheelPrize[];
   initialMetrics: AnalyticsMetrics;
+  initialDailyChart: DailyChartPoint[];
+  initialRecentActivity: GuestActivityItem[];
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
   appUrl: string;
@@ -46,6 +50,8 @@ export function AdminDashboardClient({
   initialMenuItems,
   initialWheelPrizes,
   initialMetrics,
+  initialDailyChart,
+  initialRecentActivity,
   initialCustomers,
   initialNegativeAlerts,
   appUrl,
@@ -199,6 +205,8 @@ export function AdminDashboardClient({
           <AnalyticsOverview
             restaurant={restaurant}
             metrics={metrics}
+            dailyChart={initialDailyChart}
+            recentActivity={initialRecentActivity}
             negativeAlerts={negativeAlerts}
             onSwitchTab={setActiveTab}
           />

@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { DishThumbnail } from '@/components/DishThumbnail';
 import type { MenuItem } from '@/types/database';
 
 interface MenuManagerProps {
@@ -62,6 +63,7 @@ function parseMenuImportText(rawText: string) {
             .split(/[;|]/)
             .map((s) => s.trim())
             .filter(Boolean),
+      image_url: String(item.image_url || ''),
       is_available: item.is_available !== false,
     }));
   }
@@ -95,6 +97,7 @@ function parseMenuImportText(rawText: string) {
         .split(/[;|]/)
         .map((s) => s.trim())
         .filter(Boolean),
+      image_url: get('image_url'),
       is_available: true,
     };
   });
@@ -111,14 +114,46 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
   const [ingredients, setIngredients] = useState('');
   const [allergensText, setAllergensText] = useState('');
   const [dietaryText, setDietaryText] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [isAvailable, setIsAvailable] = useState(true);
 
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingCurrency, setSavingCurrency] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  async function handleDishPhotoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setError(null);
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('kind', 'menu');
+
+      const res = await fetch('/api/admin/logo', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not upload dish photo');
+        return;
+      }
+      setImageUrl(data.image_url);
+      setStatusMsg('Dish photo uploaded — click Save / Add Dish to apply.');
+    } catch {
+      setError('Network error uploading dish photo');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function handleCurrencySelect(nextCurrency: string) {
     setError(null);
@@ -153,6 +188,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
     setIngredients('');
     setAllergensText('');
     setDietaryText('');
+    setImageUrl('');
     setIsAvailable(true);
   }
 
@@ -165,6 +201,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
     setIngredients(item.ingredients);
     setAllergensText(item.allergens.join(', '));
     setDietaryText(item.dietary_tags.join(', '));
+    setImageUrl(item.image_url || '');
     setIsAvailable(item.is_available);
     setError(null);
   }
@@ -190,6 +227,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
+      image_url: imageUrl.trim(),
       is_available: isAvailable,
     };
 
@@ -462,6 +500,53 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
             />
           </div>
 
+          <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-stone-200 bg-stone-50/70 p-3 flex flex-wrap items-center gap-3">
+            <DishThumbnail
+              name={name || 'Dish'}
+              imageUrl={imageUrl}
+              sizeClass="h-14 w-14"
+              roundedClass="rounded-xl"
+            />
+            <div className="flex-1 min-w-[200px] space-y-1.5">
+              <label className="block text-xs font-semibold text-stone-700">
+                Dish Food Photo (optional)
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition">
+                  {uploadingPhoto ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    disabled={uploadingPhoto}
+                    onChange={(e) => void handleDishPhotoUpload(e)}
+                    className="hidden"
+                  />
+                </label>
+                {imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    Clear
+                  </button>
+                )}
+                <input
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="Or paste photo URL (https://...)"
+                  className="flex-1 min-w-[180px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-1">
             {editingId && (
               <button
@@ -525,12 +610,22 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
                 items.map((item) => (
                   <tr key={item.id} className="hover:bg-stone-50/70">
                     <td className="px-4 py-3">
-                      <div className="font-bold text-stone-900">{item.name}</div>
-                      {item.ingredients && (
-                        <div className="text-[11px] text-stone-500 line-clamp-1">
-                          {item.ingredients}
+                      <div className="flex items-center gap-3">
+                        <DishThumbnail
+                          name={item.name}
+                          imageUrl={item.image_url}
+                          sizeClass="h-11 w-11"
+                          roundedClass="rounded-xl"
+                        />
+                        <div>
+                          <div className="font-bold text-stone-900">{item.name}</div>
+                          {item.ingredients && (
+                            <div className="text-[11px] text-stone-500 line-clamp-1">
+                              {item.ingredients}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-stone-700">{item.category}</td>
                     <td className="px-4 py-3 font-mono font-bold text-stone-900">

@@ -44,6 +44,7 @@ export function SettingsForm({
   const [timezone, setTimezone] = useState(restaurant?.timezone || 'America/New_York');
   const [currency, setCurrency] = useState(restaurant?.currency || 'USD');
   const [logoUrl, setLogoUrl] = useState(restaurant?.logo_url || '');
+  const [coverImageUrl, setCoverImageUrl] = useState(restaurant?.cover_image_url || '');
   const [instagramUrl, setInstagramUrl] = useState(restaurant?.instagram_url || '');
   const [facebookUrl, setFacebookUrl] = useState(restaurant?.facebook_url || '');
   const [tiktokUrl, setTiktokUrl] = useState(restaurant?.tiktok_url || '');
@@ -61,21 +62,27 @@ export function SettingsForm({
 
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  async function handleLogoUpload(e: ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(
+    e: ChangeEvent<HTMLInputElement>,
+    kind: 'logo' | 'cover'
+  ) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
     setError(null);
     setSavedNotice(false);
-    setUploadingLogo(true);
+    if (kind === 'cover') setUploadingCover(true);
+    else setUploadingLogo(true);
 
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('kind', kind);
 
       const res = await fetch('/api/admin/logo', {
         method: 'POST',
@@ -87,39 +94,48 @@ export function SettingsForm({
         return;
       }
 
-      setLogoUrl(data.logo_url);
+      if (kind === 'cover') {
+        setCoverImageUrl(data.cover_image_url);
+      } else {
+        setLogoUrl(data.logo_url);
+      }
       setSavedNotice(true);
       onSaved(data.restaurant);
     } catch {
       setError('Network error while uploading image');
     } finally {
-      setUploadingLogo(false);
+      if (kind === 'cover') setUploadingCover(false);
+      else setUploadingLogo(false);
     }
   }
 
-  async function handleRemoveLogo() {
+  async function handleRemoveImage(kind: 'logo' | 'cover') {
     setError(null);
     setSavedNotice(false);
     if (mode === 'create') {
-      setLogoUrl('');
+      if (kind === 'cover') setCoverImageUrl('');
+      else setLogoUrl('');
       return;
     }
 
-    setUploadingLogo(true);
+    if (kind === 'cover') setUploadingCover(true);
+    else setUploadingLogo(true);
     try {
-      const res = await fetch('/api/admin/logo', { method: 'DELETE' });
+      const res = await fetch(`/api/admin/logo?kind=${kind}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Failed to remove image');
         return;
       }
-      setLogoUrl('');
+      if (kind === 'cover') setCoverImageUrl('');
+      else setLogoUrl('');
       setSavedNotice(true);
       onSaved(data.restaurant);
     } catch {
       setError('Network error while removing image');
     } finally {
-      setUploadingLogo(false);
+      if (kind === 'cover') setUploadingCover(false);
+      else setUploadingLogo(false);
     }
   }
 
@@ -154,6 +170,7 @@ export function SettingsForm({
           timezone,
           currency,
           logo_url: logoUrl,
+          cover_image_url: coverImageUrl,
           instagram_url: normalizeSocialUrl(instagramUrl, 'instagram'),
           facebook_url: normalizeSocialUrl(facebookUrl, 'facebook'),
           tiktok_url: normalizeSocialUrl(tiktokUrl, 'tiktok'),
@@ -230,11 +247,11 @@ export function SettingsForm({
                   <Upload className="h-3.5 w-3.5" />
                 )}
                 {uploadingLogo ? 'Uploading...' : 'Upload Image'}
-                <input
+                  <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
                   disabled={uploadingLogo}
-                  onChange={(e) => void handleLogoUpload(e)}
+                  onChange={(e) => void handleImageUpload(e, 'logo')}
                   className="hidden"
                 />
               </label>
@@ -243,7 +260,7 @@ export function SettingsForm({
               <button
                 type="button"
                 disabled={uploadingLogo}
-                onClick={() => void handleRemoveLogo()}
+                onClick={() => void handleRemoveImage('logo')}
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -259,6 +276,73 @@ export function SettingsForm({
             />
           </div>
         </div>
+      </div>
+
+      {/* Restaurant Cover Banner */}
+      <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-stone-800">
+              Restaurant Cover Banner (Wolt-style Hero Header)
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Wide banner photo displayed behind your circular logo at the top of your guest menu (PNG/JPG/WebP, max 4 MB).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {mode === 'edit' && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition">
+                {uploadingCover ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {uploadingCover ? 'Uploading...' : 'Upload Cover'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={uploadingCover}
+                  onChange={(e) => void handleImageUpload(e, 'cover')}
+                  className="hidden"
+                />
+              </label>
+            )}
+            {coverImageUrl && (
+              <button
+                type="button"
+                disabled={uploadingCover}
+                onClick={() => void handleRemoveImage('cover')}
+                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="h-28 w-full overflow-hidden rounded-2xl border border-stone-200 bg-gradient-to-r from-amber-600 via-orange-600 to-stone-900">
+          {coverImageUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={coverImageUrl}
+              alt={`${name || 'Restaurant'} cover banner`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-xs font-semibold text-white/85">
+              Default warm hospitality gradient banner (upload an appetizing photo above)
+            </div>
+          )}
+        </div>
+
+        <input
+          type="url"
+          value={coverImageUrl}
+          onChange={(e) => setCoverImageUrl(e.target.value)}
+          placeholder="Or paste cover photo URL (https://...)"
+          className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
