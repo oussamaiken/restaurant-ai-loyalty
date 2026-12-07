@@ -169,22 +169,22 @@ export function StaffBookingsClient({
         </div>
       </header>
 
-      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-2 sm:px-6">
         {!authenticated || !restaurant ? (
-          <div className="mx-auto max-w-md pt-6">
+          <div className="mx-auto max-w-md pt-2">
             <div className="mb-4 flex items-center justify-center gap-2">
               <BrushBadge
                 variant="eyebrow"
                 brushClassName="text-[#EA580C]/15"
-                className="px-4 py-1"
-                contentClassName="gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
+                className="shrink-0 px-5 py-1.5"
+                contentClassName="gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 HOST STAND CHECK-IN
               </BrushBadge>
-              <SparkleDoodleBurst color="#F59E0B" className="scale-75" />
+              <SparkleDoodleBurst color="#F59E0B" className="h-8 w-8 shrink-0" />
             </div>
 
             <div className="relative rounded-3xl border border-stone-200 bg-white p-6 sm:p-8 shadow-sm">

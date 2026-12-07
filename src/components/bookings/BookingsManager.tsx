@@ -331,13 +331,13 @@ export function BookingsManager({
             <BrushBadge
               variant="eyebrow"
               brushClassName="text-[#EA580C]/15"
-              className="px-4 py-1"
-              contentClassName="gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
+              className="shrink-0 px-5 py-1.5"
+              contentClassName="gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
               {mode === 'staff' ? 'HOST STAND CHECK-IN' : 'BOOKED GUESTS & ARRIVALS'}
             </BrushBadge>
-            <SparkleDoodleBurst color="#F59E0B" className="hidden sm:inline-flex scale-75" />
+            <SparkleDoodleBurst color="#F59E0B" className="hidden sm:inline-block h-7 w-7 shrink-0" />
           </div>
           <h2 className="mt-2 font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
             Guests &amp;{' '}
