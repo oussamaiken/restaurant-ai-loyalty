@@ -321,6 +321,21 @@ export function AnalyticsOverview({
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
           <Link
+            href={`/staff/bookings?slug=${restaurant.slug}`}
+            target="_blank"
+            className="group transition-transform hover:-translate-y-0.5"
+          >
+            <BrushBadge
+              variant="tag"
+              brushClassName="text-[#F59E0B] group-hover:text-[#FBBF24] transition-colors"
+              className="px-5 py-2.5"
+              contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-[#18181B] whitespace-nowrap"
+            >
+              Host Check-In View (PIN: {restaurant.staff_pin})
+              <ExternalLink className="h-3.5 w-3.5" />
+            </BrushBadge>
+          </Link>
+          <Link
             href={`/staff/${restaurant.slug}`}
             target="_blank"
             className="group transition-transform hover:-translate-y-0.5"

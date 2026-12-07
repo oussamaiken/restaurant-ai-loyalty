@@ -1,6 +1,27 @@
 export type RewardType = 'welcome' | 'birthday' | 'referral';
 export type RewardStatus = 'active' | 'redeemed' | 'expired';
 export type ChatRole = 'user' | 'assistant' | 'system';
+export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelled' | 'no_show';
+
+export type Booking = {
+  id: string;
+  restaurant_id: string;
+  customer_id: string | null;
+  reference_code: string;
+  guest_name: string;
+  guest_phone: string;
+  guest_email: string;
+  booking_date: string;
+  time_slot: string;
+  party_size: number;
+  service_or_table: string;
+  notes: string;
+  is_vip: boolean;
+  status: BookingStatus;
+  checked_in_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Restaurant = {
   id: string;
@@ -489,6 +510,56 @@ export type Database = {
           updated_at: string;
         }>;
         Relationships: [];
+      };
+      bookings: {
+        Row: Booking;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          customer_id?: string | null;
+          reference_code: string;
+          guest_name: string;
+          guest_phone?: string;
+          guest_email?: string;
+          booking_date?: string;
+          time_slot: string;
+          party_size?: number;
+          service_or_table?: string;
+          notes?: string;
+          is_vip?: boolean;
+          status?: BookingStatus;
+          checked_in_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          customer_id: string | null;
+          reference_code: string;
+          guest_name: string;
+          guest_phone: string;
+          guest_email: string;
+          booking_date: string;
+          time_slot: string;
+          party_size: number;
+          service_or_table: string;
+          notes: string;
+          is_vip: boolean;
+          status: BookingStatus;
+          checked_in_at: string | null;
+          created_at: string;
+          updated_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'bookings_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
       };
     };
     Views: {

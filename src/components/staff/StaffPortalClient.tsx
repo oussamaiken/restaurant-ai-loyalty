@@ -257,21 +257,29 @@ export function StaffPortalClient({
             </div>
           </div>
 
-          {authenticated ? (
-            <button
-              type="button"
-              onClick={() => void handleLock()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+          <div className="flex items-center gap-2">
+            <a
+              href={`/staff/bookings?slug=${encodeURIComponent(restaurant.slug)}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EA580C]/30 bg-[#EA580C]/10 px-3 py-2 text-xs font-bold text-[#EA580C] hover:bg-[#EA580C]/15 transition"
             >
-              <Lock className="h-3.5 w-3.5" />
-              Lock
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-              <Lock className="h-3 w-3" />
-              Locked
-            </span>
-          )}
+              Bookings Check-In
+            </a>
+            {authenticated ? (
+              <button
+                type="button"
+                onClick={() => void handleLock()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Lock
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                <Lock className="h-3 w-3" />
+                Locked
+              </span>
+            )}
+          </div>
         </header>
 
         {/* PIN Gate */}

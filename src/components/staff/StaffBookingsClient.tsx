@@ -1,0 +1,293 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { CalendarCheck, Gift, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { BrushBadge } from '@/components/BrushBadge';
+import { BrushDivider } from '@/components/BrushDivider';
+import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
+import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { BookingsManager } from '@/components/bookings/BookingsManager';
+import type { Booking, Restaurant } from '@/types/database';
+
+type StaffBookingRestaurant = Pick<
+  Restaurant,
+  'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
+>;
+
+interface StaffBookingsClientProps {
+  initialRestaurant: StaffBookingRestaurant | null;
+  initialAuthenticated: boolean;
+  initialBookings: Booking[];
+  initialTableAvailable: boolean;
+}
+
+export function StaffBookingsClient({
+  initialRestaurant,
+  initialAuthenticated,
+  initialBookings,
+  initialTableAvailable,
+}: StaffBookingsClientProps) {
+  const [restaurant, setRestaurant] = useState<StaffBookingRestaurant | null>(initialRestaurant);
+  const [authenticated, setAuthenticated] = useState(initialAuthenticated);
+  const [bookings, setBookings] = useState<Booking[]>(initialBookings);
+  const [tableAvailable, setTableAvailable] = useState(initialTableAvailable);
+
+  const [slugInput, setSlugInput] = useState(initialRestaurant?.slug ?? '');
+  const [pin, setPin] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [pinError, setPinError] = useState('');
+
+  async function handleUnlock(e: React.FormEvent) {
+    e.preventDefault();
+    const targetSlug = (restaurant?.slug || slugInput).trim();
+    if (!targetSlug) {
+      setPinError('Please enter your business venue slug.');
+      return;
+    }
+
+    setVerifying(true);
+    setPinError('');
+
+    try {
+      const verifyRes = await fetch('/api/staff/verify-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: targetSlug,
+          pin: pin.trim(),
+        }),
+      });
+      const verifyData = (await verifyRes.json().catch(() => ({}))) as { error?: string };
+
+      if (!verifyRes.ok) {
+        setPinError(verifyData.error || 'Invalid Staff PIN. Check your Owner Dashboard.');
+        return;
+      }
+
+      const bookingsRes = await fetch(
+        `/api/staff/bookings?restaurantSlug=${encodeURIComponent(targetSlug)}`
+      );
+      const bookingsData = (await bookingsRes.json().catch(() => ({}))) as {
+        restaurant?: StaffBookingRestaurant;
+        bookings?: Booking[];
+        tableAvailable?: boolean;
+        error?: string;
+      };
+
+      if (!bookingsRes.ok) {
+        setPinError(bookingsData.error || 'Could not load host stand bookings.');
+        return;
+      }
+
+      if (bookingsData.restaurant) {
+        setRestaurant(bookingsData.restaurant);
+        setSlugInput(bookingsData.restaurant.slug);
+      }
+      setBookings(bookingsData.bookings ?? []);
+      setTableAvailable(bookingsData.tableAvailable ?? true);
+      setAuthenticated(true);
+      setPin('');
+    } catch {
+      setPinError('Network error verifying Staff PIN. Please try again.');
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  async function handleLockStand() {
+    if (restaurant?.slug) {
+      await fetch(`/api/staff/verify-pin?restaurantSlug=${encodeURIComponent(restaurant.slug)}`, {
+        method: 'DELETE',
+      }).catch(() => undefined);
+    }
+    setAuthenticated(false);
+    setPin('');
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
+      {/* Editorial Charcoal Brand Header */}
+      <header className="bg-[#18181B] text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3.5">
+            <Link href="/" className="shrink-0">
+              <VisitLoopLogo tone="on-dark" subtitle="Host Check-In" />
+            </Link>
+
+            {restaurant && (
+              <>
+                <span className="hidden h-7 w-px bg-white/15 sm:block" aria-hidden="true" />
+                <div className="flex items-center gap-2.5">
+                  <RestaurantAvatar
+                    name={restaurant.name}
+                    logoUrl={restaurant.logo_url}
+                    primaryColor={restaurant.brand_primary_color}
+                    sizeClass="h-9 w-9"
+                  />
+                  <div>
+                    <p className="text-sm font-black leading-tight text-white">{restaurant.name}</p>
+                    <p className="text-[11px] font-medium text-stone-400">
+                      /{restaurant.slug} · Host Stand
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {restaurant && (
+              <Link
+                href={`/staff/${restaurant.slug}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
+              >
+                <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
+                Redemption Terminal
+              </Link>
+            )}
+
+            {authenticated && (
+              <button
+                type="button"
+                onClick={handleLockStand}
+                className="group transition-transform hover:-translate-y-0.5"
+              >
+                <BrushBadge
+                  variant="tag"
+                  brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                  className="px-4 py-2"
+                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  Lock Stand
+                </BrushBadge>
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
+
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6">
+        {!authenticated || !restaurant ? (
+          <div className="mx-auto max-w-md pt-6">
+            <div className="mb-4 flex items-center justify-center gap-2">
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C]/15"
+                className="px-4 py-1"
+                contentClassName="gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                HOST STAND CHECK-IN
+              </BrushBadge>
+              <SparkleDoodleBurst color="#F59E0B" className="scale-75" />
+            </div>
+
+            <div className="relative rounded-3xl border border-stone-200 bg-white p-6 sm:p-8 shadow-sm">
+              <CurvedHandArrow
+                color="#EA580C"
+                direction="down-right"
+                className="hidden sm:inline-flex absolute -left-14 top-8 scale-90"
+              />
+
+              <div className="text-center">
+                {restaurant ? (
+                  <div className="mx-auto mb-3 flex justify-center">
+                    <RestaurantAvatar
+                      name={restaurant.name}
+                      logoUrl={restaurant.logo_url}
+                      primaryColor={restaurant.brand_primary_color}
+                      sizeClass="h-14 w-14"
+                      textClass="text-xl"
+                      roundedClass="rounded-2xl"
+                    />
+                  </div>
+                ) : (
+                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#18181B] text-[#F59E0B]">
+                    <CalendarCheck className="h-7 w-7" />
+                  </div>
+                )}
+
+                <h1 className="font-display text-2xl font-black uppercase tracking-tight text-[#18181B]">
+                  {restaurant ? `${restaurant.name} Host Stand` : 'Host & Staff Check-In'}
+                </h1>
+                <p className="mt-1.5 text-xs text-stone-500">
+                  Enter your 4-digit Staff PIN to view today&apos;s booked guests, check in arrivals,
+                  and manage walk-ins.
+                </p>
+              </div>
+
+              <form onSubmit={handleUnlock} className="mt-6 space-y-4">
+                {!restaurant && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                      Venue Slug
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={slugInput}
+                      onChange={(e) => setSlugInput(e.target.value)}
+                      placeholder="e.g. madame"
+                      className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-stone-700">
+                    <span>4-Digit Staff PIN</span>
+                    <KeyRound className="h-3.5 w-3.5 text-[#EA580C]" />
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={8}
+                    required
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="••••"
+                    className="w-full rounded-2xl border border-stone-300 bg-[#FAF8F5] px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.5em] text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                {pinError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-700">
+                    {pinError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={verifying}
+                  className="w-full rounded-2xl bg-[#EA580C] py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
+                >
+                  {verifying ? 'Verifying PIN...' : 'Unlock Host Check-In View'}
+                </button>
+              </form>
+
+              <p className="mt-5 text-center text-[11px] text-stone-500">
+                Owners can view or change the 4-digit Staff PIN inside{' '}
+                <Link href="/admin" className="font-bold text-[#EA580C] hover:underline">
+                  Owner Dashboard
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        ) : (
+          <BookingsManager
+            restaurant={restaurant}
+            initialBookings={bookings}
+            tableAvailable={tableAvailable}
+            mode="staff"
+          />
+        )}
+      </main>
+    </div>
+  );
+}

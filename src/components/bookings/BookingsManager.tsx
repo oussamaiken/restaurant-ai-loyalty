@@ -1,0 +1,929 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  CalendarCheck,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Crown,
+  Mail,
+  MessageSquareText,
+  Phone,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { BrushBadge } from '@/components/BrushBadge';
+import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
+import {
+  BOOKING_STATUS_META,
+  formatBookingShortDate,
+  getSampleBookingsForCategory,
+  getTodayIsoDate,
+} from '@/lib/bookings';
+import type { Booking, BookingStatus, Restaurant } from '@/types/database';
+
+type FilterTab = 'today' | 'upcoming' | 'all' | 'seated' | 'completed' | 'no_show';
+
+interface BookingsManagerProps {
+  restaurant: Pick<
+    Restaurant,
+    'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
+  >;
+  initialBookings: Booking[];
+  tableAvailable?: boolean;
+  mode: 'admin' | 'staff';
+  onBookingsChange?: (bookings: Booking[]) => void;
+  onStatusChanged?: () => void;
+}
+
+const FILTER_OPTIONS: { id: FilterTab; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'all', label: 'All Bookings' },
+  { id: 'seated', label: 'Seated' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'no_show', label: 'No-Show' },
+];
+
+export function BookingsManager({
+  restaurant,
+  initialBookings,
+  tableAvailable = true,
+  mode,
+  onBookingsChange,
+  onStatusChanged,
+}: BookingsManagerProps) {
+  const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
+  const [dataSource, setDataSource] = useState<'live' | 'sample'>(
+    initialBookings.length > 0 ? 'live' : 'sample'
+  );
+  const [sampleBookings, setSampleBookings] = useState<Booking[]>(() =>
+    getSampleBookingsForCategory(restaurant.id, restaurant.business_category)
+  );
+
+  const [filterTab, setFilterTab] = useState<FilterTab>('all');
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [formGuestName, setFormGuestName] = useState('');
+  const [formGuestPhone, setFormGuestPhone] = useState('');
+  const [formGuestEmail, setFormGuestEmail] = useState('');
+  const [formDate, setFormDate] = useState(() => getTodayIsoDate());
+  const [formTimeSlot, setFormTimeSlot] = useState('19:30');
+  const [formPartySize, setFormPartySize] = useState(2);
+  const [formServiceOrTable, setFormServiceOrTable] = useState('');
+  const [formNotes, setFormNotes] = useState('');
+  const [formStatus, setFormStatus] = useState<'confirmed' | 'checked_in'>('confirmed');
+
+  const todayIso = getTodayIsoDate();
+  const activeList = dataSource === 'sample' ? sampleBookings : liveBookings;
+
+  const kpis = useMemo(() => {
+    const todaysRows = activeList.filter((b) => b.booking_date === todayIso && b.status !== 'cancelled');
+    const expectedCovers = todaysRows
+      .filter((b) => b.status === 'confirmed' || b.status === 'checked_in')
+      .reduce((acc, b) => acc + (b.party_size || 1), 0);
+    const checkedInCount = todaysRows.filter((b) => b.status === 'checked_in').length;
+    const pendingArrivals = todaysRows.filter((b) => b.status === 'confirmed').length;
+
+    return {
+      todaysCount: todaysRows.length,
+      expectedCovers,
+      checkedInCount,
+      pendingArrivals,
+    };
+  }, [activeList, todayIso]);
+
+  const filteredBookings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return activeList.filter((booking) => {
+      if (selectedDate && booking.booking_date !== selectedDate) {
+        return false;
+      }
+
+      if (filterTab === 'today' && booking.booking_date !== todayIso) {
+        return false;
+      }
+      if (filterTab === 'upcoming') {
+        if (booking.booking_date < todayIso) return false;
+        if (booking.status !== 'confirmed' && booking.status !== 'checked_in') return false;
+      }
+      if (filterTab === 'seated' && booking.status !== 'checked_in') {
+        return false;
+      }
+      if (filterTab === 'completed' && booking.status !== 'completed') {
+        return false;
+      }
+      if (filterTab === 'no_show' && booking.status !== 'no_show') {
+        return false;
+      }
+
+      if (q) {
+        const haystack = [
+          booking.guest_name,
+          booking.guest_email,
+          booking.guest_phone,
+          booking.reference_code,
+          booking.service_or_table,
+          booking.notes,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [activeList, filterTab, selectedDate, searchQuery, todayIso]);
+
+  const apiEndpoint =
+    mode === 'admin'
+      ? '/api/admin/bookings'
+      : `/api/staff/bookings?restaurantSlug=${encodeURIComponent(restaurant.slug)}`;
+
+  async function handleStatusUpdate(booking: Booking, nextStatus: BookingStatus) {
+    setFeedbackBanner(null);
+
+    if (dataSource === 'sample') {
+      setSampleBookings((prev) =>
+        prev.map((row) =>
+          row.id === booking.id
+            ? {
+                ...row,
+                status: nextStatus,
+                checked_in_at: nextStatus === 'checked_in' ? new Date().toISOString() : row.checked_in_at,
+                updated_at: new Date().toISOString(),
+              }
+            : row
+        )
+      );
+      setFeedbackBanner({
+        type: 'success',
+        text: `${booking.guest_name} updated to ${BOOKING_STATUS_META[nextStatus].label} (Sample Preview).`,
+      });
+      return;
+    }
+
+    setBusyBookingId(booking.id);
+    try {
+      const res = await fetch(apiEndpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          id: booking.id,
+          status: nextStatus,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        booking?: Booking;
+        error?: string;
+      };
+      if (!res.ok || !json.booking) {
+        setFeedbackBanner({
+          type: 'error',
+          text: json.error || 'Could not update reservation status.',
+        });
+        return;
+      }
+
+      setLiveBookings((prev) => {
+        const next = prev.map((row) => (row.id === booking.id ? json.booking! : row));
+        onBookingsChange?.(next);
+        return next;
+      });
+      setFeedbackBanner({
+        type: 'success',
+        text: `${booking.guest_name} marked as ${BOOKING_STATUS_META[nextStatus].label}.`,
+      });
+      onStatusChanged?.();
+    } catch {
+      setFeedbackBanner({
+        type: 'error',
+        text: 'Network error while updating booking status.',
+      });
+    } finally {
+      setBusyBookingId(null);
+    }
+  }
+
+  async function handleDeleteBooking(booking: Booking) {
+    if (dataSource === 'sample') {
+      setSampleBookings((prev) => prev.filter((b) => b.id !== booking.id));
+      return;
+    }
+
+    setBusyBookingId(booking.id);
+    try {
+      const res = await fetch(`/api/admin/bookings?id=${encodeURIComponent(booking.id)}`, {
+        method: 'DELETE',
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setFeedbackBanner({
+          type: 'error',
+          text: json.error || 'Could not remove booking.',
+        });
+        return;
+      }
+      setLiveBookings((prev) => {
+        const next = prev.filter((b) => b.id !== booking.id);
+        onBookingsChange?.(next);
+        return next;
+      });
+      setFeedbackBanner({
+        type: 'success',
+        text: `Removed booking ${booking.reference_code}.`,
+      });
+    } catch {
+      setFeedbackBanner({ type: 'error', text: 'Network error removing booking.' });
+    } finally {
+      setBusyBookingId(null);
+    }
+  }
+
+  async function handleCreateBooking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formGuestName.trim()) return;
+
+    setCreating(true);
+    setFeedbackBanner(null);
+
+    try {
+      const res = await fetch(apiEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          guest_name: formGuestName.trim(),
+          guest_phone: formGuestPhone.trim(),
+          guest_email: formGuestEmail.trim(),
+          booking_date: formDate,
+          time_slot: formTimeSlot,
+          party_size: Number(formPartySize) || 1,
+          service_or_table: formServiceOrTable.trim(),
+          notes: formNotes.trim(),
+          status: formStatus,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        booking?: Booking;
+        error?: string;
+      };
+
+      if (!res.ok || !json.booking) {
+        setFeedbackBanner({
+          type: 'error',
+          text: json.error || 'Failed to save reservation.',
+        });
+        return;
+      }
+
+      setLiveBookings((prev) => {
+        const next = [json.booking!, ...prev];
+        onBookingsChange?.(next);
+        return next;
+      });
+      setDataSource('live');
+      setShowAddModal(false);
+      setFormGuestName('');
+      setFormGuestPhone('');
+      setFormGuestEmail('');
+      setFormServiceOrTable('');
+      setFormNotes('');
+      setFormStatus('confirmed');
+      setFeedbackBanner({
+        type: 'success',
+        text: `Reservation ${json.booking.reference_code} added for ${json.booking.guest_name}.`,
+      });
+      onStatusChanged?.();
+    } catch {
+      setFeedbackBanner({
+        type: 'error',
+        text: 'Network error creating booking.',
+      });
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header Row with Sample / Live Toggle & Primary Brush CTA */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#EA580C]/15"
+              className="px-4 py-1"
+              contentClassName="gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {mode === 'staff' ? 'HOST STAND CHECK-IN' : 'BOOKED GUESTS & ARRIVALS'}
+            </BrushBadge>
+            <SparkleDoodleBurst color="#F59E0B" className="hidden sm:inline-flex scale-75" />
+          </div>
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
+            Guests &amp;{' '}
+            <DoubleUnderline color="#EA580C" className="pb-1">
+              Reservations
+            </DoubleUnderline>
+          </h2>
+          <p className="mt-1.5 text-sm text-stone-600">
+            Track scheduled tables, appointments, VIP regulars, and 1-click arrivals for{' '}
+            <span className="font-bold text-[#18181B]">{restaurant.name}</span>.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Live vs Sample Preview Toggle */}
+          <div
+            role="group"
+            aria-label="Bookings data source"
+            className="inline-flex items-center rounded-full border border-stone-300/80 bg-white p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              onClick={() => setDataSource('live')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                dataSource === 'live'
+                  ? 'bg-[#18181B] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              Live Data ({liveBookings.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataSource('sample')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                dataSource === 'sample'
+                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              Sample Preview
+            </button>
+          </div>
+
+          {/* Primary Brush CTA */}
+          <button
+            type="button"
+            onClick={() => {
+              setFormDate(selectedDate || todayIso);
+              setShowAddModal(true);
+            }}
+            className="group transition-transform hover:-translate-y-0.5 active:translate-y-0"
+          >
+            <BrushBadge
+              variant="eyebrow"
+              brushClassName="text-[#EA580C] group-hover:text-[#C2410C] transition-colors"
+              className="px-5 py-2.5"
+              contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" />
+              {mode === 'staff' ? 'Add Walk-In / Booking' : 'Add Manual Booking'}
+            </BrushBadge>
+          </button>
+        </div>
+      </div>
+
+      {/* Notices */}
+      {dataSource === 'sample' && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-3 text-xs text-stone-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
+            <span>
+              <strong>Sample Preview active:</strong> Showing tailored sample reservations for{' '}
+              <span className="font-semibold">{restaurant.name}</span>. Click{' '}
+              <strong>Add {mode === 'staff' ? 'Walk-In' : 'Manual Booking'}</strong> to create real live bookings in Supabase.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDataSource('live')}
+            className="self-start rounded-full border border-stone-300 bg-white px-3 py-1 font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition sm:self-auto"
+          >
+            Switch to Live ({liveBookings.length})
+          </button>
+        </div>
+      )}
+
+      {!tableAvailable && dataSource === 'live' && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+          The <code className="font-mono font-bold">bookings</code> table has not been migrated in Supabase yet. Run{' '}
+          <code className="font-mono font-bold">supabase/migrations/add_bookings.sql</code> in your Supabase SQL Editor to store live reservations.
+        </div>
+      )}
+
+      {feedbackBanner && (
+        <div
+          className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            feedbackBanner.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          <span>{feedbackBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedbackBanner(null)}
+            className="rounded-md p-1 hover:bg-black/5"
+            aria-label="Dismiss notification"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Top 4 KPI Summary Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+              Today&apos;s Bookings
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EA580C]/10 text-[#EA580C]">
+              <CalendarCheck className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.todaysCount}</p>
+          <p className="mt-1 text-xs text-stone-500">Scheduled for {formatBookingShortDate(todayIso)}</p>
+        </div>
+
+        <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+              Expected Covers
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F59E0B]/15 text-[#B45309]">
+              <Users className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.expectedCovers}</p>
+          <p className="mt-1 text-xs text-stone-500">Active guests today</p>
+        </div>
+
+        <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+              Checked-In / Seated
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#18181B] text-[#F59E0B]">
+              <UserCheck className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-3xl font-black text-[#EA580C]">
+            <DoubleUnderline color="#F59E0B" className="pb-1">
+              {kpis.checkedInCount}
+            </DoubleUnderline>
+          </p>
+          <p className="mt-1 text-xs text-stone-500">Currently in venue</p>
+        </div>
+
+        <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
+              Pending Arrivals
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-[#18181B]">
+              <Clock className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.pendingArrivals}</p>
+          <p className="mt-1 text-xs text-stone-500">Confirmed awaiting check-in</p>
+        </div>
+      </div>
+
+      {/* Smart Filter Bar & Search */}
+      <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Status / View Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {FILTER_OPTIONS.map((opt) => {
+              const active = filterTab === opt.id;
+              return active ? (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFilterTab(opt.id)}
+                  className="focus:outline-none"
+                >
+                  <BrushBadge
+                    variant="tag"
+                    brushClassName="text-[#18181B]"
+                    className="px-4 py-1.5"
+                    contentClassName="text-xs font-black uppercase tracking-wide text-white"
+                  >
+                    {opt.label}
+                  </BrushBadge>
+                </button>
+              ) : (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFilterTab(opt.id)}
+                  className="rounded-full border border-stone-200 bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Date Picker + Instant Search */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex items-center">
+              <CalendarDays className="pointer-events-none absolute left-3 h-4 w-4 text-stone-400" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Filter by booking date"
+                className="rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 pl-9 pr-3 text-xs font-semibold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate('')}
+                  className="ml-1.5 rounded-lg border border-stone-200 px-2 py-1.5 text-[11px] font-bold text-stone-600 hover:bg-stone-100"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="relative flex-1 sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search guest, phone, email or VL-code..."
+                className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 pl-9 pr-8 text-xs font-medium text-[#18181B] placeholder:text-stone-400 focus:border-[#EA580C] focus:bg-white focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Booked Guests List */}
+      {filteredBookings.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
+          <CalendarCheck className="mx-auto h-10 w-10 text-stone-300" />
+          <h3 className="mt-3 font-display text-lg font-black uppercase text-[#18181B]">
+            No Matching Bookings
+          </h3>
+          <p className="mx-auto mt-1 max-w-md text-xs text-stone-500">
+            {dataSource === 'live' && liveBookings.length === 0
+              ? 'No live bookings yet. Add a manual booking above or toggle "Sample Preview" to explore the host stand experience.'
+              : 'Try adjusting your filter pill, date selection, or search query.'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredBookings.map((booking) => {
+            const statusMeta = BOOKING_STATUS_META[booking.status] ?? BOOKING_STATUS_META.confirmed;
+            const isBusy = busyBookingId === booking.id;
+
+            return (
+              <div
+                key={booking.id}
+                className="group rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[#EA580C]/40"
+              >
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  {/* Left: Time Slot Badge + Guest Identity */}
+                  <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start">
+                    {/* Time + Date Block */}
+                    <div className="flex shrink-0 items-center justify-between rounded-2xl bg-[#18181B] px-4 py-3 text-white sm:w-28 sm:flex-col sm:items-center sm:justify-center sm:text-center">
+                      <span className="font-display text-xl font-black tracking-tight text-[#F59E0B]">
+                        {booking.time_slot}
+                      </span>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-300 sm:mt-0.5">
+                        {formatBookingShortDate(booking.booking_date)}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-black text-[#18181B]">{booking.guest_name}</h3>
+                        <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-bold text-stone-600">
+                          {booking.reference_code}
+                        </span>
+                        {booking.is_vip && (
+                          <BrushBadge
+                            variant="tag"
+                            brushClassName="text-[#F59E0B]/25"
+                            className="px-3 py-0.5"
+                            contentClassName="gap-1 text-[10px] font-black uppercase tracking-wider text-[#B45309]"
+                          >
+                            <Crown className="h-3 w-3 text-[#EA580C]" />
+                            VIP Repeat
+                          </BrushBadge>
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusMeta.badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                          {statusMeta.label}
+                        </span>
+                      </div>
+
+                      {/* Contact & Party / Service */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-[#18181B]">
+                          <Users className="h-3.5 w-3.5 text-[#EA580C]" />
+                          {booking.party_size} {booking.party_size === 1 ? 'Guest' : 'Guests'}
+                          {booking.service_or_table ? ` · ${booking.service_or_table}` : ''}
+                        </span>
+                        {booking.guest_phone && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-stone-400" />
+                            {booking.guest_phone}
+                          </span>
+                        )}
+                        {booking.guest_email && (
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <Mail className="h-3 w-3 text-stone-400" />
+                            {booking.guest_email}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Highlighted Special Note */}
+                      {booking.notes && (
+                        <div className="inline-flex items-start gap-1.5 rounded-xl border border-[#EA580C]/20 bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-stone-800">
+                          <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EA580C]" />
+                          <span>{booking.notes}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: 1-Click Host / Owner Status Actions */}
+                  <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3 lg:border-t-0 lg:pt-0">
+                    {(booking.status === 'confirmed' || booking.status === 'no_show') && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusUpdate(booking, 'checked_in')}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                        Check-In / Seat
+                      </button>
+                    )}
+
+                    {(booking.status === 'checked_in' || booking.status === 'confirmed') && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusUpdate(booking, 'completed')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Complete
+                      </button>
+                    )}
+
+                    {booking.status === 'confirmed' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusUpdate(booking, 'no_show')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        No-Show
+                      </button>
+                    )}
+
+                    {mode === 'admin' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDeleteBooking(booking)}
+                        title="Remove booking"
+                        aria-label={`Remove booking for ${booking.guest_name}`}
+                        className="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white p-2 text-stone-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Manual Booking / Walk-In Modal */}
+      {showAddModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-booking-title"
+        >
+          <div className="w-full max-w-lg rounded-3xl border border-stone-200 bg-[#FAF8F5] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4">
+              <div>
+                <BrushBadge
+                  variant="tag"
+                  brushClassName="text-[#EA580C]/15"
+                  className="px-3 py-0.5"
+                  contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+                >
+                  {mode === 'staff' ? 'HOST STAND' : 'NEW RESERVATION'}
+                </BrushBadge>
+                <h3
+                  id="add-booking-title"
+                  className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
+                >
+                  {mode === 'staff' ? 'Add Walk-In or Booking' : 'Add Manual Booking'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200/70 hover:text-[#18181B]"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBooking} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                  Guest Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formGuestName}
+                  onChange={(e) => setFormGuestName(e.target.value)}
+                  placeholder="e.g. Marco Rossi"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={formGuestPhone}
+                    onChange={(e) => setFormGuestPhone(e.target.value)}
+                    placeholder="+36 30 123 4567"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Email (VIP Auto-Match)
+                  </label>
+                  <input
+                    type="email"
+                    value={formGuestEmail}
+                    onChange={(e) => setFormGuestEmail(e.target.value)}
+                    placeholder="guest@example.com"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={formDate}
+                    onChange={(e) => setFormDate(e.target.value)}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Time Slot *
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={formTimeSlot}
+                    onChange={(e) => setFormTimeSlot(e.target.value)}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Party / Guests *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    required
+                    value={formPartySize}
+                    onChange={(e) => setFormPartySize(Number(e.target.value))}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Table or Service
+                  </label>
+                  <input
+                    type="text"
+                    value={formServiceOrTable}
+                    onChange={(e) => setFormServiceOrTable(e.target.value)}
+                    placeholder="e.g. Table 4 · Terrace or Haircut + Beard"
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                    Initial Status
+                  </label>
+                  <select
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value as 'confirmed' | 'checked_in')}
+                    className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                  >
+                    <option value="confirmed">Confirmed (Upcoming)</option>
+                    <option value="checked_in">Checked-In / Seated Now</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
+                  Special Requests / Dietary / Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  placeholder="e.g. Birthday dinner · Nut allergy · Window seat"
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating || !formGuestName.trim()}
+                  className="rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
+                >
+                  {creating ? 'Saving...' : 'Save Reservation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

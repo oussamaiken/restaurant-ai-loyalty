@@ -10,6 +10,7 @@ import {
   Settings,
   LogOut,
   Disc,
+  CalendarCheck,
 } from 'lucide-react';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushBadge } from '@/components/BrushBadge';
@@ -29,10 +30,11 @@ import { CrmTable, type CrmCustomerRow } from './CrmTable';
 import { QrGenerator } from './QrGenerator';
 import { SettingsForm } from './SettingsForm';
 import { WheelManager } from './WheelManager';
+import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { MenuItem, Restaurant, WheelPrize } from '@/types/database';
+import type { Booking, MenuItem, Restaurant, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 interface AdminDashboardClientProps {
   userEmail: string;
@@ -46,6 +48,8 @@ interface AdminDashboardClientProps {
   initialRecentActivity: GuestActivityItem[];
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
+  initialBookings?: Booking[];
+  bookingsTableAvailable?: boolean;
   appUrl: string;
   suggestedNetworkUrl?: string | null;
   isSuperAdmin?: boolean;
@@ -65,6 +69,8 @@ export function AdminDashboardClient({
   initialRecentActivity,
   initialCustomers,
   initialNegativeAlerts,
+  initialBookings = [],
+  bookingsTableAvailable = true,
   appUrl,
   suggestedNetworkUrl,
   isSuperAdmin = false,
@@ -79,6 +85,7 @@ export function AdminDashboardClient({
   const [negativeAlerts, setNegativeAlerts] =
     useState<NegativeFeedbackAlert[]>(initialNegativeAlerts);
   const [metrics, setMetrics] = useState<AnalyticsMetrics>(initialMetrics);
+  const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   function handleDeleteCustomer(customerId: string) {
@@ -152,6 +159,7 @@ export function AdminDashboardClient({
 
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
     { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
+    { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
     { id: 'menu', label: 'Menu Manager', icon: UtensilsCrossed },
     { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
     { id: 'crm', label: 'CRM & Feedback', icon: Users },
@@ -270,6 +278,15 @@ export function AdminDashboardClient({
             recentActivity={initialRecentActivity}
             negativeAlerts={negativeAlerts}
             onSwitchTab={setActiveTab}
+          />
+        )}
+        {activeTab === 'bookings' && (
+          <BookingsManager
+            restaurant={restaurant}
+            initialBookings={bookings}
+            tableAvailable={bookingsTableAvailable}
+            mode="admin"
+            onBookingsChange={setBookings}
           />
         )}
         {activeTab === 'menu' && (

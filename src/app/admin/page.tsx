@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { getRestaurantAnalytics } from '@/lib/analytics';
+import { fetchRestaurantBookings } from '@/lib/bookings';
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { MenuItem } from '@/types/database';
 
@@ -43,7 +44,7 @@ export default async function AdminPage() {
   const admin = createAdminClient();
   const restaurantId = ctx.restaurant.id;
 
-  const [{ data: menuItems }, wheelPrizes, analytics] = await Promise.all([
+  const [{ data: menuItems }, wheelPrizes, analytics, bookingsResult] = await Promise.all([
     admin
       .from('menu_items')
       .select('*')
@@ -52,6 +53,7 @@ export default async function AdminPage() {
       .order('name', { ascending: true }),
     ensureDefaultWheelPrizes(admin, restaurantId),
     getRestaurantAnalytics(admin, restaurantId),
+    fetchRestaurantBookings(admin, restaurantId),
   ]);
 
   return (
@@ -67,6 +69,8 @@ export default async function AdminPage() {
       initialRecentActivity={analytics.recentActivity}
       initialCustomers={analytics.customers}
       initialNegativeAlerts={analytics.negativeFeedbackAlerts}
+      initialBookings={bookingsResult.bookings}
+      bookingsTableAvailable={bookingsResult.tableAvailable}
       appUrl={env.appUrl()}
       suggestedNetworkUrl={getLanNetworkUrl()}
       isSuperAdmin={ctx.isSuperAdmin}
