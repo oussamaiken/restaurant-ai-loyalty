@@ -313,6 +313,14 @@ export function AnalyticsOverview({
             className="hidden lg:inline-flex -mr-1 scale-90"
           />
           <Link
+            href={`/book/${restaurant.slug}`}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-[#FDE68A] hover:bg-white/20 transition"
+          >
+            Customer Booking Link
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+          <Link
             href={`/r/${restaurant.slug}?table=1`}
             target="_blank"
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"

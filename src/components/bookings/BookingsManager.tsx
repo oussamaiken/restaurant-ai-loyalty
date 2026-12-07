@@ -1,12 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   CalendarCheck,
   CalendarDays,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Crown,
+  ExternalLink,
+  Globe,
   Mail,
   MessageSquareText,
   Phone,
@@ -38,6 +43,7 @@ interface BookingsManagerProps {
   >;
   initialBookings: Booking[];
   tableAvailable?: boolean;
+  appUrl?: string;
   mode: 'admin' | 'staff';
   onBookingsChange?: (bookings: Booking[]) => void;
   onStatusChanged?: () => void;
@@ -56,6 +62,7 @@ export function BookingsManager({
   restaurant,
   initialBookings,
   tableAvailable = true,
+  appUrl,
   mode,
   onBookingsChange,
   onStatusChanged,
@@ -67,6 +74,24 @@ export function BookingsManager({
   const [sampleBookings, setSampleBookings] = useState<Booking[]>(() =>
     getSampleBookingsForCategory(restaurant.id, restaurant.business_category)
   );
+  const [copiedBookingUrl, setCopiedBookingUrl] = useState(false);
+
+  const shareOrigin = (
+    appUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(appUrl)
+      ? appUrl
+      : 'https://madamemonsieurbp.com'
+  ).replace(/\/+$/, '');
+  const shareableBookingUrl = `${shareOrigin}/book/${restaurant.slug}`;
+
+  async function handleCopyBookingLink() {
+    try {
+      await navigator.clipboard.writeText(shareableBookingUrl);
+      setCopiedBookingUrl(true);
+      setTimeout(() => setCopiedBookingUrl(false), 2000);
+    } catch {
+      // Clipboard API may be restricted in non-HTTPS contexts
+    }
+  }
 
   const [filterTab, setFilterTab] = useState<FilterTab>('all');
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -403,6 +428,68 @@ export function BookingsManager({
           </button>
         </div>
       </div>
+
+      {/* Owner Shareable Customer Booking Link Card */}
+      {mode === 'admin' && (
+        <div className="rounded-3xl border-2 border-[#18181B] bg-[#18181B] p-5 sm:p-6 text-white shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <BrushBadge
+                  variant="tag"
+                  brushClassName="text-[#EA580C]"
+                  className="px-4 py-1"
+                  contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-white"
+                >
+                  <Globe className="h-3 w-3 text-[#FDE68A]" />
+                  YOUR SHAREABLE BOOKING LINK
+                </BrushBadge>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B]">
+                  Google Maps · Website · Social Bio
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-stone-300 max-w-2xl">
+                Add this link to your <strong className="text-white">Google Maps profile</strong>, website{' '}
+                <strong className="text-white">&ldquo;Book Now&rdquo;</strong> button, and Instagram bio. Guest
+                reservations appear here and on your Host Check-In stand automatically.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-center rounded-xl border border-white/15 bg-black/35 px-3.5 py-2.5 font-mono text-xs text-[#FDE68A] select-all">
+                {shareableBookingUrl}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyBookingLink()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition whitespace-nowrap"
+                >
+                  {copiedBookingUrl ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Link
+                    </>
+                  )}
+                </button>
+                <Link
+                  href={`/book/${restaurant.slug}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition whitespace-nowrap"
+                >
+                  Open
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Notices */}
       {dataSource === 'sample' && (

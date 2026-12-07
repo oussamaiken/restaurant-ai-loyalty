@@ -285,6 +285,7 @@ export function AdminDashboardClient({
             restaurant={restaurant}
             initialBookings={bookings}
             tableAvailable={bookingsTableAvailable}
+            appUrl={appUrl}
             mode="admin"
             onBookingsChange={setBookings}
           />
