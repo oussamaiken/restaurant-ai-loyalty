@@ -32,7 +32,7 @@ import { SettingsForm } from './SettingsForm';
 import { WheelManager } from './WheelManager';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { Booking, MenuItem, Restaurant, WheelPrize } from '@/types/database';
+import type { Booking, MenuItem, Restaurant, VenueTable, WheelPrize } from '@/types/database';
 
 type AdminTab = 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
 
@@ -50,6 +50,8 @@ interface AdminDashboardClientProps {
   initialNegativeAlerts: NegativeFeedbackAlert[];
   initialBookings?: Booking[];
   bookingsTableAvailable?: boolean;
+  initialVenueTables?: VenueTable[];
+  floorTableAvailable?: boolean;
   appUrl: string;
   suggestedNetworkUrl?: string | null;
   isSuperAdmin?: boolean;
@@ -71,6 +73,8 @@ export function AdminDashboardClient({
   initialNegativeAlerts,
   initialBookings = [],
   bookingsTableAvailable = true,
+  initialVenueTables = [],
+  floorTableAvailable = true,
   appUrl,
   suggestedNetworkUrl,
   isSuperAdmin = false,
@@ -285,6 +289,8 @@ export function AdminDashboardClient({
             restaurant={restaurant}
             initialBookings={bookings}
             tableAvailable={bookingsTableAvailable}
+            initialVenueTables={initialVenueTables}
+            floorTableAvailable={floorTableAvailable}
             appUrl={appUrl}
             mode="admin"
             onBookingsChange={setBookings}

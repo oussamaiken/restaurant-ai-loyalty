@@ -2,6 +2,25 @@ export type RewardType = 'welcome' | 'birthday' | 'referral';
 export type RewardStatus = 'active' | 'redeemed' | 'expired';
 export type ChatRole = 'user' | 'assistant' | 'system';
 export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelled' | 'no_show';
+export type TableShape = '2-seat' | '4-seat' | '6-seat' | 'round-vip' | 'station';
+export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
+
+export type VenueTable = {
+  id: string;
+  restaurant_id: string;
+  label: string;
+  shape: TableShape;
+  zone: string;
+  capacity: number;
+  x_pct: number;
+  y_pct: number;
+  rotation: number;
+  status: TableStatus;
+  active_guest_name: string | null;
+  booking_id: string | null;
+  reserved_time: string | null;
+  updated_at: string;
+};
 
 export type Booking = {
   id: string;
@@ -554,6 +573,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'bookings_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      venue_tables: {
+        Row: VenueTable;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          label: string;
+          shape?: TableShape;
+          zone?: string;
+          capacity?: number;
+          x_pct?: number;
+          y_pct?: number;
+          rotation?: number;
+          status?: TableStatus;
+          active_guest_name?: string | null;
+          booking_id?: string | null;
+          reserved_time?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          label: string;
+          shape: TableShape;
+          zone: string;
+          capacity: number;
+          x_pct: number;
+          y_pct: number;
+          rotation: number;
+          status: TableStatus;
+          active_guest_name: string | null;
+          booking_id: string | null;
+          reserved_time: string | null;
+          updated_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'venue_tables_restaurant_id_fkey';
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';

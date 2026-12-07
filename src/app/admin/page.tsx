@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { getRestaurantAnalytics } from '@/lib/analytics';
-import { fetchRestaurantBookings } from '@/lib/bookings';
+import { fetchRestaurantBookings, fetchRestaurantVenueTables } from '@/lib/bookings';
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { MenuItem } from '@/types/database';
 
@@ -44,17 +44,19 @@ export default async function AdminPage() {
   const admin = createAdminClient();
   const restaurantId = ctx.restaurant.id;
 
-  const [{ data: menuItems }, wheelPrizes, analytics, bookingsResult] = await Promise.all([
-    admin
-      .from('menu_items')
-      .select('*')
-      .eq('restaurant_id', restaurantId)
-      .order('category', { ascending: true })
-      .order('name', { ascending: true }),
-    ensureDefaultWheelPrizes(admin, restaurantId),
-    getRestaurantAnalytics(admin, restaurantId),
-    fetchRestaurantBookings(admin, restaurantId),
-  ]);
+  const [{ data: menuItems }, wheelPrizes, analytics, bookingsResult, floorResult] =
+    await Promise.all([
+      admin
+        .from('menu_items')
+        .select('*')
+        .eq('restaurant_id', restaurantId)
+        .order('category', { ascending: true })
+        .order('name', { ascending: true }),
+      ensureDefaultWheelPrizes(admin, restaurantId),
+      getRestaurantAnalytics(admin, restaurantId),
+      fetchRestaurantBookings(admin, restaurantId),
+      fetchRestaurantVenueTables(admin, restaurantId),
+    ]);
 
   return (
     <AdminDashboardClient
@@ -71,6 +73,8 @@ export default async function AdminPage() {
       initialNegativeAlerts={analytics.negativeFeedbackAlerts}
       initialBookings={bookingsResult.bookings}
       bookingsTableAvailable={bookingsResult.tableAvailable}
+      initialVenueTables={floorResult.tables}
+      floorTableAvailable={floorResult.floorTableAvailable}
       appUrl={env.appUrl()}
       suggestedNetworkUrl={getLanNetworkUrl()}
       isSuperAdmin={ctx.isSuperAdmin}

@@ -9,7 +9,7 @@ import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccen
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
-import type { Booking, Restaurant } from '@/types/database';
+import type { Booking, Restaurant, VenueTable } from '@/types/database';
 
 type StaffBookingRestaurant = Pick<
   Restaurant,
@@ -21,6 +21,8 @@ interface StaffBookingsClientProps {
   initialAuthenticated: boolean;
   initialBookings: Booking[];
   initialTableAvailable: boolean;
+  initialVenueTables?: VenueTable[];
+  initialFloorTableAvailable?: boolean;
 }
 
 export function StaffBookingsClient({
@@ -28,11 +30,15 @@ export function StaffBookingsClient({
   initialAuthenticated,
   initialBookings,
   initialTableAvailable,
+  initialVenueTables = [],
+  initialFloorTableAvailable = true,
 }: StaffBookingsClientProps) {
   const [restaurant, setRestaurant] = useState<StaffBookingRestaurant | null>(initialRestaurant);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [tableAvailable, setTableAvailable] = useState(initialTableAvailable);
+  const [venueTables, setVenueTables] = useState<VenueTable[]>(initialVenueTables);
+  const [floorTableAvailable, setFloorTableAvailable] = useState(initialFloorTableAvailable);
 
   const [slugInput, setSlugInput] = useState(initialRestaurant?.slug ?? '');
   const [pin, setPin] = useState('');
@@ -66,14 +72,19 @@ export function StaffBookingsClient({
         return;
       }
 
-      const bookingsRes = await fetch(
-        `/api/staff/bookings?restaurantSlug=${encodeURIComponent(targetSlug)}`
-      );
+      const [bookingsRes, floorRes] = await Promise.all([
+        fetch(`/api/staff/bookings?restaurantSlug=${encodeURIComponent(targetSlug)}`),
+        fetch(`/api/staff/floor-plan?restaurantSlug=${encodeURIComponent(targetSlug)}`),
+      ]);
       const bookingsData = (await bookingsRes.json().catch(() => ({}))) as {
         restaurant?: StaffBookingRestaurant;
         bookings?: Booking[];
         tableAvailable?: boolean;
         error?: string;
+      };
+      const floorData = (await floorRes.json().catch(() => ({}))) as {
+        tables?: VenueTable[];
+        floorTableAvailable?: boolean;
       };
 
       if (!bookingsRes.ok) {
@@ -87,6 +98,10 @@ export function StaffBookingsClient({
       }
       setBookings(bookingsData.bookings ?? []);
       setTableAvailable(bookingsData.tableAvailable ?? true);
+      if (floorRes.ok && floorData.tables) {
+        setVenueTables(floorData.tables);
+        setFloorTableAvailable(floorData.floorTableAvailable ?? true);
+      }
       setAuthenticated(true);
       setPin('');
     } catch {
@@ -284,6 +299,8 @@ export function StaffBookingsClient({
             restaurant={restaurant}
             initialBookings={bookings}
             tableAvailable={tableAvailable}
+            initialVenueTables={venueTables}
+            floorTableAvailable={floorTableAvailable}
             mode="staff"
           />
         )}

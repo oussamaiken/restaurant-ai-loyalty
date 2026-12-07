@@ -1,0 +1,1229 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  CalendarCheck,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  Grid,
+  LayoutTemplate,
+  Pencil,
+  Plus,
+  QrCode,
+  RotateCw,
+  Save,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { BrushBadge } from '@/components/BrushBadge';
+import { FLOOR_TEMPLATES, FLOOR_ZONES, type FloorTemplateDefinition } from '@/components/floor/floorTemplates';
+import {
+  TABLE_SHAPE_META,
+  TABLE_STATUS_META,
+  TableShapeSvg,
+} from '@/components/floor/TableShapes';
+import { getTodayIsoDate } from '@/lib/bookings';
+import type {
+  Booking,
+  Restaurant,
+  TableShape,
+  TableStatus,
+  VenueTable,
+} from '@/types/database';
+
+interface FloorPlanWorkspaceProps {
+  restaurant: Pick<
+    Restaurant,
+    'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
+  >;
+  initialTables: VenueTable[];
+  floorTableAvailable?: boolean;
+  bookings: Booking[];
+  appUrl?: string;
+  mode: 'admin' | 'staff';
+  onBookingSynced?: (bookingId: string, tableLabel: string) => void;
+}
+
+const SHAPE_LIST: TableShape[] = ['2-seat', '4-seat', '6-seat', 'round-vip', 'station'];
+
+function createClientUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return '00000000-0000-4000-8000-' + Math.random().toString(16).slice(2, 14).padEnd(12, '0');
+}
+
+export function FloorPlanWorkspace({
+  restaurant,
+  initialTables,
+  floorTableAvailable = true,
+  bookings,
+  appUrl,
+  mode,
+  onBookingSynced,
+}: FloorPlanWorkspaceProps) {
+  const storageKey = `vl_floor_plan_${restaurant.id}`;
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+
+  const [tables, setTables] = useState<VenueTable[]>(initialTables);
+  const [dbAvailable, setDbAvailable] = useState(floorTableAvailable);
+  const [activeZone, setActiveZone] = useState<string>(FLOOR_ZONES[0]);
+  const [designMode, setDesignMode] = useState(false);
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(
+    initialTables[0]?.id ?? null
+  );
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+
+  // Dragging state for pointer-based 10px snap-to-grid dragging
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+
+  // Live host action drawer state
+  const [walkInName, setWalkInName] = useState('');
+  const [walkInSize, setWalkInSize] = useState(2);
+  const [savingLayout, setSavingLayout] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
+  const [copiedQrId, setCopiedQrId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Hydrate from localStorage fallback if Supabase returned empty (e.g. before SQL migration)
+  useEffect(() => {
+    if (initialTables.length > 0) return;
+    try {
+      const cached = window.localStorage.getItem(storageKey);
+      if (!cached) return;
+      const parsed = JSON.parse(cached) as VenueTable[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setTables(parsed);
+        setSelectedTableId(parsed[0].id);
+      }
+    } catch {
+      // Ignore invalid cached JSON
+    }
+  }, [initialTables.length, storageKey]);
+
+  const zoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const z of FLOOR_ZONES) counts[z] = 0;
+    for (const t of tables) {
+      counts[t.zone] = (counts[t.zone] ?? 0) + 1;
+    }
+    return counts;
+  }, [tables]);
+
+  const zoneTables = useMemo(
+    () => tables.filter((t) => t.zone === activeZone),
+    [tables, activeZone]
+  );
+
+  const selectedTable = useMemo(
+    () => tables.find((t) => t.id === selectedTableId) ?? null,
+    [tables, selectedTableId]
+  );
+
+  const statusCounts = useMemo(() => {
+    const summary: Record<TableStatus, number> = {
+      available: 0,
+      occupied: 0,
+      reserved: 0,
+      cleaning: 0,
+    };
+    for (const t of zoneTables) {
+      summary[t.status] = (summary[t.status] ?? 0) + 1;
+    }
+    return summary;
+  }, [zoneTables]);
+
+  const assignableBookings = useMemo(() => {
+    const today = getTodayIsoDate();
+    return bookings
+      .filter(
+        (b) =>
+          b.booking_date >= today &&
+          (b.status === 'confirmed' || b.status === 'checked_in')
+      )
+      .slice(0, 12);
+  }, [bookings]);
+
+  const shareOrigin = (
+    appUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(appUrl)
+      ? appUrl
+      : 'https://madamemonsieurbp.com'
+  ).replace(/\/+$/, '');
+
+  function persistLocalBackup(nextTables: VenueTable[]) {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(nextTables));
+    } catch {
+      // Storage quota unavailable
+    }
+  }
+
+  function nextLabelForShape(shape: TableShape, existing: VenueTable[]): string {
+    const prefix =
+      shape === 'round-vip' ? 'VIP-' : shape === 'station' ? 'Chair ' : 'T';
+    let index = 1;
+    const used = new Set(existing.map((t) => t.label.toLowerCase()));
+    while (used.has(`${prefix}${index}`.toLowerCase())) {
+      index++;
+    }
+    return `${prefix}${index}`;
+  }
+
+  function handleAddShape(shape: TableShape, dropXPct?: number, dropYPct?: number) {
+    const meta = TABLE_SHAPE_META[shape];
+    const sameZoneCount = tables.filter((t) => t.zone === activeZone).length;
+    const fallbackX = 18 + ((sameZoneCount * 16) % 66);
+    const fallbackY = 24 + (Math.floor(sameZoneCount / 4) * 24) % 58;
+
+    const newTable: VenueTable = {
+      id: createClientUuid(),
+      restaurant_id: restaurant.id,
+      label: nextLabelForShape(shape, tables),
+      shape,
+      zone: activeZone,
+      capacity: meta.defaultCapacity,
+      x_pct: dropXPct ?? fallbackX,
+      y_pct: dropYPct ?? fallbackY,
+      rotation: 0,
+      status: 'available',
+      active_guest_name: null,
+      booking_id: null,
+      reserved_time: null,
+      updated_at: new Date().toISOString(),
+    };
+
+    setTables((prev) => [...prev, newTable]);
+    setSelectedTableId(newTable.id);
+    if (!designMode && mode === 'admin') {
+      setDesignMode(true);
+    }
+  }
+
+  function handlePointerDownTable(
+    e: React.PointerEvent<HTMLDivElement>,
+    table: VenueTable
+  ) {
+    setSelectedTableId(table.id);
+    if (table.status !== 'occupied' && walkInSize !== table.capacity) {
+      setWalkInSize(table.capacity);
+    }
+
+    if (!designMode || mode !== 'admin') return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const currentPxX = (table.x_pct / 100) * rect.width;
+    const currentPxY = (table.y_pct / 100) * rect.height;
+    dragOffsetRef.current = {
+      dx: e.clientX - rect.left - currentPxX,
+      dy: e.clientY - rect.top - currentPxY,
+    };
+    setDraggingId(table.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function handlePointerMoveTable(e: React.PointerEvent<HTMLDivElement>) {
+    if (!draggingId || !designMode || mode !== 'admin') return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const rawPxX = e.clientX - rect.left - dragOffsetRef.current.dx;
+    const rawPxY = e.clientY - rect.top - dragOffsetRef.current.dy;
+
+    // 10px snap-to-grid before converting to responsive percentages
+    const snappedPxX = Math.round(rawPxX / 10) * 10;
+    const snappedPxY = Math.round(rawPxY / 10) * 10;
+
+    const nextXPct = Math.max(6, Math.min(94, Math.round((snappedPxX / rect.width) * 1000) / 10));
+    const nextYPct = Math.max(8, Math.min(92, Math.round((snappedPxY / rect.height) * 1000) / 10));
+
+    setTables((prev) =>
+      prev.map((t) => (t.id === draggingId ? { ...t, x_pct: nextXPct, y_pct: nextYPct } : t))
+    );
+  }
+
+  function handlePointerUpTable(e: React.PointerEvent<HTMLDivElement>) {
+    if (draggingId) {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      setDraggingId(null);
+    }
+  }
+
+  function handleCanvasDrop(e: React.DragEvent<HTMLDivElement>) {
+    if (!designMode || mode !== 'admin') return;
+    e.preventDefault();
+    const shape = e.dataTransfer.getData('application/x-visitloop-shape') as TableShape;
+    if (!shape || !TABLE_SHAPE_META[shape]) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      handleAddShape(shape);
+      return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const snappedX = Math.round((e.clientX - rect.left) / 10) * 10;
+    const snappedY = Math.round((e.clientY - rect.top) / 10) * 10;
+    const xPct = Math.max(8, Math.min(92, Math.round((snappedX / rect.width) * 1000) / 10));
+    const yPct = Math.max(10, Math.min(90, Math.round((snappedY / rect.height) * 1000) / 10));
+    handleAddShape(shape, xPct, yPct);
+  }
+
+  function updateSelectedTable(patch: Partial<VenueTable>) {
+    if (!selectedTableId) return;
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === selectedTableId ? { ...t, ...patch, updated_at: new Date().toISOString() } : t
+      )
+    );
+  }
+
+  function deleteSelectedTable() {
+    if (!selectedTableId) return;
+    setTables((prev) => {
+      const remaining = prev.filter((t) => t.id !== selectedTableId);
+      setSelectedTableId(remaining[0]?.id ?? null);
+      return remaining;
+    });
+  }
+
+  async function saveFloorLayout(overrideTables?: VenueTable[]) {
+    const payloadTables = overrideTables ?? tables;
+    setSavingLayout(true);
+    setToast(null);
+    persistLocalBackup(payloadTables);
+
+    try {
+      const res = await fetch('/api/admin/floor-plan', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tables: payloadTables }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        tables?: VenueTable[];
+        floorTableAvailable?: boolean;
+        tableMissing?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        if (data.tableMissing) {
+          setDbAvailable(false);
+          setToast({
+            type: 'success',
+            text: 'Layout saved locally in browser. Run add_venue_tables.sql in Supabase to sync across devices.',
+          });
+          return;
+        }
+        setToast({ type: 'error', text: data.error || 'Could not save floor layout.' });
+        return;
+      }
+
+      if (data.tables) {
+        setTables(data.tables);
+        persistLocalBackup(data.tables);
+        if (data.tables.length > 0 && !data.tables.some((t) => t.id === selectedTableId)) {
+          setSelectedTableId(data.tables[0].id);
+        }
+      }
+      setDbAvailable(true);
+      setToast({
+        type: 'success',
+        text: `Saved ${payloadTables.length} floor tables to Supabase.`,
+      });
+    } catch {
+      setToast({
+        type: 'success',
+        text: 'Network offline — layout backed up locally.',
+      });
+    } finally {
+      setSavingLayout(false);
+    }
+  }
+
+  async function handleApplyTemplate(template: FloorTemplateDefinition) {
+    const nowIso = new Date().toISOString();
+    const generated: VenueTable[] = template.tables.map((item) => ({
+      id: createClientUuid(),
+      restaurant_id: restaurant.id,
+      label: item.label,
+      shape: item.shape,
+      zone: item.zone,
+      capacity: item.capacity,
+      x_pct: item.x_pct,
+      y_pct: item.y_pct,
+      rotation: item.rotation,
+      status: 'available',
+      active_guest_name: null,
+      booking_id: null,
+      reserved_time: null,
+      updated_at: nowIso,
+    }));
+
+    setTables(generated);
+    setActiveZone(generated[0]?.zone ?? FLOOR_ZONES[0]);
+    setSelectedTableId(generated[0]?.id ?? null);
+    setShowTemplatePicker(false);
+
+    if (mode === 'admin') {
+      await saveFloorLayout(generated);
+    } else {
+      persistLocalBackup(generated);
+    }
+  }
+
+  async function handleLiveStatusUpdate(
+    table: VenueTable,
+    nextStatus: TableStatus,
+    options?: {
+      guestName?: string | null;
+      bookingId?: string | null;
+      reservedTime?: string | null;
+    }
+  ) {
+    setToast(null);
+    const optimistic: VenueTable = {
+      ...table,
+      status: nextStatus,
+      active_guest_name:
+        nextStatus === 'available' || nextStatus === 'cleaning'
+          ? null
+          : options?.guestName ?? null,
+      booking_id:
+        nextStatus === 'available' || nextStatus === 'cleaning'
+          ? null
+          : options?.bookingId ?? null,
+      reserved_time:
+        nextStatus === 'available' || nextStatus === 'cleaning'
+          ? null
+          : options?.reservedTime ?? null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const nextAll = tables.map((t) => (t.id === table.id ? optimistic : t));
+    setTables(nextAll);
+    persistLocalBackup(nextAll);
+
+    if (!dbAvailable) {
+      if (nextStatus === 'occupied' && options?.bookingId) {
+        onBookingSynced?.(options.bookingId, table.label);
+      }
+      setToast({
+        type: 'success',
+        text: `${table.label} marked as ${TABLE_STATUS_META[nextStatus].label} (saved locally).`,
+      });
+      return;
+    }
+
+    setBusyAction(true);
+    try {
+      const endpoint =
+        mode === 'admin'
+          ? '/api/admin/floor-plan'
+          : '/api/staff/floor-plan';
+
+      const res = await fetch(endpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          id: table.id,
+          status: nextStatus,
+          active_guest_name: optimistic.active_guest_name,
+          booking_id: optimistic.booking_id,
+          reserved_time: optimistic.reserved_time,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        table?: VenueTable;
+        error?: string;
+      };
+
+      if (res.ok && data.table) {
+        const synced = tables.map((t) => (t.id === table.id ? data.table! : t));
+        setTables(synced);
+        persistLocalBackup(synced);
+        if (nextStatus === 'occupied' && options?.bookingId) {
+          onBookingSynced?.(options.bookingId, table.label);
+        }
+        setToast({
+          type: 'success',
+          text: `${table.label} updated to ${TABLE_STATUS_META[nextStatus].label}.`,
+        });
+      } else {
+        setToast({
+          type: 'error',
+          text: data.error || 'Could not sync table status to server.',
+        });
+      }
+    } catch {
+      setToast({ type: 'error', text: 'Network error updating table.' });
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleCopyQrUrl(table: VenueTable) {
+    const qrUrl = `${shareOrigin}/r/${restaurant.slug}?table=${encodeURIComponent(table.label)}`;
+    try {
+      await navigator.clipboard.writeText(qrUrl);
+      setCopiedQrId(table.id);
+      setTimeout(() => setCopiedQrId(null), 2000);
+    } catch {
+      // Clipboard blocked
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Top Bar: Zone Tabs + Mode Toggle + Template / Save Actions */}
+      <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Zone Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {FLOOR_ZONES.map((zone) => {
+              const active = activeZone === zone;
+              const count = zoneCounts[zone] ?? 0;
+              return active ? (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setActiveZone(zone)}
+                  className="focus:outline-none"
+                >
+                  <BrushBadge
+                    variant="tag"
+                    brushClassName="text-[#18181B]"
+                    className="px-4 py-1.5"
+                    contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                  >
+                    <span>{zone}</span>
+                    <span className="rounded-full bg-[#EA580C] px-1.5 py-0.5 text-[10px] text-white">
+                      {count}
+                    </span>
+                  </BrushBadge>
+                </button>
+              ) : (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setActiveZone(zone)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
+                >
+                  <span>{zone}</span>
+                  <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-black text-stone-700">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === 'admin' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowTemplatePicker(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                >
+                  <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
+                  Load Default Template
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDesignMode((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wide transition ${
+                    designMode
+                      ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
+                      : 'border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C] hover:bg-[#EA580C]/15'
+                  }`}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  {designMode ? 'Exit Design Mode' : 'Edit / Design Floor'}
+                </button>
+
+                {designMode && (
+                  <button
+                    type="button"
+                    disabled={savingLayout}
+                    onClick={() => void saveFloorLayout()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingLayout ? 'Saving...' : 'Save Layout'}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Status Legend Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3">
+            {(['available', 'occupied', 'reserved', 'cleaning'] as TableStatus[]).map((st) => {
+              const meta = TABLE_STATUS_META[st];
+              return (
+                <span key={st} className="inline-flex items-center gap-1.5 font-semibold text-stone-600">
+                  <span className={`h-2.5 w-2.5 rounded-full ${meta.dotClass} border border-black/15`} />
+                  {meta.label}: <strong className="text-[#18181B]">{statusCounts[st]}</strong>
+                </span>
+              );
+            })}
+          </div>
+          <span className="text-stone-500">
+            {designMode
+              ? 'Drag tables on the dot grid (10px snap) or click from palette to add'
+              : 'Click any table to seat walk-ins, assign reservations, or copy QR URL'}
+          </span>
+        </div>
+      </div>
+
+      {!dbAvailable && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+          Using local floor plan storage until <code className="font-mono font-bold">supabase/migrations/add_venue_tables.sql</code> is executed in Supabase.
+        </div>
+      )}
+
+      {toast && (
+        <div
+          className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
+            toast.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          <span>{toast.text}</span>
+          <button type="button" onClick={() => setToast(null)} className="p-1 hover:bg-black/5 rounded">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Split Workspace: Palette (Design Mode) + Floor Canvas + Inspector/Action Drawer */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left Palette in Design Mode */}
+        {designMode && mode === 'admin' && (
+          <div className="lg:col-span-3 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3">
+            <div className="flex items-center gap-2 border-b border-stone-100 pb-2.5">
+              <Grid className="h-4 w-4 text-[#EA580C]" />
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#18181B]">
+                Table Palette
+              </h3>
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Click or drag any shape onto <strong>{activeZone}</strong>.
+            </p>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              {SHAPE_LIST.map((shape) => {
+                const meta = TABLE_SHAPE_META[shape];
+                return (
+                  <button
+                    key={shape}
+                    type="button"
+                    draggable
+                    onDragStart={(e) =>
+                      e.dataTransfer.setData('application/x-visitloop-shape', shape)
+                    }
+                    onClick={() => handleAddShape(shape)}
+                    className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-2.5 text-left hover:border-[#EA580C] hover:bg-white transition cursor-grab active:cursor-grabbing"
+                  >
+                    <div className="h-11 w-11 shrink-0 p-1">
+                      <TableShapeSvg shape={shape} status="available" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-black text-[#18181B]">{meta.name}</p>
+                      <p className="text-[11px] text-stone-500">
+                        {meta.defaultCapacity} {meta.defaultCapacity === 1 ? 'Seat' : 'Seats'}
+                      </p>
+                    </div>
+                    <Plus className="h-4 w-4 shrink-0 text-[#EA580C]" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Center Architectural Canvas */}
+        <div
+          className={
+            designMode && mode === 'admin'
+              ? 'lg:col-span-6'
+              : 'lg:col-span-8'
+          }
+        >
+          <div
+            ref={canvasRef}
+            onDragOver={(e) => {
+              if (designMode && mode === 'admin') e.preventDefault();
+            }}
+            onDrop={handleCanvasDrop}
+            style={
+              designMode
+                ? {
+                    backgroundImage:
+                      'radial-gradient(#D6D3D1 1.2px, transparent 1.2px)',
+                    backgroundSize: '16px 16px',
+                  }
+                : undefined
+            }
+            className={`relative h-[460px] sm:h-[520px] w-full overflow-hidden rounded-3xl border-2 bg-[#FAF8F5] shadow-inner select-none ${
+              designMode ? 'border-[#EA580C]/50' : 'border-stone-200'
+            }`}
+          >
+            {/* Subtle Zone Watermark */}
+            <div className="pointer-events-none absolute left-4 top-3 z-0 flex items-center gap-2">
+              <span className="rounded-lg bg-white/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-stone-500 border border-stone-200/70">
+                {activeZone}
+              </span>
+              {designMode && (
+                <span className="rounded-lg bg-[#EA580C] px-2 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                  Design Snap Active
+                </span>
+              )}
+            </div>
+
+            {zoneTables.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                <LayoutTemplate className="h-10 w-10 text-stone-300" />
+                <h4 className="mt-3 font-display text-lg font-black uppercase text-[#18181B]">
+                  No Tables in {activeZone}
+                </h4>
+                <p className="mt-1 max-w-sm text-xs text-stone-500">
+                  {mode === 'admin'
+                    ? 'Load one of VisitLoop’s 4 ready-to-use templates or enter Design Mode to drag tables here.'
+                    : 'Ask the owner to set up the floor plan inside the Owner Dashboard.'}
+                </p>
+                {mode === 'admin' && (
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleApplyTemplate(FLOOR_TEMPLATES[0])}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Load Classic Restaurant (11 Tables)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplatePicker(true)}
+                      className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
+                    >
+                      Browse All 4 Templates
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              zoneTables.map((table) => {
+                const shapeMeta = TABLE_SHAPE_META[table.shape] ?? TABLE_SHAPE_META['4-seat'];
+                const statusMeta = TABLE_STATUS_META[table.status] ?? TABLE_STATUS_META.available;
+                const isSelected = table.id === selectedTableId;
+                const isDragging = table.id === draggingId;
+
+                return (
+                  <div
+                    key={table.id}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedTableId(table.id);
+                      }
+                    }}
+                    onPointerDown={(e) => handlePointerDownTable(e, table)}
+                    onPointerMove={handlePointerMoveTable}
+                    onPointerUp={handlePointerUpTable}
+                    style={{
+                      left: `${table.x_pct}%`,
+                      top: `${table.y_pct}%`,
+                      width: `${shapeMeta.widthPx}px`,
+                      height: `${shapeMeta.heightPx}px`,
+                      transform: 'translate(-50%, -50%)',
+                      touchAction: designMode ? 'none' : 'auto',
+                    }}
+                    className={`absolute z-10 flex items-center justify-center rounded-2xl transition-shadow ${
+                      designMode ? 'cursor-move' : 'cursor-pointer'
+                    } ${
+                      isSelected
+                        ? 'ring-3 ring-[#EA580C] ring-offset-2 ring-offset-[#FAF8F5] z-20'
+                        : 'hover:z-20'
+                    } ${isDragging ? 'scale-105 opacity-90' : ''}`}
+                  >
+                    <TableShapeSvg
+                      shape={table.shape}
+                      status={table.status}
+                      rotation={table.rotation}
+                      selected={isSelected}
+                    />
+
+                    {/* Upright Center Label Pill */}
+                    <span
+                      style={{
+                        backgroundColor: statusMeta.labelBg,
+                        color: statusMeta.labelText,
+                      }}
+                      className="pointer-events-none absolute rounded-lg px-2 py-0.5 text-[11px] font-black tracking-tight shadow-xs border border-black/10"
+                    >
+                      {table.label}
+                    </span>
+
+                    {/* Active Guest or Reserved Time Badge */}
+                    {table.status === 'occupied' && table.active_guest_name && (
+                      <span className="pointer-events-none absolute -bottom-2.5 max-w-[116px] truncate rounded-full bg-[#18181B] px-2 py-0.5 text-[9px] font-bold text-white shadow-xs">
+                        {table.active_guest_name}
+                      </span>
+                    )}
+                    {table.status === 'reserved' && (table.reserved_time || table.active_guest_name) && (
+                      <span className="pointer-events-none absolute -bottom-2.5 max-w-[120px] truncate rounded-full bg-[#F59E0B] px-2 py-0.5 text-[9px] font-black text-[#18181B] shadow-xs">
+                        {table.reserved_time ? `${table.reserved_time} ` : ''}
+                        {table.active_guest_name ?? ''}
+                      </span>
+                    )}
+                    {table.status === 'cleaning' && (
+                      <span className="pointer-events-none absolute -bottom-2.5 rounded-full bg-[#18181B] px-2 py-0.5 text-[9px] font-bold text-[#F59E0B] shadow-xs">
+                        Cleaning
+                      </span>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right Panel: Design Inspector (Design Mode) OR Live Host Action Drawer (Host Mode) */}
+        <div
+          className={
+            designMode && mode === 'admin'
+              ? 'lg:col-span-3'
+              : 'lg:col-span-4'
+          }
+        >
+          <div className="rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-4">
+            {!selectedTable ? (
+              <div className="py-10 text-center space-y-2">
+                <Users className="mx-auto h-8 w-8 text-stone-300" />
+                <p className="text-sm font-black text-[#18181B]">Select Any Table</p>
+                <p className="text-xs text-stone-500">
+                  {designMode
+                    ? 'Click a table on the canvas to rename, rotate, change zone, or delete.'
+                    : 'Click a table on the floor to seat walk-ins, assign a reservation, or update cleaning status.'}
+                </p>
+              </div>
+            ) : designMode && mode === 'admin' ? (
+              /* DESIGN INSPECTOR */
+              <div className="space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[#EA580C]">
+                      Table Inspector
+                    </p>
+                    <h3 className="text-base font-black text-[#18181B]">{selectedTable.label}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={deleteSelectedTable}
+                    className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 hover:bg-red-100 transition"
+                    title="Delete table"
+                    aria-label={`Delete ${selectedTable.label}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-600">
+                    Table / Chair Label
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={selectedTable.label}
+                    onChange={(e) => updateSelectedTable({ label: e.target.value })}
+                    className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 text-sm font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-600">
+                      Seat Capacity
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={40}
+                      value={selectedTable.capacity}
+                      onChange={(e) =>
+                        updateSelectedTable({
+                          capacity: Math.max(1, Number(e.target.value) || 1),
+                        })
+                      }
+                      className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 text-sm font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-600">
+                      Zone
+                    </label>
+                    <select
+                      value={selectedTable.zone}
+                      onChange={(e) => {
+                        const nextZone = e.target.value;
+                        updateSelectedTable({ zone: nextZone });
+                        setActiveZone(nextZone);
+                      }}
+                      className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-2.5 py-2 text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
+                    >
+                      {FLOOR_ZONES.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-600">
+                    Rotation ({selectedTable.rotation}°)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedTable({ rotation: (selectedTable.rotation + 45) % 360 })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
+                    >
+                      <RotateCw className="h-3.5 w-3.5 text-[#EA580C]" />
+                      +45°
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSelectedTable({ rotation: (selectedTable.rotation + 90) % 360 })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
+                    >
+                      <RotateCw className="h-3.5 w-3.5 text-[#EA580C]" />
+                      +90°
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#FAF8F5] px-3 py-2 text-[11px] text-stone-500">
+                  Position: <strong>{selectedTable.x_pct}%</strong> ×{' '}
+                  <strong>{selectedTable.y_pct}%</strong> · Click <strong>Save Layout</strong> above when done.
+                </div>
+              </div>
+            ) : (
+              /* LIVE HOST ACTION DRAWER */
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-display text-xl font-black text-[#18181B]">
+                        {selectedTable.label}
+                      </h3>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          TABLE_STATUS_META[selectedTable.status].pillClass
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            TABLE_STATUS_META[selectedTable.status].dotClass
+                          }`}
+                        />
+                        {TABLE_STATUS_META[selectedTable.status].label}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      {TABLE_SHAPE_META[selectedTable.shape].name} · {selectedTable.capacity} Seats ·{' '}
+                      {selectedTable.zone}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Current Occupant / Reservation Box */}
+                {selectedTable.active_guest_name && (
+                  <div className="rounded-2xl border border-[#EA580C]/30 bg-[#EA580C]/5 p-3 text-xs">
+                    <p className="font-bold uppercase tracking-wider text-[#EA580C]">
+                      {selectedTable.status === 'reserved' ? 'Upcoming Reservation' : 'Seated Guest'}
+                    </p>
+                    <p className="mt-1 text-sm font-black text-[#18181B]">
+                      {selectedTable.active_guest_name}
+                    </p>
+                    {selectedTable.reserved_time && (
+                      <p className="mt-0.5 inline-flex items-center gap-1 font-semibold text-stone-600">
+                        <Clock className="h-3 w-3 text-[#EA580C]" />
+                        {selectedTable.reserved_time}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Quick Status Buttons */}
+                <div className="grid grid-cols-2 gap-2">
+                  {selectedTable.status !== 'available' && (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => void handleLiveStatusUpdate(selectedTable, 'available')}
+                      className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                    >
+                      <Check className="h-4 w-4" />
+                      Mark Clean (Available)
+                    </button>
+                  )}
+                  {selectedTable.status !== 'cleaning' && (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => void handleLiveStatusUpdate(selectedTable, 'cleaning')}
+                      className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-[#18181B] px-3.5 py-2 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
+                    >
+                      Mark Needs Cleaning
+                    </button>
+                  )}
+                </div>
+
+                {/* Seat Walk-In Guest */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const label = walkInName.trim() || `Walk-In (${walkInSize})`;
+                    void handleLiveStatusUpdate(selectedTable, 'occupied', {
+                      guestName: label,
+                    });
+                    setWalkInName('');
+                  }}
+                  className="space-y-2.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3"
+                >
+                  <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#18181B]">
+                    <UserCheck className="h-3.5 w-3.5 text-[#EA580C]" />
+                    Seat Walk-In Guest
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={walkInName}
+                      onChange={(e) => setWalkInName(e.target.value)}
+                      placeholder="Guest name (e.g. Elena)"
+                      className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={walkInSize}
+                      onChange={(e) => setWalkInSize(Math.max(1, Number(e.target.value) || 1))}
+                      aria-label="Walk-in party size"
+                      className="w-14 rounded-xl border border-stone-300 bg-white px-2 py-2 text-center text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busyAction}
+                    className="w-full rounded-xl bg-[#EA580C] py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50 transition"
+                  >
+                    Seat at {selectedTable.label}
+                  </button>
+                </form>
+
+                {/* Assign Upcoming Reservation */}
+                <div className="space-y-2 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#18181B]">
+                    <CalendarCheck className="h-3.5 w-3.5 text-[#EA580C]" />
+                    Assign Upcoming Booking
+                  </p>
+                  {assignableBookings.length === 0 ? (
+                    <p className="text-[11px] text-stone-500">
+                      No upcoming confirmed bookings in the queue right now.
+                    </p>
+                  ) : (
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                      {assignableBookings.map((bk) => (
+                        <div
+                          key={bk.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-[#18181B]">{bk.guest_name}</p>
+                            <p className="text-[10px] text-stone-500">
+                              {bk.time_slot} · {bk.party_size}G · {bk.reference_code}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 gap-1">
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() =>
+                                void handleLiveStatusUpdate(selectedTable, 'reserved', {
+                                  guestName: bk.guest_name,
+                                  bookingId: bk.id,
+                                  reservedTime: bk.time_slot,
+                                })
+                              }
+                              className="rounded-lg bg-[#F59E0B]/20 px-2 py-1 text-[10px] font-black text-[#92400E] hover:bg-[#F59E0B]/35"
+                            >
+                              Hold
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() =>
+                                void handleLiveStatusUpdate(selectedTable, 'occupied', {
+                                  guestName: bk.guest_name,
+                                  bookingId: bk.id,
+                                  reservedTime: bk.time_slot,
+                                })
+                              }
+                              className="rounded-lg bg-[#EA580C] px-2 py-1 text-[10px] font-black text-white hover:bg-[#C2410C]"
+                            >
+                              Seat
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Table QR Code URL */}
+                <div className="rounded-2xl border border-stone-200 bg-white p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-stone-700">
+                      <QrCode className="h-3.5 w-3.5 text-[#EA580C]" />
+                      Table QR Code Link
+                    </span>
+                    <Link
+                      href={`/r/${restaurant.slug}?table=${encodeURIComponent(selectedTable.label)}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#EA580C] hover:underline"
+                    >
+                      Open <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F5] px-2.5 py-2">
+                    <span className="truncate font-mono text-[10px] text-stone-600">
+                      {shareOrigin}/r/{restaurant.slug}?table={encodeURIComponent(selectedTable.label)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyQrUrl(selectedTable)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#18181B] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-stone-800"
+                    >
+                      {copiedQrId === selectedTable.id ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Load Default Template Modal */}
+      {showTemplatePicker && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="template-picker-title"
+        >
+          <div className="w-full max-w-2xl rounded-3xl border border-stone-200 bg-[#FAF8F5] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4">
+              <div>
+                <BrushBadge
+                  variant="tag"
+                  brushClassName="text-[#EA580C]/15"
+                  className="px-3 py-0.5"
+                  contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+                >
+                  1-CLICK FLOOR TEMPLATES
+                </BrushBadge>
+                <h3
+                  id="template-picker-title"
+                  className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
+                >
+                  Choose a Default Floor Layout
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTemplatePicker(false)}
+                className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200/70"
+                aria-label="Close templates"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {FLOOR_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => void handleApplyTemplate(tpl)}
+                  className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 text-left hover:border-[#EA580C] hover:shadow-md transition"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-display text-base font-black text-[#18181B] group-hover:text-[#EA580C]">
+                        {tpl.name}
+                      </h4>
+                      <span className="rounded-full bg-[#EA580C]/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#EA580C]">
+                        {tpl.badge}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-stone-600">{tpl.description}</p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] font-black uppercase tracking-wider text-[#EA580C]">
+                    <span>Apply Layout</span>
+                    <span>→</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

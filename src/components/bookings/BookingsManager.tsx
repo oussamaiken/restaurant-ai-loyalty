@@ -12,6 +12,8 @@ import {
   Crown,
   ExternalLink,
   Globe,
+  LayoutGrid,
+  ListFilter,
   Mail,
   MessageSquareText,
   Phone,
@@ -26,13 +28,14 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
+import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import {
   BOOKING_STATUS_META,
   formatBookingShortDate,
   getSampleBookingsForCategory,
   getTodayIsoDate,
 } from '@/lib/bookings';
-import type { Booking, BookingStatus, Restaurant } from '@/types/database';
+import type { Booking, BookingStatus, Restaurant, VenueTable } from '@/types/database';
 
 type FilterTab = 'today' | 'upcoming' | 'all' | 'seated' | 'completed' | 'no_show';
 
@@ -43,6 +46,8 @@ interface BookingsManagerProps {
   >;
   initialBookings: Booking[];
   tableAvailable?: boolean;
+  initialVenueTables?: VenueTable[];
+  floorTableAvailable?: boolean;
   appUrl?: string;
   mode: 'admin' | 'staff';
   onBookingsChange?: (bookings: Booking[]) => void;
@@ -62,11 +67,14 @@ export function BookingsManager({
   restaurant,
   initialBookings,
   tableAvailable = true,
+  initialVenueTables = [],
+  floorTableAvailable = true,
   appUrl,
   mode,
   onBookingsChange,
   onStatusChanged,
 }: BookingsManagerProps) {
+  const [viewMode, setViewMode] = useState<'list' | 'floor'>('list');
   const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
   const [dataSource, setDataSource] = useState<'live' | 'sample'>(
     initialBookings.length > 0 ? 'live' : 'sample'
@@ -598,7 +606,78 @@ export function BookingsManager({
         </div>
       </div>
 
-      {/* Smart Filter Bar & Search */}
+      {/* View Switcher: List View vs Interactive Floor Plan */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Bookings display view"
+          className="inline-flex items-center rounded-2xl border border-stone-200 bg-white p-1 shadow-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
+              viewMode === 'list'
+                ? 'bg-[#18181B] text-white shadow-xs'
+                : 'text-stone-600 hover:text-[#18181B]'
+            }`}
+          >
+            <ListFilter className="h-3.5 w-3.5" />
+            List View
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('floor')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
+              viewMode === 'floor'
+                ? 'bg-[#EA580C] text-white shadow-xs'
+                : 'text-stone-600 hover:text-[#EA580C]'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Floor Plan
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'floor' ? (
+        <FloorPlanWorkspace
+          restaurant={restaurant}
+          initialTables={initialVenueTables}
+          floorTableAvailable={floorTableAvailable}
+          bookings={activeList}
+          appUrl={appUrl}
+          mode={mode}
+          onBookingSynced={(bookingId, tableLabel) => {
+            if (dataSource === 'sample') {
+              setSampleBookings((prev) =>
+                prev.map((row) =>
+                  row.id === bookingId
+                    ? { ...row, status: 'checked_in', service_or_table: tableLabel }
+                    : row
+                )
+              );
+              return;
+            }
+            setLiveBookings((prev) => {
+              const next = prev.map((row) =>
+                row.id === bookingId
+                  ? {
+                      ...row,
+                      status: 'checked_in' as BookingStatus,
+                      service_or_table: tableLabel,
+                      checked_in_at: new Date().toISOString(),
+                    }
+                  : row
+              );
+              onBookingsChange?.(next);
+              return next;
+            });
+          }}
+        />
+      ) : (
+        <>
+          {/* Smart Filter Bar & Search */}
       <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Status / View Filter Pills */}
@@ -829,6 +908,8 @@ export function BookingsManager({
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* Add Manual Booking / Walk-In Modal */}

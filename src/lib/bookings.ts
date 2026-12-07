@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { normalizeBusinessCategory } from '@/lib/industryPresets';
-import type { Booking, BookingStatus, Database } from '@/types/database';
+import type { Booking, BookingStatus, Database, VenueTable } from '@/types/database';
 
 export function generateBookingRefCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -252,5 +252,34 @@ export async function fetchRestaurantBookings(
   return {
     bookings: (data as Booking[]) ?? [],
     tableAvailable: true,
+  };
+}
+
+export async function fetchRestaurantVenueTables(
+  admin: SupabaseClient<Database>,
+  restaurantId: string
+): Promise<{ tables: VenueTable[]; floorTableAvailable: boolean }> {
+  const { data, error } = await admin
+    .from('venue_tables')
+    .select('*')
+    .eq('restaurant_id', restaurantId)
+    .order('zone', { ascending: true })
+    .order('label', { ascending: true });
+
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST205' || error.message?.includes('venue_tables')) {
+      return { tables: [], floorTableAvailable: false };
+    }
+    console.error('[FloorPlan] Failed to query venue_tables:', error);
+    return { tables: [], floorTableAvailable: true };
+  }
+
+  return {
+    tables: ((data as VenueTable[]) ?? []).map((t) => ({
+      ...t,
+      x_pct: Number(t.x_pct),
+      y_pct: Number(t.y_pct),
+    })),
+    floorTableAvailable: true,
   };
 }
