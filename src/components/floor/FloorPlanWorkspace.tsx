@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   CalendarCheck,
   Check,
   ChefHat,
@@ -62,6 +63,7 @@ interface FloorPlanWorkspaceProps {
   mode: 'admin' | 'staff';
   openTakeawaySignal?: number;
   fullViewport?: boolean;
+  onBackToAdmin?: () => void;
   onBookingSynced?: (bookingId: string, tableLabel: string) => void;
 }
 
@@ -83,11 +85,13 @@ export function FloorPlanWorkspace({
   mode,
   openTakeawaySignal = 0,
   fullViewport = false,
+  onBackToAdmin,
   onBookingSynced,
 }: FloorPlanWorkspaceProps) {
   const storageKey = `vl_floor_plan_${restaurant.id}`;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [fullScreenPos, setFullScreenPos] = useState(fullViewport);
+  const isStaticViewport = Boolean(onBackToAdmin) || fullScreenPos;
 
   function normalizeZoneName(z: string): string {
     if (z === 'Outdoor') return 'Outdoor Terrace';
@@ -730,16 +734,28 @@ export function FloorPlanWorkspace({
   return (
     <div
       className={
-        fullScreenPos
-          ? 'fixed inset-0 z-[70] min-h-screen w-screen overflow-x-hidden overflow-y-auto bg-[#FAF8F5] p-3 sm:p-5 space-y-4'
-          : 'w-full max-w-full overflow-x-hidden space-y-4'
+        onBackToAdmin
+          ? 'flex h-full min-h-0 w-full flex-col gap-3 overflow-hidden'
+          : fullScreenPos
+            ? 'fixed inset-0 z-[70] flex h-screen w-screen flex-col gap-3 overflow-hidden bg-[#FAF8F5] p-3 sm:p-4'
+            : 'w-full max-w-full overflow-x-hidden space-y-4'
       }
     >
-      {/* Top Bar: Zone Tabs + Mode Toggle + Template / Save Actions */}
-      <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Zone Tabs */}
+      {/* Compact Top Bar: Back Button + Zone Tabs + Status Counters + Action Buttons */}
+      <div className="shrink-0 rounded-2xl border border-stone-200/80 bg-white px-3.5 py-2.5 shadow-xs space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Back to Admin + Zone Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
+            {onBackToAdmin && (
+              <button
+                type="button"
+                onClick={onBackToAdmin}
+                className="mr-1 inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-[#EA580C]" />
+                Back to Admin
+              </button>
+            )}
             {FLOOR_ZONES.map((zone) => {
               const active = activeZone === zone;
               const count = zoneCounts[zone] ?? 0;
@@ -753,8 +769,8 @@ export function FloorPlanWorkspace({
                   <BrushBadge
                     variant="tag"
                     brushClassName="text-[#18181B]"
-                    className="px-4 py-1.5"
-                    contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                    className="px-3.5 py-1"
+                    contentClassName="gap-1.5 text-[11px] font-black uppercase tracking-wide text-white whitespace-nowrap"
                   >
                     <span>{zone}</span>
                     <span className="rounded-full bg-[#EA580C] px-1.5 py-0.5 text-[10px] text-white">
@@ -767,7 +783,7 @@ export function FloorPlanWorkspace({
                   key={zone}
                   type="button"
                   onClick={() => setActiveZone(zone)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#FAF8F5] px-3 py-1 text-[11px] font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
                 >
                   <span>{zone}</span>
                   <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-black text-stone-700">
@@ -779,7 +795,7 @@ export function FloorPlanWorkspace({
           </div>
 
           {/* Right Controls */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {!designMode && (
               <>
                 <button
@@ -791,7 +807,7 @@ export function FloorPlanWorkspace({
                       initialOrder: null,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
                 >
                   <ShoppingBag className="h-3.5 w-3.5" />
                   New Takeaway Order
@@ -799,29 +815,31 @@ export function FloorPlanWorkspace({
 
                 <Link
                   href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
                 >
                   <ChefHat className="h-3.5 w-3.5" />
                   Kitchen Display
                 </Link>
 
-                <button
-                  type="button"
-                  onClick={() => setFullScreenPos((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
-                >
-                  {fullScreenPos ? (
-                    <>
-                      <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                      Exit Full Screen
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                      Full Screen POS Mode
-                    </>
-                  )}
-                </button>
+                {!onBackToAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setFullScreenPos((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                  >
+                    {fullScreenPos ? (
+                      <>
+                        <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                        Exit Full Screen
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                        Full Screen POS Mode
+                      </>
+                    )}
+                  </button>
+                )}
               </>
             )}
 
@@ -830,7 +848,7 @@ export function FloorPlanWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowTemplatePicker(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                 >
                   <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
                   Load Default Template
@@ -839,7 +857,7 @@ export function FloorPlanWorkspace({
                 <button
                   type="button"
                   onClick={() => setDesignMode((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wide transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
                     designMode
                       ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
                       : 'border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C] hover:bg-[#EA580C]/15'
@@ -854,7 +872,7 @@ export function FloorPlanWorkspace({
                     type="button"
                     disabled={savingLayout}
                     onClick={() => void saveFloorLayout()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingLayout ? 'Saving...' : 'Save Layout'}
@@ -865,8 +883,8 @@ export function FloorPlanWorkspace({
           </div>
         </div>
 
-        {/* Status Legend Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5 text-[11px]">
+        {/* Compact Status Counters Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-3">
             {(['available', 'occupied', 'reserved', 'cleaning'] as TableStatus[]).map((st) => {
               const meta = TABLE_STATUS_META[st];
@@ -887,14 +905,14 @@ export function FloorPlanWorkspace({
       </div>
 
       {!dbAvailable && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+        <div className="shrink-0 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">
           Using local floor plan storage until <code className="font-mono font-bold">supabase/migrations/add_venue_tables.sql</code> is executed in Supabase.
         </div>
       )}
 
       {toast && (
         <div
-          className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
+          className={`shrink-0 flex items-center justify-between rounded-2xl border px-4 py-2 text-xs font-semibold ${
             toast.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-red-200 bg-red-50 text-red-700'
@@ -908,10 +926,18 @@ export function FloorPlanWorkspace({
       )}
 
       {/* Main Split Workspace: Palette (Design Mode) + Floor Canvas + Inspector/Action Drawer */}
-      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-12">
+      <div
+        className={`grid w-full min-w-0 gap-3 ${
+          isStaticViewport ? 'flex-1 min-h-0 overflow-hidden' : ''
+        } lg:grid-cols-12`}
+      >
         {/* Left Palette in Design Mode */}
         {designMode && mode === 'admin' && (
-          <div className="min-w-0 lg:col-span-3 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3">
+          <div
+            className={`min-w-0 lg:col-span-3 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3 ${
+              isStaticViewport ? 'h-full min-h-0 overflow-y-auto' : ''
+            }`}
+          >
             <div className="flex items-center gap-2 border-b border-stone-100 pb-2.5">
               <Grid className="h-4 w-4 text-[#EA580C]" />
               <h3 className="text-xs font-black uppercase tracking-wider text-[#18181B]">
@@ -954,7 +980,7 @@ export function FloorPlanWorkspace({
 
         {/* Center Architectural Canvas */}
         <div
-          className={`min-w-0 ${
+          className={`min-w-0 ${isStaticViewport ? 'h-full min-h-0' : ''} ${
             designMode && mode === 'admin'
               ? 'lg:col-span-6'
               : 'lg:col-span-8'
@@ -975,7 +1001,11 @@ export function FloorPlanWorkspace({
                   }
                 : undefined
             }
-            className={`relative h-[500px] sm:h-[600px] lg:h-[640px] w-full overflow-hidden rounded-3xl border-2 bg-[#FAF8F5] shadow-inner select-none ${
+            className={`relative w-full overflow-hidden rounded-3xl border-2 bg-[#FAF8F5] shadow-inner select-none ${
+              isStaticViewport
+                ? 'h-full min-h-[340px]'
+                : 'h-[500px] sm:h-[600px] lg:h-[640px]'
+            } ${
               designMode ? 'border-[#EA580C]/50' : 'border-stone-200'
             }`}
           >
@@ -1163,13 +1193,17 @@ export function FloorPlanWorkspace({
 
         {/* Right Panel: Design Inspector (Design Mode) OR Live Host Action Drawer (Host Mode) */}
         <div
-          className={`min-w-0 ${
+          className={`min-w-0 ${isStaticViewport ? 'h-full min-h-0' : ''} ${
             designMode && mode === 'admin'
               ? 'lg:col-span-3'
               : 'lg:col-span-4'
           }`}
         >
-          <div className="w-full min-w-0 rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-4">
+          <div
+            className={`w-full min-w-0 rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-4 ${
+              isStaticViewport ? 'h-full min-h-0 overflow-y-auto' : ''
+            }`}
+          >
             {!selectedTable ? (
               <div className="py-10 text-center space-y-2">
                 <Users className="mx-auto h-8 w-8 text-stone-300" />
@@ -1686,7 +1720,7 @@ export function FloorPlanWorkspace({
 
       {/* Takeaway Quick Strip (when open takeaway tickets exist) */}
       {takeawayOrders.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 shadow-xs">
+        <div className="shrink-0 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2 shadow-xs">
           <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#EA580C]">
             <ShoppingBag className="h-3.5 w-3.5" />
             Active Takeaway Tickets ({takeawayOrders.length}):

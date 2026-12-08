@@ -179,6 +179,37 @@ export function AdminDashboardClient({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  if (activeTab === 'floor') {
+    return (
+      <div className="fixed inset-0 flex h-screen w-screen flex-col overflow-hidden bg-[#FAF8F5] text-stone-900 p-3 sm:p-4">
+        <FloorPlanWorkspace
+          restaurant={restaurant}
+          initialTables={initialVenueTables}
+          floorTableAvailable={floorTableAvailable}
+          bookings={bookings}
+          appUrl={appUrl}
+          mode="admin"
+          fullViewport
+          onBackToAdmin={() => setActiveTab('overview')}
+          onBookingSynced={(bookingId, tableLabel) => {
+            setBookings((prev) =>
+              prev.map((row) =>
+                row.id === bookingId
+                  ? {
+                      ...row,
+                      status: 'checked_in',
+                      service_or_table: tableLabel,
+                      checked_in_at: new Date().toISOString(),
+                    }
+                  : row
+              )
+            );
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 pb-16 overflow-x-clip">
       {/* Editorial Charcoal Brand Header & Brush-Stroke Nav */}
@@ -279,13 +310,7 @@ export function AdminDashboardClient({
       <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip className="print:hidden" />
 
       {/* Main Content */}
-      <main
-        className={
-          activeTab === 'floor'
-            ? 'w-full max-w-full overflow-x-hidden px-3 sm:px-6 pt-5'
-            : 'mx-auto max-w-7xl px-4 sm:px-6 pt-5'
-        }
-      >
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
         {activeTab === 'overview' && (
           <AnalyticsOverview
             restaurant={restaurant}
@@ -312,30 +337,6 @@ export function AdminDashboardClient({
             mode="admin"
             onBookingsChange={setBookings}
             onOpenFloorPlan={() => setActiveTab('floor')}
-          />
-        )}
-        {activeTab === 'floor' && (
-          <FloorPlanWorkspace
-            restaurant={restaurant}
-            initialTables={initialVenueTables}
-            floorTableAvailable={floorTableAvailable}
-            bookings={bookings}
-            appUrl={appUrl}
-            mode="admin"
-            onBookingSynced={(bookingId, tableLabel) => {
-              setBookings((prev) =>
-                prev.map((row) =>
-                  row.id === bookingId
-                    ? {
-                        ...row,
-                        status: 'checked_in',
-                        service_or_table: tableLabel,
-                        checked_in_at: new Date().toISOString(),
-                      }
-                    : row
-                )
-              );
-            }}
           />
         )}
         {activeTab === 'menu' && (
