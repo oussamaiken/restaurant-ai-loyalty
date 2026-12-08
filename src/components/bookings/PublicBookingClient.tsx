@@ -9,10 +9,12 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   Crown,
   Mail,
   MessageSquareText,
   Phone,
+  ShieldCheck,
   Sparkles,
   User,
   Users,
@@ -26,11 +28,13 @@ import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
 import {
   addDaysIsoDate,
+  computeBookingDeposit,
   formatBookingShortDate,
   getTodayIsoDate,
   type RestaurantPacingConfig,
   type SlotAvailabilityItem,
 } from '@/lib/bookings';
+import { formatPrice } from '@/lib/currency';
 import { normalizeBusinessCategory } from '@/lib/industryPresets';
 import type { PublicRestaurant } from '@/types/database';
 
@@ -46,6 +50,9 @@ interface PublicBookingSummary {
   is_vip: boolean;
   status: string;
   booking_source?: string;
+  deposit_required?: boolean;
+  deposit_amount?: number;
+  deposit_status?: string;
 }
 
 interface PublicBookingClientProps {
@@ -89,6 +96,10 @@ export function PublicBookingClient({
     minPartySize: 1,
     maxPartySize: 12,
     autoAssignTable: true,
+    depositEnabled: false,
+    depositMinGuests: 4,
+    depositAmount: 0,
+    depositPerGuest: false,
   },
   initialSlots = [],
   initialManagedBooking = null,
@@ -127,6 +138,7 @@ export function PublicBookingClient({
   const [confirmed, setConfirmed] = useState<PublicBookingSummary | null>(initialManagedBooking);
   const [cancellingBooking, setCancellingBooking] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [depositPaid, setDepositPaid] = useState(true);
 
   // Notify Me state when a slot is full
   const [showNotifyForm, setShowNotifyForm] = useState(false);
@@ -186,6 +198,12 @@ export function PublicBookingClient({
     return base.length > 0 ? base : [initialPacing.minPartySize];
   }, [initialPacing.minPartySize, initialPacing.maxPartySize]);
 
+  const depositCheck = useMemo(
+    () => computeBookingDeposit(initialPacing, partySize),
+    [initialPacing, partySize]
+  );
+  const currency = restaurant.currency || 'USD';
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage('');
@@ -215,6 +233,7 @@ export function PublicBookingClient({
           serviceOrTable: serviceOrTable.trim(),
           notes: notes.trim(),
           bookingSource: initialSource,
+          depositPaid: depositCheck.depositRequired ? depositPaid : false,
         }),
       });
 
@@ -503,6 +522,23 @@ export function PublicBookingClient({
                     {confirmed.notes || 'None added'}
                   </p>
                 </div>
+
+                {confirmed.deposit_required && Number(confirmed.deposit_amount ?? 0) > 0 && (
+                  <div className="sm:col-span-2 flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs">
+                    <div className="flex items-center gap-2 font-black text-emerald-900">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      <span>
+                        Table Deposit:{' '}
+                        {formatPrice(Number(confirmed.deposit_amount), currency)}
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                      {confirmed.deposit_status === 'paid'
+                        ? 'Paid · 100% Credited to Bill'
+                        : confirmed.deposit_status || 'Required'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-200 bg-[#FAF8F5] px-6 py-4">
@@ -901,6 +937,37 @@ export function PublicBookingClient({
                 </div>
               </div>
 
+              {depositCheck.depositRequired && (
+                <div className="rounded-2xl border-2 border-[#EA580C]/30 bg-orange-50/70 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#EA580C]">
+                      <CreditCard className="h-4 w-4" />
+                      Table Deposit Required ({formatPrice(depositCheck.depositAmount, currency)})
+                    </div>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800">
+                      100% Credited to Final Bill
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600">
+                    Parties of {initialPacing.depositMinGuests}+ guests require a refundable{' '}
+                    <strong>{formatPrice(depositCheck.depositAmount, currency)}</strong> table hold
+                    deposit. It is automatically deducted from your restaurant check.
+                  </p>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#EA580C]/25 bg-white px-3.5 py-2.5 text-xs font-bold text-[#18181B]">
+                    <input
+                      type="checkbox"
+                      checked={depositPaid}
+                      onChange={(e) => setDepositPaid(e.target.checked)}
+                      className="h-4 w-4 accent-[#EA580C]"
+                    />
+                    <span>
+                      Authorize instant {formatPrice(depositCheck.depositAmount, currency)} table
+                      deposit now (recommended)
+                    </span>
+                  </label>
+                </div>
+              )}
+
               {errorMessage && (
                 <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
                   {errorMessage}
@@ -916,7 +983,9 @@ export function PublicBookingClient({
                   ? 'Confirming Reservation...'
                   : isSelectedSlotFull
                     ? 'Slot Full — Pick Another Time or Join Notify Me'
-                    : 'Confirm Booking'}
+                    : depositCheck.depositRequired && depositPaid
+                      ? `Pay ${formatPrice(depositCheck.depositAmount, currency)} Deposit & Confirm Table`
+                      : 'Confirm Booking'}
               </button>
             </form>
           </div>

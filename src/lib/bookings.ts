@@ -25,6 +25,10 @@ export interface RestaurantPacingConfig {
   minPartySize: number;
   maxPartySize: number;
   autoAssignTable: boolean;
+  depositEnabled: boolean;
+  depositMinGuests: number;
+  depositAmount: number;
+  depositPerGuest: boolean;
 }
 
 export function getRestaurantPacingConfig(
@@ -34,17 +38,46 @@ export function getRestaurantPacingConfig(
     | 'booking_min_party_size'
     | 'booking_max_party_size'
     | 'booking_auto_assign_table'
+    | 'booking_deposit_enabled'
+    | 'booking_deposit_min_guests'
+    | 'booking_deposit_amount'
+    | 'booking_deposit_per_guest'
   >> | null
 ): RestaurantPacingConfig {
   const maxGuests = Number(restaurant?.booking_max_guests_per_slot);
   const minParty = Number(restaurant?.booking_min_party_size);
   const maxParty = Number(restaurant?.booking_max_party_size);
+  const depMinGuests = Number(restaurant?.booking_deposit_min_guests);
+  const depAmount = Number(restaurant?.booking_deposit_amount);
 
   return {
     maxGuestsPerSlot: Number.isFinite(maxGuests) && maxGuests > 0 ? maxGuests : 24,
     minPartySize: Number.isFinite(minParty) && minParty >= 1 ? minParty : 1,
     maxPartySize: Number.isFinite(maxParty) && maxParty >= 1 ? maxParty : 12,
     autoAssignTable: restaurant?.booking_auto_assign_table !== false,
+    depositEnabled: Boolean(restaurant?.booking_deposit_enabled),
+    depositMinGuests: Number.isFinite(depMinGuests) && depMinGuests >= 1 ? depMinGuests : 4,
+    depositAmount: Number.isFinite(depAmount) && depAmount >= 0 ? depAmount : 0,
+    depositPerGuest: Boolean(restaurant?.booking_deposit_per_guest),
+  };
+}
+
+export function computeBookingDeposit(
+  pacing: RestaurantPacingConfig,
+  partySize: number
+): { depositRequired: boolean; depositAmount: number } {
+  if (!pacing.depositEnabled || pacing.depositAmount <= 0) {
+    return { depositRequired: false, depositAmount: 0 };
+  }
+  if (partySize < pacing.depositMinGuests) {
+    return { depositRequired: false, depositAmount: 0 };
+  }
+  const total = pacing.depositPerGuest
+    ? Math.round(pacing.depositAmount * partySize * 100) / 100
+    : Math.round(pacing.depositAmount * 100) / 100;
+  return {
+    depositRequired: total > 0,
+    depositAmount: total,
   };
 }
 

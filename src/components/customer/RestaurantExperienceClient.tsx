@@ -10,7 +10,8 @@ import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { getIndustryPreset } from '@/lib/industryPresets';
 import { SocialLinksBar } from './SocialLinksBar';
 import { FeedbackFunnel } from './FeedbackFunnel';
-import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
+import { DigitalWalletCard } from '@/components/loyalty/DigitalWalletCard';
+import type { Customer, MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
   restaurant: PublicRestaurant;
@@ -28,6 +29,7 @@ export function RestaurantExperienceClient({
   referralCode,
 }: RestaurantExperienceClientProps) {
   const [customerToken, setCustomerToken] = useState<string | null>(null);
+  const [customerProfile, setCustomerProfile] = useState<Customer | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'chat' | 'menu'>('chat');
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
@@ -59,6 +61,10 @@ export function RestaurantExperienceClient({
         if (cancelled) return;
 
         if (res.ok) {
+          const passData = (await res.json().catch(() => ({}))) as { customer?: Customer };
+          if (passData.customer) {
+            setCustomerProfile(passData.customer);
+          }
           setCustomerToken(saved);
           setModalOpen(false);
         } else {
@@ -104,6 +110,14 @@ export function RestaurantExperienceClient({
     } catch {
       // Ignore storage errors
     }
+    void fetch(`/api/pass/${encodeURIComponent(token)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((passData: { customer?: Customer } | null) => {
+        if (passData?.customer) {
+          setCustomerProfile(passData.customer);
+        }
+      })
+      .catch(() => undefined);
   }
 
   function handleAskAboutDish(dishName: string) {
@@ -285,6 +299,29 @@ export function RestaurantExperienceClient({
             >
               Unlock Now
             </button>
+          </div>
+        )}
+
+        {customerProfile && restaurant.stamp_card_enabled !== false && (
+          <div className="mb-6">
+            <DigitalWalletCard
+              compact
+              restaurantName={restaurant.name}
+              restaurantLogoUrl={restaurant.logo_url}
+              brandPrimaryColor={primaryColor}
+              customerName={customerProfile.full_name}
+              walletSerial={
+                customerProfile.wallet_pass_serial ||
+                `VL-${customerProfile.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`
+              }
+              customerToken={customerProfile.access_token}
+              visitStamps={customerProfile.visit_stamps ?? 0}
+              stampTarget={restaurant.stamp_card_target ?? 4}
+              freeDishesAvailable={customerProfile.free_dishes_available ?? 0}
+              rewardTitle={
+                restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'
+              }
+            />
           </div>
         )}
 

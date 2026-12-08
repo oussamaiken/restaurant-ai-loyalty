@@ -41,6 +41,13 @@ export function generateAccessToken(): string {
 }
 
 /**
+ * Generates a unique Wallet Pass serial code (e.g., VL-8K4M92PX).
+ */
+export function generateWalletSerial(): string {
+  return `VL-${randomCodeSegment(8)}`;
+}
+
+/**
  * Normalizes a country dialing code and local phone number into E.164 format.
  */
 export function normalizePhone(countryCode: string, rawPhone: string): string {

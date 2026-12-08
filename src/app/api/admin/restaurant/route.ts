@@ -40,6 +40,15 @@ const restaurantUpsertSchema = z.object({
   twilio_sender_number: z.string().trim().max(30).optional().default(''),
   business_category: z.string().trim().max(40).optional(),
   payment_timing: z.enum(['pay_after', 'pay_before']).optional(),
+  booking_deposit_enabled: z.boolean().optional(),
+  booking_deposit_min_guests: z.coerce.number().int().min(1).max(50).optional(),
+  booking_deposit_amount: z.coerce.number().min(0).max(999999).optional(),
+  booking_deposit_per_guest: z.boolean().optional(),
+  vat_dine_in_percent: z.coerce.number().min(0).max(100).optional(),
+  vat_takeaway_percent: z.coerce.number().min(0).max(100).optional(),
+  stamp_card_enabled: z.boolean().optional(),
+  stamp_card_target: z.coerce.number().int().min(1).max(30).optional(),
+  stamp_card_reward_title: z.string().trim().min(1).max(160).optional(),
 });
 
 export async function GET() {

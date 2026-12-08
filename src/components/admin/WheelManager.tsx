@@ -31,6 +31,13 @@ export function WheelManager({
   const [gamificationEnabled, setGamificationEnabled] = useState(
     restaurant.gamification_enabled
   );
+  const [stampEnabled, setStampEnabled] = useState(restaurant.stamp_card_enabled !== false);
+  const [stampTarget, setStampTarget] = useState(Number(restaurant.stamp_card_target ?? 4));
+  const [stampRewardTitle, setStampRewardTitle] = useState(
+    restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'
+  );
+  const [savingStamp, setSavingStamp] = useState(false);
+
   const [prizes, setPrizes] = useState<WheelPrize[]>(initialPrizes);
   const [newLabel, setNewLabel] = useState('');
   const [newColor, setNewColor] = useState('#8B5CF6');
@@ -81,6 +88,38 @@ export function WheelManager({
       setError('Network error updating wheel mode');
     } finally {
       setSavingToggle(false);
+    }
+  }
+
+  async function handleSaveStampSettings(e: FormEvent) {
+    e.preventDefault();
+    setSavingStamp(true);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const res = await fetch('/api/admin/restaurant', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stamp_card_enabled: stampEnabled,
+          stamp_card_target: Math.max(1, Math.min(30, Number(stampTarget) || 4)),
+          stamp_card_reward_title: stampRewardTitle.trim() || 'Free Main Dish on Your Next Visit',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || 'Could not save Digital Stamp Card settings');
+        return;
+      }
+      setStatusMsg(
+        stampEnabled
+          ? `Digital Stamp Card saved: Eat ${stampTarget} times -> ${stampRewardTitle}`
+          : 'Digital Stamp Card disabled.'
+      );
+    } catch {
+      setError('Network error updating Stamp Card settings');
+    } finally {
+      setSavingStamp(false);
     }
   }
 
@@ -242,6 +281,84 @@ export function WheelManager({
           {statusMsg}
         </div>
       )}
+
+      {/* Digital Stamp Card ("Eat 4 Times, 5th Dish Free") Configuration */}
+      <form
+        onSubmit={handleSaveStampSettings}
+        className="rounded-3xl border border-[#EA580C]/20 bg-white p-5 shadow-xs space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <BrushBadge
+              variant="tag"
+              brushClassName="text-[#EA580C]/15"
+              className="px-3.5 py-0.5"
+              contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+            >
+              APPLE &amp; GOOGLE WALLET PASS
+            </BrushBadge>
+            <h3 className="mt-1 text-base font-black uppercase tracking-tight text-[#18181B]">
+              Digital Stamp Card (&ldquo;Eat {stampTarget} Times, Get #{stampTarget + 1} Free&rdquo;)
+            </h3>
+            <p className="text-xs text-stone-500">
+              Guests collect automatic visit stamps whenever a linked check is paid on POS, and
+              unlock a 1-tap Free Dish reward.
+            </p>
+          </div>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-200 bg-[#FAF8F5] px-4 py-2 text-xs font-black text-[#18181B]">
+            <input
+              type="checkbox"
+              checked={stampEnabled}
+              onChange={(e) => setStampEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#EA580C]"
+            />
+            {stampEnabled ? 'Stamp Card Active' : 'Stamp Card Off'}
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="sm:col-span-4">
+            <label className="mb-1 block text-xs font-bold text-stone-600">
+              Paid Visits Required for Free Dish
+            </label>
+            <select
+              value={stampTarget}
+              onChange={(e) => setStampTarget(Number(e.target.value))}
+              className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm font-bold text-[#18181B] outline-none focus:border-[#EA580C]"
+            >
+              {[3, 4, 5, 6, 8, 9, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n} paid visits ({n + 1}th dish FREE)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-6">
+            <label className="mb-1 block text-xs font-bold text-stone-600">
+              Unlocked Reward Label
+            </label>
+            <input
+              type="text"
+              required
+              value={stampRewardTitle}
+              onChange={(e) => setStampRewardTitle(e.target.value)}
+              placeholder="Free Main Dish on Your Next Visit"
+              className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
+            />
+          </div>
+          <div className="flex items-end sm:col-span-2">
+            <button
+              type="submit"
+              disabled={savingStamp}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50 transition"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingStamp ? 'Saving...' : 'Save Card'}
+            </button>
+          </div>
+        </div>
+      </form>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Live Wheel Preview */}

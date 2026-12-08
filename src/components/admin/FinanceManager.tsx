@@ -10,6 +10,7 @@ import {
   PackagePlus,
   Plus,
   Receipt,
+  Save,
   Trash2,
   TrendingUp,
   Upload,
@@ -43,6 +44,35 @@ interface InventoryOption {
   unit_cost: number;
 }
 
+interface VatSummaryData {
+  dineInRate: number;
+  takeawayRate: number;
+  dineInOrdersCount: number;
+  dineInGross: number;
+  dineInNet: number;
+  dineInVat: number;
+  takeawayOrdersCount: number;
+  takeawayGross: number;
+  takeawayNet: number;
+  takeawayVat: number;
+  totalVatCollected: number;
+  totalNetSales: number;
+  totalGrossSales: number;
+}
+
+interface VatOrderLedgerRow {
+  id: string;
+  date: string;
+  tracking_code: string;
+  order_type: string;
+  payment_method: string;
+  net_amount: number;
+  vat_rate_percent: number;
+  vat_amount: number;
+  total: number;
+  deposit_credited: number;
+}
+
 interface FinanceResponse {
   mode: 'month' | 'date';
   periodLabel: string;
@@ -63,6 +93,12 @@ interface FinanceResponse {
   expenses: BusinessExpense[];
   dailyBreakdown: DailyBreakdownRow[];
   zReports: DailyZReport[];
+  vatSettings?: {
+    vat_dine_in_percent: number;
+    vat_takeaway_percent: number;
+  };
+  vatSummary?: VatSummaryData;
+  vatOrderLedger?: VatOrderLedgerRow[];
   inventoryOptions: InventoryOption[];
   error?: string;
 }
@@ -119,6 +155,11 @@ export function FinanceManager({
   const [dailyBreakdown, setDailyBreakdown] = useState<DailyBreakdownRow[]>([]);
   const [zReports, setZReports] = useState<DailyZReport[]>([]);
   const [inventoryOptions, setInventoryOptions] = useState<InventoryOption[]>([]);
+  const [vatSummary, setVatSummary] = useState<VatSummaryData | null>(null);
+  const [vatOrderLedger, setVatOrderLedger] = useState<VatOrderLedgerRow[]>([]);
+  const [dineInVatInput, setDineInVatInput] = useState('27');
+  const [takeawayVatInput, setTakeawayVatInput] = useState('5');
+  const [savingVat, setSavingVat] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -156,6 +197,12 @@ export function FinanceManager({
       setDailyBreakdown(json.dailyBreakdown ?? []);
       setZReports(json.zReports ?? []);
       setInventoryOptions(json.inventoryOptions ?? []);
+      if (json.vatSummary) setVatSummary(json.vatSummary);
+      setVatOrderLedger(json.vatOrderLedger ?? []);
+      if (json.vatSettings) {
+        setDineInVatInput(String(json.vatSettings.vat_dine_in_percent ?? 27));
+        setTakeawayVatInput(String(json.vatSettings.vat_takeaway_percent ?? 5));
+      }
     } catch {
       setErrorMsg('Network error loading finance data');
     } finally {
@@ -288,6 +335,73 @@ export function FinanceManager({
     const a = document.createElement('a');
     a.href = url;
     a.download = `${restaurantSlug}-finance-${selectedMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleSaveVatSettings(e: FormEvent) {
+    e.preventDefault();
+    setSavingVat(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await fetch('/api/admin/restaurant', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vat_dine_in_percent: Number(dineInVatInput || 0),
+          vat_takeaway_percent: Number(takeawayVatInput || 0),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setErrorMsg(json.error || 'Could not update VAT settings');
+        return;
+      }
+      setStatusMsg(
+        `VAT rates updated: Dine-In ${dineInVatInput}% • Takeaway ${takeawayVatInput}%`
+      );
+      await loadFinance(selectedMonth);
+    } catch {
+      setErrorMsg('Network error updating VAT settings');
+    } finally {
+      setSavingVat(false);
+    }
+  }
+
+  function handleExportAccountantCsv() {
+    const headers = [
+      'Date',
+      'Order #',
+      'Type',
+      'Payment Method',
+      'Net Amount',
+      'VAT %',
+      'VAT Amount',
+      'Gross Total',
+      'Deposit Credited',
+    ];
+    const rows = vatOrderLedger.map((r) =>
+      [
+        r.date,
+        r.tracking_code,
+        r.order_type === 'takeaway' ? 'Takeaway' : 'Dine-In',
+        r.payment_method,
+        r.net_amount.toFixed(2),
+        `${r.vat_rate_percent}%`,
+        r.vat_amount.toFixed(2),
+        r.total.toFixed(2),
+        r.deposit_credited.toFixed(2),
+      ]
+        .map(csvEscape)
+        .join(',')
+    );
+    const csvContent = [headers.map(csvEscape).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${restaurantSlug}-accountant-vat-${selectedMonth}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -459,6 +573,125 @@ export function FinanceManager({
           <p className="mt-1 text-xs font-bold text-stone-600">
             Net Margin: {summary.profitMarginPct.toFixed(1)}%
           </p>
+        </div>
+      </div>
+
+      {/* Accountant VAT Summary & Tax Rates */}
+      <div className="rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <BrushBadge
+              variant="tag"
+              brushClassName="text-[#EA580C]/15"
+              className="px-3.5 py-0.5"
+              contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+            >
+              AUTOMATIC VAT SPLITTING
+            </BrushBadge>
+            <h3 className="mt-1 text-base font-black uppercase tracking-tight text-[#18181B]">
+              Tax Settings &amp; Accountant VAT Summary
+            </h3>
+            <p className="text-xs text-stone-500">
+              POS orders automatically apply Dine-In vs. Takeaway VAT rates and export ready-to-file
+              bookkeeping CSVs.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={vatOrderLedger.length === 0}
+            onClick={handleExportAccountantCsv}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-45 transition"
+          >
+            <Download className="h-4 w-4" />
+            Download Accountant Report (CSV)
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <form
+            onSubmit={handleSaveVatSettings}
+            className="lg:col-span-5 grid grid-cols-2 gap-3 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4"
+          >
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                Dine-In VAT %
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                value={dineInVatInput}
+                onChange={(e) => setDineInVatInput(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-black outline-none focus:border-[#EA580C]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                Takeaway VAT %
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                value={takeawayVatInput}
+                onChange={(e) => setTakeawayVatInput(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-black outline-none focus:border-[#EA580C]"
+              />
+            </div>
+            <div className="col-span-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={savingVat}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingVat ? 'Saving...' : 'Save VAT Rates'}
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-7 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+            <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
+                Dine-In ({vatSummary?.dineInRate ?? Number(dineInVatInput)}%)
+              </p>
+              <p className="mt-1 font-mono text-base font-black text-[#18181B]">
+                {formatPrice(vatSummary?.dineInGross ?? 0, currency)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-stone-600">
+                Net {formatPrice(vatSummary?.dineInNet ?? 0, currency)} · VAT{' '}
+                {formatPrice(vatSummary?.dineInVat ?? 0, currency)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
+                Takeaway ({vatSummary?.takeawayRate ?? Number(takeawayVatInput)}%)
+              </p>
+              <p className="mt-1 font-mono text-base font-black text-[#18181B]">
+                {formatPrice(vatSummary?.takeawayGross ?? 0, currency)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-stone-600">
+                Net {formatPrice(vatSummary?.takeawayNet ?? 0, currency)} · VAT{' '}
+                {formatPrice(vatSummary?.takeawayVat ?? 0, currency)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#EA580C]/25 bg-orange-50/70 p-3.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
+                Total VAT Collected
+              </p>
+              <p className="mt-1 font-mono text-base font-black text-[#EA580C]">
+                {formatPrice(vatSummary?.totalVatCollected ?? 0, currency)}
+              </p>
+              <p className="mt-0.5 text-[11px] font-bold text-stone-600">
+                Pre-Tax Net: {formatPrice(vatSummary?.totalNetSales ?? 0, currency)}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

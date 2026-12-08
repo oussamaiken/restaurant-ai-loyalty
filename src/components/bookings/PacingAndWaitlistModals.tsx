@@ -1,29 +1,37 @@
 'use client';
 
 import { useState } from 'react';
-import { BellRing, Check, Send, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
+import { BellRing, Check, Send, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import {
   formatBookingShortDate,
   type RestaurantPacingConfig,
 } from '@/lib/bookings';
+import { getCurrencySymbol } from '@/lib/currency';
 import type { SlotAlert } from '@/types/database';
 
 interface PacingSettingsModalProps {
   initialPacing: RestaurantPacingConfig;
+  currency?: string;
   onSaved: (pacing: RestaurantPacingConfig) => void;
   onClose: () => void;
 }
 
 export function PacingSettingsModal({
   initialPacing,
+  currency = 'USD',
   onSaved,
   onClose,
 }: PacingSettingsModalProps) {
+  const currencySymbol = getCurrencySymbol(currency);
   const [maxGuestsPerSlot, setMaxGuestsPerSlot] = useState(initialPacing.maxGuestsPerSlot);
   const [minPartySize, setMinPartySize] = useState(initialPacing.minPartySize);
   const [maxPartySize, setMaxPartySize] = useState(initialPacing.maxPartySize);
   const [autoAssignTable, setAutoAssignTable] = useState(initialPacing.autoAssignTable);
+  const [depositEnabled, setDepositEnabled] = useState(initialPacing.depositEnabled);
+  const [depositMinGuests, setDepositMinGuests] = useState(initialPacing.depositMinGuests);
+  const [depositAmount, setDepositAmount] = useState(String(initialPacing.depositAmount || 20));
+  const [depositPerGuest, setDepositPerGuest] = useState(initialPacing.depositPerGuest);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,6 +48,10 @@ export function PacingSettingsModal({
           booking_min_party_size: minPartySize,
           booking_max_party_size: maxPartySize,
           booking_auto_assign_table: autoAssignTable,
+          booking_deposit_enabled: depositEnabled,
+          booking_deposit_min_guests: Math.max(1, Number(depositMinGuests) || 4),
+          booking_deposit_amount: Math.max(0, Number(depositAmount) || 0),
+          booking_deposit_per_guest: depositPerGuest,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -162,6 +174,68 @@ export function PacingSettingsModal({
               </p>
             </div>
           </label>
+
+          {/* No-Show Deposit Protection */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-3.5 space-y-3">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={depositEnabled}
+                onChange={(e) => setDepositEnabled(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-[#EA580C]"
+              />
+              <div className="text-xs">
+                <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
+                  No-Show Deposit Protection
+                </span>
+                <p className="mt-0.5 text-stone-500">
+                  Collect a booking deposit on larger tables and automatically subtract it from
+                  their POS check.
+                </p>
+              </div>
+            </label>
+
+            {depositEnabled && (
+              <div className="grid grid-cols-2 gap-2.5 border-t border-stone-100 pt-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                    Starting From (Guests)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={depositMinGuests}
+                    onChange={(e) => setDepositMinGuests(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                    Deposit ({currencySymbol})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={depositAmount}
+                    onChange={(e) => setDepositAmount(e.target.value)}
+                    className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
+                  />
+                </div>
+                <label className="col-span-2 inline-flex cursor-pointer items-center gap-2 text-[11px] font-bold text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={depositPerGuest}
+                    onChange={(e) => setDepositPerGuest(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-[#EA580C]"
+                  />
+                  Charge per guest (unchecked = flat rate per booking)
+                </label>
+              </div>
+            )}
+          </div>
 
           {error && (
             <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">

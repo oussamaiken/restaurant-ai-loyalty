@@ -85,11 +85,12 @@ export async function GET(request: NextRequest) {
   const [ordersRes, expensesRes, paymentsRes, zReportsRes, invRes] = await Promise.all([
     admin
       .from('table_orders')
-      .select('id, status, total, payment_method, closed_at, opened_at')
+      .select('id, tracking_code, order_type, status, subtotal, service_charge, total, vat_rate_percent, net_amount, vat_amount, deposit_credited, payment_method, closed_at, opened_at')
       .eq('restaurant_id', restaurantId)
       .eq('status', 'paid')
       .gte('opened_at', startIso)
-      .lte('opened_at', endIso),
+      .lte('opened_at', endIso)
+      .order('opened_at', { ascending: false }),
     admin
       .from('business_expenses')
       .select('*')
@@ -126,7 +127,20 @@ export async function GET(request: NextRequest) {
       ? []
       : ((ordersRes.data as Pick<
           TableOrder,
-          'id' | 'status' | 'total' | 'payment_method' | 'closed_at' | 'opened_at'
+          | 'id'
+          | 'tracking_code'
+          | 'order_type'
+          | 'status'
+          | 'subtotal'
+          | 'service_charge'
+          | 'total'
+          | 'vat_rate_percent'
+          | 'net_amount'
+          | 'vat_amount'
+          | 'deposit_credited'
+          | 'payment_method'
+          | 'closed_at'
+          | 'opened_at'
         >[] | null) ?? []);
 
   const expenses = financeTablesAvailable
@@ -200,7 +214,19 @@ export async function GET(request: NextRequest) {
   let splitSales = 0;
   let grossPosSales = 0;
 
-  for (const order of paidOrders) {
+  const defaultDineInVat = Number(ctx.restaurant.vat_dine_in_percent ?? 27);
+  const defaultTakeawayVat = Number(ctx.restaurant.vat_takeaway_percent ?? 5);
+
+  let dineInOrdersCount = 0;
+  let dineInGross = 0;
+  let dineInNet = 0;
+  let dineInVat = 0;
+  let takeawayOrdersCount = 0;
+  let takeawayGross = 0;
+  let takeawayNet = 0;
+  let takeawayVat = 0;
+
+  const vatOrderLedger = paidOrders.map((order) => {
     const amt = Number(order.total || 0);
     grossPosSales += amt;
     if (order.payment_method === 'cash') cashSales += amt;
@@ -211,7 +237,49 @@ export async function GET(request: NextRequest) {
     const day = ensureDay(d);
     day.grossSales = round2(day.grossSales + amt);
     day.ordersCount += 1;
-  }
+
+    const fallbackRate =
+      order.order_type === 'takeaway' ? defaultTakeawayVat : defaultDineInVat;
+    const vatRate =
+      order.vat_rate_percent !== undefined && Number(order.vat_rate_percent) > 0
+        ? Number(order.vat_rate_percent)
+        : fallbackRate;
+    const netAmt =
+      order.net_amount !== undefined && Number(order.net_amount) > 0
+        ? Number(order.net_amount)
+        : vatRate > 0
+          ? round2(amt / (1 + vatRate / 100))
+          : amt;
+    const vatAmt =
+      order.vat_amount !== undefined && Number(order.vat_amount) > 0
+        ? Number(order.vat_amount)
+        : round2(amt - netAmt);
+
+    if (order.order_type === 'takeaway') {
+      takeawayOrdersCount += 1;
+      takeawayGross += amt;
+      takeawayNet += netAmt;
+      takeawayVat += vatAmt;
+    } else {
+      dineInOrdersCount += 1;
+      dineInGross += amt;
+      dineInNet += netAmt;
+      dineInVat += vatAmt;
+    }
+
+    return {
+      id: order.id,
+      date: d,
+      tracking_code: order.tracking_code || order.id.slice(0, 8),
+      order_type: order.order_type || 'dine_in',
+      payment_method: order.payment_method || 'card',
+      net_amount: round2(netAmt),
+      vat_rate_percent: vatRate,
+      vat_amount: round2(vatAmt),
+      total: round2(amt),
+      deposit_credited: round2(Number(order.deposit_credited ?? 0)),
+    };
+  });
 
   let totalExpenses = 0;
   for (const exp of expenses) {
@@ -262,6 +330,26 @@ export async function GET(request: NextRequest) {
     expenses,
     dailyBreakdown,
     zReports,
+    vatSettings: {
+      vat_dine_in_percent: defaultDineInVat,
+      vat_takeaway_percent: defaultTakeawayVat,
+    },
+    vatSummary: {
+      dineInRate: defaultDineInVat,
+      takeawayRate: defaultTakeawayVat,
+      dineInOrdersCount,
+      dineInGross: round2(dineInGross),
+      dineInNet: round2(dineInNet),
+      dineInVat: round2(dineInVat),
+      takeawayOrdersCount,
+      takeawayGross: round2(takeawayGross),
+      takeawayNet: round2(takeawayNet),
+      takeawayVat: round2(takeawayVat),
+      totalVatCollected: round2(dineInVat + takeawayVat),
+      totalNetSales: round2(dineInNet + takeawayNet),
+      totalGrossSales: grossPosSales,
+    },
+    vatOrderLedger,
     inventoryOptions: inventoryItems.map((i) => ({
       ...i,
       current_stock: Number(i.current_stock || 0),

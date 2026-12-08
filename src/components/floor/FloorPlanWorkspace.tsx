@@ -1576,9 +1576,19 @@ export function FloorPlanWorkspace({
                           className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-bold text-[#18181B]">{bk.guest_name}</p>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <p className="truncate font-bold text-[#18181B]">{bk.guest_name}</p>
+                              {bk.deposit_status === 'paid' && Number(bk.deposit_amount ?? 0) > 0 && (
+                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-800">
+                                  Deposit Paid
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[10px] text-stone-500">
                               {bk.time_slot} · {bk.party_size}G · {bk.reference_code}
+                              {bk.deposit_status === 'paid' && Number(bk.deposit_amount ?? 0) > 0
+                                ? ` · ${formatPrice(Number(bk.deposit_amount), restaurant.currency || 'USD')}`
+                                : ''}
                             </p>
                           </div>
                           <div className="flex shrink-0 gap-1">

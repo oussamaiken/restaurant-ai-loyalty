@@ -14,6 +14,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { FeedbackFunnel } from './FeedbackFunnel';
+import { DigitalWalletCard } from '@/components/loyalty/DigitalWalletCard';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { SocialLinksBar } from './SocialLinksBar';
@@ -126,6 +127,25 @@ export function DigitalPassClient({
             </div>
           </div>
         </div>
+
+        {/* Visual Stamp Card & Add to Apple/Google Wallet */}
+        {restaurant.stamp_card_enabled !== false && (
+          <DigitalWalletCard
+            restaurantName={restaurant.name}
+            restaurantLogoUrl={restaurant.logo_url}
+            brandPrimaryColor={primaryColor}
+            customerName={customer.full_name}
+            walletSerial={
+              customer.wallet_pass_serial ||
+              `VL-${customer.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`
+            }
+            customerToken={customer.access_token}
+            visitStamps={customer.visit_stamps ?? 0}
+            stampTarget={restaurant.stamp_card_target ?? 4}
+            freeDishesAvailable={customer.free_dishes_available ?? 0}
+            rewardTitle={restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'}
+          />
+        )}
 
         {/* Active Rewards */}
         <section className="space-y-3">

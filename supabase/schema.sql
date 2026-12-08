@@ -31,6 +31,19 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   sender_name TEXT NOT NULL DEFAULT '',
   twilio_sender_number TEXT NOT NULL DEFAULT '',
   business_category TEXT NOT NULL DEFAULT 'restaurant',
+  booking_max_guests_per_slot INTEGER NOT NULL DEFAULT 24,
+  booking_min_party_size INTEGER NOT NULL DEFAULT 1,
+  booking_max_party_size INTEGER NOT NULL DEFAULT 12,
+  booking_auto_assign_table BOOLEAN NOT NULL DEFAULT TRUE,
+  booking_deposit_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  booking_deposit_min_guests INTEGER NOT NULL DEFAULT 4,
+  booking_deposit_amount NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  booking_deposit_per_guest BOOLEAN NOT NULL DEFAULT FALSE,
+  vat_dine_in_percent NUMERIC(5, 2) NOT NULL DEFAULT 27,
+  vat_takeaway_percent NUMERIC(5, 2) NOT NULL DEFAULT 5,
+  stamp_card_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  stamp_card_target INTEGER NOT NULL DEFAULT 4,
+  stamp_card_reward_title TEXT NOT NULL DEFAULT 'Free Main Dish on Your Next Visit',
   payment_timing TEXT NOT NULL DEFAULT 'pay_after' CHECK (payment_timing IN ('pay_after', 'pay_before')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -83,6 +96,9 @@ CREATE TABLE IF NOT EXISTS public.customers (
   table_number TEXT,
   last_scan_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   feedback_requested BOOLEAN NOT NULL DEFAULT FALSE,
+  visit_stamps INTEGER NOT NULL DEFAULT 0 CHECK (visit_stamps >= 0),
+  free_dishes_available INTEGER NOT NULL DEFAULT 0 CHECK (free_dishes_available >= 0),
+  wallet_pass_serial TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_customers_restaurant_phone UNIQUE (restaurant_id, phone),
   CONSTRAINT uq_customers_restaurant_email UNIQUE (restaurant_id, email),
@@ -410,6 +426,12 @@ CREATE TABLE IF NOT EXISTS public.bookings (
   is_vip BOOLEAN NOT NULL DEFAULT FALSE,
   status TEXT NOT NULL DEFAULT 'confirmed'
     CHECK (status IN ('confirmed', 'checked_in', 'completed', 'cancelled', 'no_show')),
+  deposit_required BOOLEAN NOT NULL DEFAULT FALSE,
+  deposit_amount NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  deposit_status TEXT NOT NULL DEFAULT 'none'
+    CHECK (deposit_status IN ('none', 'pending', 'paid', 'applied', 'forfeited')),
+  deposit_payment_ref TEXT NOT NULL DEFAULT '',
+  applied_order_id UUID REFERENCES public.table_orders(id) ON DELETE SET NULL,
   checked_in_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -548,6 +570,11 @@ CREATE TABLE IF NOT EXISTS public.table_orders (
   amount_tendered NUMERIC(10, 2),
   change_due NUMERIC(10, 2),
   stock_deducted BOOLEAN NOT NULL DEFAULT FALSE,
+  vat_rate_percent NUMERIC(5, 2) NOT NULL DEFAULT 0,
+  net_amount NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  vat_amount NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  booking_id UUID REFERENCES public.bookings(id) ON DELETE SET NULL,
+  deposit_credited NUMERIC(10, 2) NOT NULL DEFAULT 0,
   opened_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ready_at TIMESTAMPTZ,
   closed_at TIMESTAMPTZ
@@ -639,7 +666,16 @@ SELECT
   booking_max_guests_per_slot,
   booking_min_party_size,
   booking_max_party_size,
-  booking_auto_assign_table
+  booking_auto_assign_table,
+  booking_deposit_enabled,
+  booking_deposit_min_guests,
+  booking_deposit_amount,
+  booking_deposit_per_guest,
+  vat_dine_in_percent,
+  vat_takeaway_percent,
+  stamp_card_enabled,
+  stamp_card_target,
+  stamp_card_reward_title
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

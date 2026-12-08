@@ -15,6 +15,24 @@ import type {
   TableOrderWithItems,
 } from '@/types/database';
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function buildVipSummary(c: Customer) {
+  return {
+    id: c.id,
+    name: c.full_name,
+    phone: c.phone || '',
+    visit_count: Number(c.visit_count || 0),
+    points_balance: Number(c.loyalty_points || 0),
+    tier: Number(c.visit_count || 0) >= 5 ? 'VIP' : 'Member',
+    visit_stamps: Number(c.visit_stamps ?? 0),
+    free_dishes_available: Number(c.free_dishes_available ?? 0),
+    wallet_pass_serial: c.wallet_pass_serial ?? null,
+  };
+}
+
 function generateOrderTrackingCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = randomBytes(4);
@@ -133,6 +151,10 @@ async function loadOrdersWithItems(
       subtotal: Number(o.subtotal),
       service_charge: Number(o.service_charge),
       total: Number(o.total),
+      vat_rate_percent: Number(o.vat_rate_percent ?? 0),
+      net_amount: Number(o.net_amount ?? o.total),
+      vat_amount: Number(o.vat_amount ?? 0),
+      deposit_credited: Number(o.deposit_credited ?? 0),
       amount_tendered: o.amount_tendered != null ? Number(o.amount_tendered) : null,
       change_due: o.change_due != null ? Number(o.change_due) : null,
       items: itemsByOrder.get(o.id) ?? [],
@@ -143,7 +165,8 @@ async function loadOrdersWithItems(
 async function recalculateAndFetchOrder(
   admin: ReturnType<typeof createAdminClient>,
   orderId: string,
-  serviceRate = 0.1
+  serviceRate = 0.1,
+  vatConfig?: { dineInPercent?: number; takeawayPercent?: number }
 ): Promise<TableOrderWithItems | null> {
   const { data: orderRow } = await admin
     .from('table_orders')
@@ -164,23 +187,45 @@ async function recalculateAndFetchOrder(
     unit_price: Number(it.unit_price),
   }));
 
-  const subtotal = Math.round(
-    items.reduce((sum, it) => sum + Number(it.unit_price) * it.quantity, 0) * 100
-  ) / 100;
+  const subtotal = round2(items.reduce((sum, it) => sum + Number(it.unit_price) * it.quantity, 0));
   const effectiveRate = orderRow.order_type === 'takeaway' ? 0 : serviceRate;
-  const serviceCharge = Math.round(subtotal * effectiveRate * 100) / 100;
-  const total = Math.round((subtotal + serviceCharge) * 100) / 100;
+  const serviceCharge = round2(subtotal * effectiveRate);
+  const total = round2(subtotal + serviceCharge);
 
-  const { data: updated } = await admin
+  const dineInVat = Number.isFinite(Number(vatConfig?.dineInPercent))
+    ? Number(vatConfig?.dineInPercent)
+    : 27;
+  const takeawayVat = Number.isFinite(Number(vatConfig?.takeawayPercent))
+    ? Number(vatConfig?.takeawayPercent)
+    : 5;
+  const vatRate = orderRow.order_type === 'takeaway' ? takeawayVat : dineInVat;
+  const netAmount = vatRate > 0 ? round2(total / (1 + vatRate / 100)) : total;
+  const vatAmount = round2(total - netAmount);
+
+  const { data: updData, error: updErr } = await admin
     .from('table_orders')
     .update({
       subtotal,
       service_charge: serviceCharge,
       total,
+      vat_rate_percent: vatRate,
+      net_amount: netAmount,
+      vat_amount: vatAmount,
     })
     .eq('id', orderId)
     .select('*')
     .single<TableOrder>();
+
+  let updated = updData;
+  if (updErr && (updErr.code === '42703' || updErr.code === 'PGRST204' || updErr.message?.includes('vat_rate_percent'))) {
+    const fallback = await admin
+      .from('table_orders')
+      .update({ subtotal, service_charge: serviceCharge, total })
+      .eq('id', orderId)
+      .select('*')
+      .single<TableOrder>();
+    updated = fallback.data;
+  }
 
   const finalOrder = updated ?? orderRow;
   return {
@@ -188,6 +233,10 @@ async function recalculateAndFetchOrder(
     subtotal: Number(finalOrder.subtotal),
     service_charge: Number(finalOrder.service_charge),
     total: Number(finalOrder.total),
+    vat_rate_percent: Number(finalOrder.vat_rate_percent ?? vatRate),
+    net_amount: Number(finalOrder.net_amount ?? netAmount),
+    vat_amount: Number(finalOrder.vat_amount ?? vatAmount),
+    deposit_credited: Number(finalOrder.deposit_credited ?? 0),
     amount_tendered: finalOrder.amount_tendered != null ? Number(finalOrder.amount_tendered) : null,
     change_due: finalOrder.change_due != null ? Number(finalOrder.change_due) : null,
     items,
@@ -256,6 +305,7 @@ const posPostSchema = z.object({
   restaurantSlug: z.string().trim().max(120).nullable().optional(),
   orderId: z.string().uuid().nullable().optional(),
   tableId: z.string().uuid().nullable().optional(),
+  bookingId: z.string().uuid().nullable().optional(),
   tableLabel: z.string().trim().max(40).nullable().optional(),
   orderType: z.enum(['dine_in', 'takeaway']).optional().default('dine_in'),
   guestName: z.string().trim().max(120).nullable().optional(),
@@ -302,17 +352,16 @@ export async function POST(request: NextRequest) {
 
   const { admin, restaurant } = auth;
 
-  // Lookup CRM customer by phone if provided
-  let matchedCustomer: Pick<Customer, 'id' | 'full_name' | 'loyalty_points' | 'visit_count'> | null =
-    null;
+  // Lookup CRM customer by phone if provided (or by order's customer_id)
+  let matchedCustomerRow: Customer | null = null;
   if (input.guestPhone?.trim()) {
     const { data: cust } = await admin
       .from('customers')
-      .select('id, full_name, loyalty_points, visit_count')
+      .select('*')
       .eq('restaurant_id', restaurant.id)
       .eq('phone', input.guestPhone.trim())
-      .maybeSingle<Pick<Customer, 'id' | 'full_name' | 'loyalty_points' | 'visit_count'>>();
-    matchedCustomer = cust ?? null;
+      .maybeSingle<Customer>();
+    matchedCustomerRow = cust ?? null;
   }
 
   // Find or create order
@@ -334,13 +383,64 @@ export async function POST(request: NextRequest) {
   }
 
   if (!orderId) {
+    // Check if table is linked to a booking with a paid deposit
+    let resolvedBookingId = input.bookingId ?? null;
+    if (!resolvedBookingId && input.tableId) {
+      const { data: tbl } = await admin
+        .from('venue_tables')
+        .select('booking_id')
+        .eq('id', input.tableId)
+        .eq('restaurant_id', restaurant.id)
+        .maybeSingle<{ booking_id: string | null }>();
+      resolvedBookingId = tbl?.booking_id ?? null;
+    }
+
+    let depositCredited = 0;
+    let bookingGuestName = '';
+    let bookingGuestPhone = '';
+    let bookingCustomerId: string | null = null;
+
+    if (resolvedBookingId) {
+      const { data: linkedBooking } = await admin
+        .from('bookings')
+        .select('id, guest_name, guest_phone, customer_id, deposit_amount, deposit_status')
+        .eq('id', resolvedBookingId)
+        .eq('restaurant_id', restaurant.id)
+        .maybeSingle<{
+          id: string;
+          guest_name: string;
+          guest_phone: string;
+          customer_id: string | null;
+          deposit_amount?: number;
+          deposit_status?: string;
+        }>();
+
+      if (linkedBooking) {
+        bookingGuestName = linkedBooking.guest_name || '';
+        bookingGuestPhone = linkedBooking.guest_phone || '';
+        bookingCustomerId = linkedBooking.customer_id ?? null;
+        if (linkedBooking.deposit_status === 'paid' && Number(linkedBooking.deposit_amount || 0) > 0) {
+          depositCredited = round2(Number(linkedBooking.deposit_amount));
+        }
+      }
+    }
+
+    if (!matchedCustomerRow && bookingCustomerId) {
+      const { data: cust } = await admin
+        .from('customers')
+        .select('*')
+        .eq('id', bookingCustomerId)
+        .maybeSingle<Customer>();
+      matchedCustomerRow = cust ?? null;
+    }
+
     const trackingCode = generateOrderTrackingCode();
     const label =
       input.orderType === 'takeaway'
         ? input.tableLabel || `Takeaway (${trackingCode})`
         : input.tableLabel || 'Table';
 
-    const { data: created, error: createErr } = await admin
+    let { data: created, error: createErr } = await admin
       .from('table_orders')
       .insert({
         restaurant_id: restaurant.id,
@@ -348,15 +448,39 @@ export async function POST(request: NextRequest) {
         table_label: label,
         tracking_code: trackingCode,
         order_type: input.orderType,
-        guest_name: input.guestName || matchedCustomer?.full_name || '',
-        guest_phone: input.guestPhone || '',
-        customer_id: matchedCustomer?.id ?? null,
+        guest_name: input.guestName || matchedCustomerRow?.full_name || bookingGuestName || '',
+        guest_phone: input.guestPhone || matchedCustomerRow?.phone || bookingGuestPhone || '',
+        customer_id: matchedCustomerRow?.id ?? bookingCustomerId ?? null,
         allergy_notes: input.allergyNotes || '',
+        booking_id: resolvedBookingId,
+        deposit_credited: depositCredited,
         status: 'open',
         kitchen_stage: 'received',
       })
       .select('*')
       .single<TableOrder>();
+
+    if (createErr && (createErr.code === '42703' || createErr.code === 'PGRST204' || createErr.message?.includes('deposit_credited'))) {
+      const fallback = await admin
+        .from('table_orders')
+        .insert({
+          restaurant_id: restaurant.id,
+          table_id: input.tableId ?? null,
+          table_label: label,
+          tracking_code: trackingCode,
+          order_type: input.orderType,
+          guest_name: input.guestName || matchedCustomerRow?.full_name || bookingGuestName || '',
+          guest_phone: input.guestPhone || matchedCustomerRow?.phone || bookingGuestPhone || '',
+          customer_id: matchedCustomerRow?.id ?? bookingCustomerId ?? null,
+          allergy_notes: input.allergyNotes || '',
+          status: 'open',
+          kitchen_stage: 'received',
+        })
+        .select('*')
+        .single<TableOrder>();
+      created = fallback.data;
+      createErr = fallback.error;
+    }
 
     if (createErr || !created) {
       const missing =
@@ -417,7 +541,7 @@ export async function POST(request: NextRequest) {
     const metaUpdates: Database['public']['Tables']['table_orders']['Update'] = {};
     if (input.guestName !== undefined) metaUpdates.guest_name = input.guestName ?? '';
     if (input.guestPhone !== undefined) metaUpdates.guest_phone = input.guestPhone ?? '';
-    if (matchedCustomer) metaUpdates.customer_id = matchedCustomer.id;
+    if (matchedCustomerRow) metaUpdates.customer_id = matchedCustomerRow.id;
     if (input.allergyNotes !== undefined) metaUpdates.allergy_notes = input.allergyNotes ?? '';
 
     if (Object.keys(metaUpdates).length > 0) {
@@ -492,20 +616,37 @@ export async function POST(request: NextRequest) {
   const order = await recalculateAndFetchOrder(
     admin,
     orderId,
-    input.includeServiceCharge ? 0.1 : 0
+    input.includeServiceCharge ? 0.1 : 0,
+    {
+      dineInPercent: restaurant.vat_dine_in_percent,
+      takeawayPercent: restaurant.vat_takeaway_percent,
+    }
   );
+
+  if (!matchedCustomerRow && order?.customer_id) {
+    const { data: cust } = await admin
+      .from('customers')
+      .select('*')
+      .eq('id', order.customer_id)
+      .maybeSingle<Customer>();
+    matchedCustomerRow = cust ?? null;
+  }
 
   return NextResponse.json({
     order,
-    vipCustomer: matchedCustomer,
+    vipCustomer: matchedCustomerRow ? buildVipSummary(matchedCustomerRow) : null,
   });
 }
 
 const posPatchSchema = z.object({
   restaurantSlug: z.string().trim().max(120).nullable().optional(),
   orderId: z.string().uuid(),
+  itemId: z.string().uuid().nullable().optional(),
   kitchenStage: z.enum(['received', 'preparing', 'ready', 'picked_up']).nullable().optional(),
-  action: z.enum(['send_to_kitchen', 'update_stage', 'settle_payment', 'void']).nullable().optional(),
+  action: z
+    .enum(['send_to_kitchen', 'update_stage', 'settle_payment', 'void', 'redeem_free_dish'])
+    .nullable()
+    .optional(),
   paymentMethod: z.enum(['cash', 'card', 'split']).nullable().optional(),
   amountTendered: z.coerce.number().min(0).max(999999).nullable().optional(),
   guestName: z.string().trim().max(120).nullable().optional(),
@@ -587,22 +728,133 @@ export async function PATCH(request: NextRequest) {
         ? await deductOrderStockIfNeeded(admin, restaurant.id, existing.id)
         : { deducted: false, disabledDishNames: [] };
 
-    const updated = await recalculateAndFetchOrder(admin, existing.id, existing.order_type === 'takeaway' ? 0 : 0.1);
+    const updated = await recalculateAndFetchOrder(
+      admin,
+      existing.id,
+      existing.order_type === 'takeaway' ? 0 : 0.1,
+      {
+        dineInPercent: restaurant.vat_dine_in_percent,
+        takeawayPercent: restaurant.vat_takeaway_percent,
+      }
+    );
     return NextResponse.json({
       order: updated,
       autoSoldOutDishes: stockResult.disabledDishNames,
     });
   }
 
+  // 1b. Redeem Free Dish Stamp Card Reward
+  if (input.action === 'redeem_free_dish') {
+    let custRow: Customer | null = null;
+    if (existing.customer_id) {
+      const { data } = await admin
+        .from('customers')
+        .select('*')
+        .eq('id', existing.customer_id)
+        .maybeSingle<Customer>();
+      custRow = data ?? null;
+    } else if (input.guestPhone?.trim() || existing.guest_phone?.trim()) {
+      const phone = (input.guestPhone?.trim() || existing.guest_phone?.trim())!;
+      const { data } = await admin
+        .from('customers')
+        .select('*')
+        .eq('restaurant_id', restaurant.id)
+        .eq('phone', phone)
+        .maybeSingle<Customer>();
+      custRow = data ?? null;
+    }
+
+    if (!custRow || Number(custRow.free_dishes_available ?? 0) <= 0) {
+      return NextResponse.json(
+        { error: 'Customer does not have an unlocked Free Dish reward available.' },
+        { status: 400 }
+      );
+    }
+
+    const { data: orderItems } = await admin
+      .from('table_order_items')
+      .select('*')
+      .eq('order_id', existing.id)
+      .order('unit_price', { ascending: false });
+
+    const eligibleItems = ((orderItems as TableOrderItem[] | null) ?? []).filter(
+      (i) => Number(i.unit_price) > 0 && i.quantity > 0
+    );
+
+    const targetItem =
+      (input.itemId ? eligibleItems.find((i) => i.id === input.itemId) : eligibleItems[0]) ??
+      eligibleItems[0];
+
+    if (!targetItem) {
+      return NextResponse.json(
+        { error: 'Add at least one priced dish to the check before redeeming the Free Dish reward.' },
+        { status: 400 }
+      );
+    }
+
+    if (targetItem.quantity > 1) {
+      await admin
+        .from('table_order_items')
+        .update({ quantity: targetItem.quantity - 1 })
+        .eq('id', targetItem.id);
+      await admin.from('table_order_items').insert({
+        order_id: existing.id,
+        menu_item_id: targetItem.menu_item_id,
+        name: `${targetItem.name} (Free Dish Reward)`,
+        unit_price: 0,
+        quantity: 1,
+        notes: 'Stamp Card Free Dish',
+        kitchen_status: targetItem.kitchen_status,
+      });
+    } else {
+      const nextNote = targetItem.notes
+        ? `${targetItem.notes} • Stamp Card Free Dish`
+        : 'Stamp Card Free Dish';
+      await admin
+        .from('table_order_items')
+        .update({
+          unit_price: 0,
+          notes: nextNote,
+        })
+        .eq('id', targetItem.id);
+    }
+
+    const nextFree = Math.max(0, Number(custRow.free_dishes_available ?? 0) - 1);
+    const { data: updatedCust } = await admin
+      .from('customers')
+      .update({ free_dishes_available: nextFree })
+      .eq('id', custRow.id)
+      .select('*')
+      .single<Customer>();
+
+    const updated = await recalculateAndFetchOrder(
+      admin,
+      existing.id,
+      existing.order_type === 'takeaway' ? 0 : 0.1,
+      {
+        dineInPercent: restaurant.vat_dine_in_percent,
+        takeawayPercent: restaurant.vat_takeaway_percent,
+      }
+    );
+
+    return NextResponse.json({
+      order: updated,
+      vipCustomer: updatedCust ? buildVipSummary(updatedCust) : buildVipSummary({ ...custRow, free_dishes_available: nextFree }),
+      redeemedDishName: targetItem.name,
+    });
+  }
+
   // 2. Settle & close bill -> honor restaurant payment_timing ('pay_before' vs 'pay_after')
   if (input.action === 'settle_payment') {
     const total = Number(existing.total || 0);
+    const depositCredited = Number(existing.deposit_credited ?? 0);
+    const balanceDue = Math.max(0, round2(total - depositCredited));
     const paymentMethod = input.paymentMethod ?? 'card';
     const tendered =
       paymentMethod === 'cash'
-        ? Math.max(total, Number(input.amountTendered ?? total))
-        : total;
-    const changeDue = Math.max(0, Math.round((tendered - total) * 100) / 100);
+        ? Math.max(balanceDue, Number(input.amountTendered ?? balanceDue))
+        : balanceDue;
+    const changeDue = Math.max(0, round2(tendered - balanceDue));
     const isPayBefore = restaurant.payment_timing === 'pay_before';
 
     const settlementPatch: Database['public']['Tables']['table_orders']['Update'] = {
@@ -635,8 +887,15 @@ export async function PATCH(request: NextRequest) {
 
     const stockResult = await deductOrderStockIfNeeded(admin, restaurant.id, existing.id);
 
-    // Award VIP loyalty points if customer_id or guestPhone matches a customer
-    let loyaltyAwarded = 0;
+    // Award VIP loyalty points + visit stamp progression if customer_id or guestPhone matches
+    let pointsAdded = 0;
+    let visitCountAfter = 0;
+    let visitStampsAfter = 0;
+    let freeDishesAfter = 0;
+    let freeDishUnlocked = false;
+    const stampTarget = Math.max(1, Number(restaurant.stamp_card_target ?? 4));
+    const stampEnabled = restaurant.stamp_card_enabled !== false;
+
     let targetCustomerId = existing.customer_id;
     const phoneLookup = input.guestPhone?.trim() || existing.guest_phone?.trim();
     if (!targetCustomerId && phoneLookup) {
@@ -651,14 +910,53 @@ export async function PATCH(request: NextRequest) {
 
     if (targetCustomerId) {
       const pointsToAdd = Math.max(15, Math.min(250, Math.round(total)));
-      const { error: rpcErr } = await admin.rpc('award_customer_loyalty', {
+      const { data: rpcCust, error: rpcErr } = await admin.rpc('award_customer_loyalty', {
         p_customer_id: targetCustomerId,
         p_points: pointsToAdd,
         p_visits: 1,
       });
       if (!rpcErr) {
-        loyaltyAwarded = pointsToAdd;
+        pointsAdded = pointsToAdd;
+        const awardedRow = rpcCust as Customer | null;
+        visitCountAfter = Number(awardedRow?.visit_count ?? 1);
+        const currStamps = Number(awardedRow?.visit_stamps ?? 0);
+        const currFree = Number(awardedRow?.free_dishes_available ?? 0);
+
+        if (stampEnabled) {
+          const nextSum = currStamps + 1;
+          if (nextSum >= stampTarget) {
+            visitStampsAfter = 0;
+            freeDishesAfter = currFree + 1;
+            freeDishUnlocked = true;
+          } else {
+            visitStampsAfter = nextSum;
+            freeDishesAfter = currFree;
+          }
+
+          await admin
+            .from('customers')
+            .update({
+              visit_stamps: visitStampsAfter,
+              free_dishes_available: freeDishesAfter,
+            })
+            .eq('id', targetCustomerId);
+        } else {
+          visitStampsAfter = currStamps;
+          freeDishesAfter = currFree;
+        }
       }
+    }
+
+    if (existing.booking_id) {
+      await admin
+        .from('bookings')
+        .update({
+          deposit_status: 'applied',
+          applied_order_id: existing.id,
+        })
+        .eq('id', existing.booking_id)
+        .eq('restaurant_id', restaurant.id)
+        .eq('deposit_status', 'paid');
     }
 
     // Floor table state: keep occupied in 'pay_before', mark 'cleaning' in 'pay_after'
@@ -704,10 +1002,28 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    const updated = await recalculateAndFetchOrder(admin, existing.id, existing.order_type === 'takeaway' ? 0 : 0.1);
+    const updated = await recalculateAndFetchOrder(
+      admin,
+      existing.id,
+      existing.order_type === 'takeaway' ? 0 : 0.1,
+      {
+        dineInPercent: restaurant.vat_dine_in_percent,
+        takeawayPercent: restaurant.vat_takeaway_percent,
+      }
+    );
     return NextResponse.json({
       order: updated,
-      loyaltyAwarded,
+      loyaltyAwarded: targetCustomerId
+        ? {
+            pointsAdded,
+            visitCount: visitCountAfter,
+            tier: visitCountAfter >= 5 ? 'VIP' : 'Member',
+            visitStamps: visitStampsAfter,
+            stampTarget,
+            freeDishesAvailable: freeDishesAfter,
+            freeDishUnlocked,
+          }
+        : null,
       paymentTiming: isPayBefore ? 'pay_before' : 'pay_after',
       autoSoldOutDishes: stockResult.disabledDishNames,
     });

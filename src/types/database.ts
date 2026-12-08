@@ -5,6 +5,7 @@ export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelle
 export type TableShape = '2-seat' | '4-seat' | '6-seat' | 'round-vip' | 'station';
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
 export type SlotAlertStatus = 'waiting' | 'notified' | 'booked' | 'cancelled';
+export type BookingDepositStatus = 'none' | 'pending' | 'paid' | 'applied' | 'forfeited';
 export type OrderType = 'dine_in' | 'takeaway';
 export type TableOrderStatus = 'open' | 'paid' | 'void';
 export type KitchenStage = 'received' | 'preparing' | 'ready' | 'picked_up';
@@ -176,6 +177,11 @@ export type TableOrder = {
   amount_tendered: number | null;
   change_due: number | null;
   stock_deducted?: boolean;
+  vat_rate_percent?: number;
+  net_amount?: number;
+  vat_amount?: number;
+  booking_id?: string | null;
+  deposit_credited?: number;
   opened_at: string;
   ready_at: string | null;
   closed_at: string | null;
@@ -235,6 +241,11 @@ export type Booking = {
   booking_source?: string;
   reminder_sent?: boolean;
   thank_you_sent?: boolean;
+  deposit_required?: boolean;
+  deposit_amount?: number;
+  deposit_status?: BookingDepositStatus;
+  deposit_payment_ref?: string;
+  applied_order_id?: string | null;
   checked_in_at: string | null;
   created_at: string;
   updated_at: string;
@@ -266,6 +277,15 @@ export type Restaurant = {
   booking_min_party_size?: number;
   booking_max_party_size?: number;
   booking_auto_assign_table?: boolean;
+  booking_deposit_enabled?: boolean;
+  booking_deposit_min_guests?: number;
+  booking_deposit_amount?: number;
+  booking_deposit_per_guest?: boolean;
+  vat_dine_in_percent?: number;
+  vat_takeaway_percent?: number;
+  stamp_card_enabled?: boolean;
+  stamp_card_target?: number;
+  stamp_card_reward_title?: string;
   payment_timing?: PaymentTiming;
   created_at: string;
   updated_at: string;
@@ -293,6 +313,15 @@ export type PublicRestaurant = Pick<
   | 'booking_min_party_size'
   | 'booking_max_party_size'
   | 'booking_auto_assign_table'
+  | 'booking_deposit_enabled'
+  | 'booking_deposit_min_guests'
+  | 'booking_deposit_amount'
+  | 'booking_deposit_per_guest'
+  | 'vat_dine_in_percent'
+  | 'vat_takeaway_percent'
+  | 'stamp_card_enabled'
+  | 'stamp_card_target'
+  | 'stamp_card_reward_title'
   | 'payment_timing'
 >;
 
@@ -330,6 +359,9 @@ export type Customer = {
   table_number: string | null;
   last_scan_at: string;
   feedback_requested: boolean;
+  visit_stamps?: number;
+  free_dishes_available?: number;
+  wallet_pass_serial?: string | null;
   created_at: string;
 };
 
@@ -439,6 +471,15 @@ export type Database = {
           booking_min_party_size?: number;
           booking_max_party_size?: number;
           booking_auto_assign_table?: boolean;
+          booking_deposit_enabled?: boolean;
+          booking_deposit_min_guests?: number;
+          booking_deposit_amount?: number;
+          booking_deposit_per_guest?: boolean;
+          vat_dine_in_percent?: number;
+          vat_takeaway_percent?: number;
+          stamp_card_enabled?: boolean;
+          stamp_card_target?: number;
+          stamp_card_reward_title?: string;
           payment_timing?: PaymentTiming;
           created_at?: string;
           updated_at?: string;
@@ -469,6 +510,15 @@ export type Database = {
           booking_min_party_size: number;
           booking_max_party_size: number;
           booking_auto_assign_table: boolean;
+          booking_deposit_enabled: boolean;
+          booking_deposit_min_guests: number;
+          booking_deposit_amount: number;
+          booking_deposit_per_guest: boolean;
+          vat_dine_in_percent: number;
+          vat_takeaway_percent: number;
+          stamp_card_enabled: boolean;
+          stamp_card_target: number;
+          stamp_card_reward_title: string;
           payment_timing: PaymentTiming;
           created_at: string;
           updated_at: string;
@@ -538,6 +588,9 @@ export type Database = {
           table_number?: string | null;
           last_scan_at?: string;
           feedback_requested?: boolean;
+          visit_stamps?: number;
+          free_dishes_available?: number;
+          wallet_pass_serial?: string | null;
           created_at?: string;
         };
         Update: Partial<{
@@ -557,6 +610,9 @@ export type Database = {
           table_number: string | null;
           last_scan_at: string;
           feedback_requested: boolean;
+          visit_stamps: number;
+          free_dishes_available: number;
+          wallet_pass_serial: string | null;
           created_at: string;
         }>;
         Relationships: [
@@ -774,6 +830,11 @@ export type Database = {
           booking_source?: string;
           reminder_sent?: boolean;
           thank_you_sent?: boolean;
+          deposit_required?: boolean;
+          deposit_amount?: number;
+          deposit_status?: BookingDepositStatus;
+          deposit_payment_ref?: string;
+          applied_order_id?: string | null;
           checked_in_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -796,6 +857,11 @@ export type Database = {
           booking_source: string;
           reminder_sent: boolean;
           thank_you_sent: boolean;
+          deposit_required: boolean;
+          deposit_amount: number;
+          deposit_status: BookingDepositStatus;
+          deposit_payment_ref: string;
+          applied_order_id: string | null;
           checked_in_at: string | null;
           created_at: string;
           updated_at: string;
@@ -915,6 +981,12 @@ export type Database = {
           payment_method?: PaymentMethod | null;
           amount_tendered?: number | null;
           change_due?: number | null;
+          stock_deducted?: boolean;
+          vat_rate_percent?: number;
+          net_amount?: number;
+          vat_amount?: number;
+          booking_id?: string | null;
+          deposit_credited?: number;
           opened_at?: string;
           ready_at?: string | null;
           closed_at?: string | null;
@@ -939,6 +1011,11 @@ export type Database = {
           amount_tendered: number | null;
           change_due: number | null;
           stock_deducted?: boolean;
+          vat_rate_percent?: number;
+          net_amount?: number;
+          vat_amount?: number;
+          booking_id?: string | null;
+          deposit_credited?: number;
           opened_at: string;
           ready_at: string | null;
           closed_at: string | null;

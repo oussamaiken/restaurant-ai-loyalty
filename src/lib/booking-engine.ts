@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BOOKING_SOURCE_META,
+  computeBookingDeposit,
   computeSlotAvailability,
   DEFAULT_BOOKING_TIME_SLOTS,
   getRestaurantPacingConfig,
@@ -20,6 +21,7 @@ import type {
 
 export {
   BOOKING_SOURCE_META,
+  computeBookingDeposit,
   computeSlotAvailability,
   DEFAULT_BOOKING_TIME_SLOTS,
   getRestaurantPacingConfig,

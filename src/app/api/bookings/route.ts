@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  computeBookingDeposit,
   computeSlotAvailability,
   findSmallestAvailableTableForBooking,
   getRestaurantPacingConfig,
@@ -33,6 +34,8 @@ const publicCreateBookingSchema = z
     serviceOrTable: z.string().trim().max(120).optional().default(''),
     notes: z.string().trim().max(500).optional().default(''),
     bookingSource: z.string().trim().max(60).optional().default('direct'),
+    depositPaid: z.boolean().optional().default(false),
+    depositPaymentRef: z.string().trim().max(120).optional().default(''),
   })
   .refine((data) => Boolean(data.customerPhone || data.customerEmail), {
     message: 'Please provide a phone number or email address for confirmation.',
@@ -192,13 +195,19 @@ export async function POST(request: NextRequest) {
     : input.serviceOrTable;
 
   const bookingSource = normalizeBookingSource(input.bookingSource);
+  const { depositRequired, depositAmount } = computeBookingDeposit(pacing, input.partySize);
+  const refCode = generateBookingRefCode();
+  const depositStatus = depositRequired ? (input.depositPaid ? 'paid' : 'pending') : 'none';
+  const depositRef = depositRequired && input.depositPaid
+    ? input.depositPaymentRef || `DEP-${refCode}`
+    : '';
 
-  const { data: booking, error } = await admin
+  let { data: booking, error } = await admin
     .from('bookings')
     .insert({
       restaurant_id: restaurant.id,
       customer_id: customerId,
-      reference_code: generateBookingRefCode(),
+      reference_code: refCode,
       guest_name: input.customerName,
       guest_phone: normalizedPhone,
       guest_email: normalizedEmail,
@@ -210,10 +219,40 @@ export async function POST(request: NextRequest) {
       is_vip: isVip,
       status: 'confirmed',
       booking_source: bookingSource,
+      deposit_required: depositRequired,
+      deposit_amount: depositAmount,
+      deposit_status: depositStatus,
+      deposit_payment_ref: depositRef,
       checked_in_at: null,
     })
     .select('*')
     .single<Booking>();
+
+  if (error && (error.code === '42703' || error.message?.includes('deposit_required'))) {
+    const fallback = await admin
+      .from('bookings')
+      .insert({
+        restaurant_id: restaurant.id,
+        customer_id: customerId,
+        reference_code: refCode,
+        guest_name: input.customerName,
+        guest_phone: normalizedPhone,
+        guest_email: normalizedEmail,
+        booking_date: bookingDate,
+        time_slot: input.bookingTime,
+        party_size: input.partySize,
+        service_or_table: resolvedServiceOrTable,
+        notes: input.notes,
+        is_vip: isVip,
+        status: 'confirmed',
+        booking_source: bookingSource,
+        checked_in_at: null,
+      })
+      .select('*')
+      .single<Booking>();
+    booking = fallback.data;
+    error = fallback.error;
+  }
 
   if (error || !booking) {
     return NextResponse.json(

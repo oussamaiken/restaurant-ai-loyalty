@@ -47,12 +47,17 @@ interface VipCustomerSummary {
   visit_count: number;
   points_balance: number;
   tier: string;
+  visit_stamps?: number;
+  free_dishes_available?: number;
+  wallet_pass_serial?: string | null;
 }
 
 interface TablePosModalProps {
   restaurant: Pick<Restaurant, 'id' | 'name' | 'slug'> & {
     currency?: string | null;
     payment_timing?: PaymentTiming;
+    stamp_card_target?: number;
+    stamp_card_enabled?: boolean;
   };
   paymentTiming?: PaymentTiming;
   table: VenueTable | null;
@@ -121,6 +126,10 @@ export function TablePosModal({
     pointsAdded: number;
     visitCount: number;
     tier: string;
+    visitStamps?: number;
+    stampTarget?: number;
+    freeDishesAvailable?: number;
+    freeDishUnlocked?: boolean;
   } | null>(null);
   const [isCompletedPaid, setIsCompletedPaid] = useState(initialOrder?.status === 'paid');
 
@@ -227,6 +236,7 @@ export function TablePosModal({
           restaurantSlug: restaurant.slug,
           orderId: order?.id || undefined,
           tableId: (order ? order.table_id : table?.id) || undefined,
+          bookingId: (order ? order.booking_id : table?.booking_id) || undefined,
           tableLabel: (order ? order.table_label : table?.label) || undefined,
           orderType: order ? order.order_type : orderType,
           guestName: guestName.trim() || undefined,
@@ -366,15 +376,58 @@ export function TablePosModal({
     }
   }
 
+  async function handleRedeemFreeDish() {
+    if (!order || !vipCustomer || (vipCustomer.free_dishes_available ?? 0) <= 0) return;
+    setBusyAction('redeem-free-dish');
+    setErrorMessage('');
+    try {
+      const res = await fetch('/api/staff/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order.id,
+          action: 'redeem_free_dish',
+          guestPhone: guestPhone.trim() || undefined,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        order?: TableOrderWithItems;
+        vipCustomer?: VipCustomerSummary | null;
+        redeemedDishName?: string;
+      };
+      if (!res.ok || !json.order) {
+        throw new Error(json.error || 'Could not redeem Free Dish reward.');
+      }
+      setOrder(json.order);
+      onOrderChanged(json.order);
+      if (json.vipCustomer) {
+        setVipCustomer(json.vipCustomer);
+      }
+      setToastMessage(
+        `Free Dish Reward applied to ${json.redeemedDishName || 'selected dish'}!`
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Redemption failed');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleCompletePayment() {
     if (!order || order.items.length === 0) return;
     setBusyAction('settle-payment');
     setErrorMessage('');
 
     const total = Number(order.total || 0);
+    const depositCreditedAmt = Number(order.deposit_credited ?? 0);
+    const remainingDue = Math.max(0, Number((total - depositCreditedAmt).toFixed(2)));
     const parsedCash = Number.parseFloat(cashTenderedStr);
     const tendered =
-      paymentMethod === 'cash' && Number.isFinite(parsedCash) && parsedCash > 0 ? parsedCash : total;
+      paymentMethod === 'cash' && Number.isFinite(parsedCash) && parsedCash > 0
+        ? parsedCash
+        : remainingDue;
 
     try {
       const res = await fetch('/api/staff/orders', {
@@ -394,7 +447,15 @@ export function TablePosModal({
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;
         order?: TableOrderWithItems;
-        loyaltyAwarded?: { pointsAdded: number; visitCount: number; tier: string } | null;
+        loyaltyAwarded?: {
+          pointsAdded: number;
+          visitCount: number;
+          tier: string;
+          visitStamps?: number;
+          stampTarget?: number;
+          freeDishesAvailable?: number;
+          freeDishUnlocked?: boolean;
+        } | null;
         paymentTiming?: PaymentTiming;
       };
       if (!res.ok || !json.order) {
@@ -471,9 +532,15 @@ export function TablePosModal({
   }
 
   const orderTotal = Number(order?.total ?? 0);
+  const depositCredited = Number(order?.deposit_credited ?? 0);
+  const remainingBalanceDue = Math.max(0, Number((orderTotal - depositCredited).toFixed(2)));
+  const orderVatRate = Number(order?.vat_rate_percent ?? 0);
+  const orderNetAmount = Number(order?.net_amount ?? orderTotal);
+  const orderVatAmount = Number(order?.vat_amount ?? 0);
   const cashTendered = Number.parseFloat(cashTenderedStr) || 0;
-  const changeDue = Math.max(0, Number((cashTendered - orderTotal).toFixed(2)));
-  const cashShort = paymentMethod === 'cash' && cashTenderedStr !== '' && cashTendered < orderTotal;
+  const changeDue = Math.max(0, Number((cashTendered - remainingBalanceDue).toFixed(2)));
+  const cashShort =
+    paymentMethod === 'cash' && cashTenderedStr !== '' && cashTendered < remainingBalanceDue;
   const trackingUrl = order ? `${resolvedOrigin}/order/${order.tracking_code}` : '';
   const loyaltyUrl = `${resolvedOrigin}/r/${restaurant.slug}`;
   const stageMeta = order ? KITCHEN_STAGE_META[order.kitchen_stage] : null;
@@ -560,6 +627,26 @@ export function TablePosModal({
               <span>TOTAL</span>
               <span>{formatPrice(Number(order.total), currency)}</span>
             </div>
+            {orderVatRate > 0 && (
+              <div className="flex justify-between text-[10px] text-stone-600">
+                <span>
+                  Incl. VAT ({orderVatRate}%): Net {formatPrice(orderNetAmount, currency)}
+                </span>
+                <span>VAT {formatPrice(orderVatAmount, currency)}</span>
+              </div>
+            )}
+            {depositCredited > 0 && (
+              <>
+                <div className="flex justify-between text-[10px] font-bold">
+                  <span>- Deposit Paid</span>
+                  <span>-{formatPrice(depositCredited, currency)}</span>
+                </div>
+                <div className="flex justify-between pt-0.5 text-xs font-black">
+                  <span>BALANCE DUE</span>
+                  <span>{formatPrice(remainingBalanceDue, currency)}</span>
+                </div>
+              </>
+            )}
             {order.status === 'paid' && order.payment_method && (
               <>
                 <div className="flex justify-between pt-1 text-[10px] uppercase">
@@ -756,15 +843,31 @@ export function TablePosModal({
                 </div>
 
                 {vipCustomer && (
-                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
-                    <div className="flex items-center gap-2 font-bold text-amber-900">
-                      <UserCheck className="h-4 w-4 text-[#EA580C]" />
-                      <span>VIP {vipCustomer.name}</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
+                      <div className="flex items-center gap-2 font-bold text-amber-900">
+                        <UserCheck className="h-4 w-4 text-[#EA580C]" />
+                        <span>VIP {vipCustomer.name}</span>
+                      </div>
+                      <span className="font-semibold text-amber-800">
+                        {vipCustomer.visit_stamps ?? 0}/{restaurant.stamp_card_target ?? 4} stamps
+                        {' · '}
+                        {vipCustomer.points_balance} pts
+                      </span>
                     </div>
-                    <span className="font-semibold text-amber-800">
-                      {vipCustomer.visit_count} visits • {vipCustomer.points_balance} pts (
-                      {vipCustomer.tier})
-                    </span>
+                    {(vipCustomer.free_dishes_available ?? 0) > 0 && !isCompletedPaid && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null || !order || order.items.length === 0}
+                        onClick={() => void handleRedeemFreeDish()}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B] bg-[#F59E0B] px-3 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:bg-amber-400 disabled:opacity-50 transition"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {busyAction === 'redeem-free-dish'
+                          ? 'Applying Free Dish...'
+                          : `Redeem Free Dish Reward (${vipCustomer.free_dishes_available} Available)`}
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -962,10 +1065,26 @@ export function TablePosModal({
                       {formatPrice(Number(order?.service_charge ?? 0), currency)}
                     </span>
                   </div>
+                  {orderVatRate > 0 && orderTotal > 0 && (
+                    <div className="flex items-center justify-between text-[11px] text-stone-500">
+                      <span>
+                        Net {formatPrice(orderNetAmount, currency)} · VAT ({orderVatRate}%)
+                      </span>
+                      <span className="font-semibold text-stone-700">
+                        {formatPrice(orderVatAmount, currency)}
+                      </span>
+                    </div>
+                  )}
+                  {depositCredited > 0 && (
+                    <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
+                      <span>- Deposit Paid</span>
+                      <span>-{formatPrice(depositCredited, currency)}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-base font-black text-[#18181B]">
-                    <span>Total Due</span>
+                    <span>{depositCredited > 0 ? 'Balance Due' : 'Total Due'}</span>
                     <span className="text-xl text-[#EA580C]">
-                      {formatPrice(orderTotal, currency)}
+                      {formatPrice(remainingBalanceDue, currency)}
                     </span>
                   </div>
                 </div>
@@ -988,8 +1107,12 @@ export function TablePosModal({
                     {settledLoyaltyAwarded && (
                       <p className="text-xs font-semibold text-emerald-800">
                         Awarded +{settledLoyaltyAwarded.pointsAdded} VIP points •{' '}
-                        {settledLoyaltyAwarded.visitCount} total visits ({settledLoyaltyAwarded.tier}
-                        )
+                        {settledLoyaltyAwarded.visitCount} total visits ({settledLoyaltyAwarded.tier})
+                        {settledLoyaltyAwarded.freeDishUnlocked
+                          ? ' • Free Dish Reward Unlocked!'
+                          : settledLoyaltyAwarded.stampTarget
+                            ? ` • Stamp ${settledLoyaltyAwarded.visitStamps ?? 0}/${settledLoyaltyAwarded.stampTarget}`
+                            : ''}
                       </p>
                     )}
                     {isPayBefore && order && (
@@ -1353,8 +1476,14 @@ export function TablePosModal({
                     Settle Ticket {order.tracking_code}
                   </p>
                   <h3 className="text-2xl font-black text-[#18181B]">
-                    Total Due: {formatPrice(orderTotal, currency)}
+                    {depositCredited > 0 ? 'Balance Due: ' : 'Total Due: '}
+                    {formatPrice(remainingBalanceDue, currency)}
                   </h3>
+                  {depositCredited > 0 && (
+                    <p className="text-[11px] font-bold text-emerald-700">
+                      Includes -{formatPrice(depositCredited, currency)} booking deposit credit
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1404,7 +1533,7 @@ export function TablePosModal({
                       </p>
                       <p className="font-mono text-2xl font-black text-[#18181B]">
                         {currencySymbol}
-                        {cashTenderedStr || formatOrderNumber(orderTotal)}
+                        {cashTenderedStr || formatOrderNumber(remainingBalanceDue)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -1423,7 +1552,7 @@ export function TablePosModal({
                   <div className="grid grid-cols-4 gap-2">
                     <button
                       type="button"
-                      onClick={() => setCashTenderedStr(formatOrderNumber(orderTotal))}
+                      onClick={() => setCashTenderedStr(formatOrderNumber(remainingBalanceDue))}
                       className="rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
                     >
                       Exact
@@ -1499,7 +1628,7 @@ export function TablePosModal({
                   <div className="mt-3 flex items-center justify-between border-t border-stone-200 pt-3">
                     <span className="text-xs font-semibold text-stone-600">Each Guest Pays</span>
                     <span className="text-xl font-black text-[#EA580C]">
-                      {formatPrice(orderTotal / splitWays, currency)}
+                      {formatPrice(remainingBalanceDue / splitWays, currency)}
                     </span>
                   </div>
                 </div>
@@ -1507,7 +1636,7 @@ export function TablePosModal({
 
               {paymentMethod === 'card' && (
                 <div className="mt-4 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 text-xs text-stone-600">
-                  Collect <strong className="text-[#18181B]">{formatPrice(orderTotal, currency)}</strong>{' '}
+                  Collect <strong className="text-[#18181B]">{formatPrice(remainingBalanceDue, currency)}</strong>{' '}
                   on your card terminal, then confirm below{' '}
                   {isPayBefore
                     ? 'to send the order to the kitchen, print the tracker QR receipt, and keep the table occupied (PAID).'

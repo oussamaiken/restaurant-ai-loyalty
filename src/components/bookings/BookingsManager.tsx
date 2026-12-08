@@ -67,6 +67,10 @@ interface BookingsManagerProps {
     | 'booking_min_party_size'
     | 'booking_max_party_size'
     | 'booking_auto_assign_table'
+    | 'booking_deposit_enabled'
+    | 'booking_deposit_min_guests'
+    | 'booking_deposit_amount'
+    | 'booking_deposit_per_guest'
   > & { currency?: string; payment_timing?: PaymentTiming };
   initialBookings: Booking[];
   tableAvailable?: boolean;
@@ -1202,6 +1206,7 @@ export function BookingsManager({
       {showPacingModal && mode === 'admin' && (
         <PacingSettingsModal
           initialPacing={pacing}
+          currency={restaurant.currency || 'USD'}
           onSaved={(nextPacing) => {
             setPacing(nextPacing);
             setFeedbackBanner({

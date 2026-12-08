@@ -6,6 +6,7 @@ import {
   generateAccessToken,
   generatePromoCode,
   generateReferralCode,
+  generateWalletSerial,
   isValidMonthDay,
   normalizePhone,
 } from '@/lib/promo';
@@ -163,6 +164,7 @@ export async function POST(request: NextRequest) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const referralCode = generateReferralCode(input.fullName);
       const accessToken = generateAccessToken();
+      const walletPassSerial = generateWalletSerial();
 
       const { data, error } = await supabase
         .from('customers')
@@ -177,6 +179,7 @@ export async function POST(request: NextRequest) {
           referral_code: referralCode,
           referred_by_customer_id: referredByCustomerId,
           access_token: accessToken,
+          wallet_pass_serial: walletPassSerial,
           table_number: input.tableNumber || null,
           last_scan_at: new Date().toISOString(),
         })
