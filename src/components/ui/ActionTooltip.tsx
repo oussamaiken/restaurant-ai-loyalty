@@ -45,13 +45,14 @@ export function ActionTooltip({
   children,
   placement = 'top',
   className = '',
-  delayMs = 150,
+  delayMs = 3000,
   disabled = false,
 }: ActionTooltipProps) {
   const tooltipId = useId();
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const pointerDownRef = useRef(false);
 
   const mounted = useSyncExternalStore(subscribeNoop, getIsClient, getIsServer);
   const [visible, setVisible] = useState(false);
@@ -82,6 +83,10 @@ export function ActionTooltip({
 
   const showImmediate = useCallback(() => {
     if (disabled || !text.trim()) return;
+    if (pointerDownRef.current) {
+      pointerDownRef.current = false;
+      return;
+    }
     clearTimer();
     setVisible(true);
   }, [clearTimer, disabled, text]);
@@ -90,6 +95,16 @@ export function ActionTooltip({
     clearTimer();
     setVisible(false);
   }, [clearTimer]);
+
+  const handlePointerDown = useCallback(() => {
+    pointerDownRef.current = true;
+    hideNow();
+  }, [hideNow]);
+
+  const handleClick = useCallback(() => {
+    pointerDownRef.current = false;
+    hideNow();
+  }, [hideNow]);
 
   const updatePosition = useCallback(() => {
     const triggerEl = triggerRef.current;
@@ -198,21 +213,19 @@ export function ActionTooltip({
     };
   }, [visible, hideNow, updatePosition]);
 
-  const fallbackTitle = shortcut ? `${text} (${shortcut})` : text;
   const activePlacement = coords?.resolvedPlacement ?? placement;
 
   return (
     <>
       <span
         ref={triggerRef}
-        title={fallbackTitle}
         aria-describedby={visible ? tooltipId : undefined}
         onMouseEnter={showWithDelay}
         onMouseLeave={hideNow}
         onFocus={showImmediate}
         onBlur={hideNow}
-        onPointerDown={hideNow}
-        onClick={hideNow}
+        onPointerDown={handlePointerDown}
+        onClick={handleClick}
         className={className ? `inline-flex ${className}` : 'inline-flex'}
       >
         {children}
