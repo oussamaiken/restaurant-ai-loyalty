@@ -169,7 +169,7 @@ export function AdminDashboardClient({
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
     { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
-    { id: 'menu', label: 'Menu Manager', icon: UtensilsCrossed },
+    { id: 'menu', label: 'Menu & POS', icon: UtensilsCrossed },
     { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
     { id: 'crm', label: 'CRM & Feedback', icon: Users },
     { id: 'qr', label: 'QR Generator', icon: QrCode },
@@ -308,6 +308,7 @@ export function AdminDashboardClient({
           <MenuManager
             initialItems={menuItems}
             currency={restaurant.currency || 'USD'}
+            restaurantSlug={restaurant.slug}
             onCurrencyChange={(nextCurrency) =>
               setRestaurant((prev) => (prev ? { ...prev, currency: nextCurrency } : prev))
             }

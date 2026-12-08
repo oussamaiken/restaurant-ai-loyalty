@@ -1,0 +1,1431 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  AlertTriangle,
+  Banknote,
+  Check,
+  ChefHat,
+  CreditCard,
+  Delete,
+  ExternalLink,
+  Minus,
+  Phone,
+  Plus,
+  Printer,
+  QrCode,
+  Receipt,
+  Search,
+  Sparkles,
+  Split,
+  Trash2,
+  UserCheck,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import { BrushBadge } from '@/components/BrushBadge';
+import { DishThumbnail } from '@/components/DishThumbnail';
+import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
+import type {
+  MenuItem,
+  OrderType,
+  PaymentMethod,
+  Restaurant,
+  TableOrderItem,
+  TableOrderWithItems,
+  TableStatus,
+  VenueTable,
+} from '@/types/database';
+
+interface VipCustomerSummary {
+  id: string;
+  name: string;
+  phone: string;
+  visit_count: number;
+  points_balance: number;
+  tier: string;
+}
+
+interface TablePosModalProps {
+  restaurant: Pick<Restaurant, 'id' | 'name' | 'slug'> & { currency?: string | null };
+  table: VenueTable | null;
+  orderType: OrderType;
+  initialOrder: TableOrderWithItems | null;
+  menuItems: MenuItem[];
+  appUrl?: string;
+  onOrderChanged: (order: TableOrderWithItems | null) => void;
+  onTableStatusChanged?: (tableId: string, status: TableStatus) => void;
+  onClose: () => void;
+}
+
+const MENU_CATEGORIES = ['All', 'Starters', 'Mains', 'Drinks', 'Desserts'] as const;
+const QUICK_ALLERGIES = ['Nut-Free', 'Gluten-Free', 'Dairy-Free', 'Shellfish-Free', 'Vegan'];
+
+function formatOrderNumber(value: number): string {
+  return value.toFixed(2);
+}
+
+export function TablePosModal({
+  restaurant,
+  table,
+  orderType,
+  initialOrder,
+  menuItems,
+  appUrl,
+  onOrderChanged,
+  onTableStatusChanged,
+  onClose,
+}: TablePosModalProps) {
+  const currency = restaurant.currency || 'USD';
+  const currencySymbol = getCurrencySymbol(currency);
+
+  const [order, setOrder] = useState<TableOrderWithItems | null>(initialOrder);
+  const [guestName, setGuestName] = useState(initialOrder?.guest_name ?? '');
+  const [guestPhone, setGuestPhone] = useState(initialOrder?.guest_phone ?? '');
+  const [allergyNotes, setAllergyNotes] = useState(initialOrder?.allergy_notes ?? '');
+  const [vipCustomer, setVipCustomer] = useState<VipCustomerSummary | null>(null);
+  const [includeServiceCharge, setIncludeServiceCharge] = useState(
+    initialOrder ? Number(initialOrder.service_charge) > 0 : orderType === 'dine_in'
+  );
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [lastAddedMenuItem, setLastAddedMenuItem] = useState<MenuItem | null>(null);
+
+  const [editingNoteItemId, setEditingNoteItemId] = useState<string | null>(null);
+  const [itemNoteDraft, setItemNoteDraft] = useState('');
+
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
+
+  // QR overlay & Checkout drawer states
+  const [showQrSheet, setShowQrSheet] = useState(false);
+  const [copiedTrackingLink, setCopiedTrackingLink] = useState(false);
+  const [showCheckoutDrawer, setShowCheckoutDrawer] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
+  const [cashTenderedStr, setCashTenderedStr] = useState('');
+  const [splitWays, setSplitWays] = useState(2);
+  const [settledLoyaltyAwarded, setSettledLoyaltyAwarded] = useState<{
+    pointsAdded: number;
+    visitCount: number;
+    tier: string;
+  } | null>(null);
+  const [isCompletedPaid, setIsCompletedPaid] = useState(initialOrder?.status === 'paid');
+
+  const resolvedOrigin = useMemo(() => {
+    if (appUrl && appUrl.trim()) return appUrl.replace(/\/$/, '');
+    if (typeof window !== 'undefined') return window.location.origin;
+    return 'https://madamemonsieurbp.com';
+  }, [appUrl]);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const id = window.setTimeout(() => setToastMessage(''), 2800);
+    return () => window.clearTimeout(id);
+  }, [toastMessage]);
+
+  const itemQuantityByMenuId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of order?.items ?? []) {
+      if (item.menu_item_id) {
+        map.set(item.menu_item_id, (map.get(item.menu_item_id) ?? 0) + item.quantity);
+      }
+    }
+    return map;
+  }, [order?.items]);
+
+  const filteredMenuItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return menuItems.filter((item) => {
+      if (activeCategory !== 'All') {
+        const cat = (item.category || '').toLowerCase();
+        if (activeCategory === 'Mains') {
+          if (cat !== 'mains' && cat !== 'main' && cat !== 'main courses' && cat !== 'entrees') {
+            return false;
+          }
+        } else if (activeCategory === 'Starters') {
+          if (cat !== 'starters' && cat !== 'starter' && cat !== 'appetizers' && cat !== 'small plates') {
+            return false;
+          }
+        } else if (activeCategory === 'Drinks') {
+          if (cat !== 'drinks' && cat !== 'drink' && cat !== 'beverages' && cat !== 'coffee & tea') {
+            return false;
+          }
+        } else if (activeCategory === 'Desserts') {
+          if (cat !== 'desserts' && cat !== 'dessert' && cat !== 'sweets' && cat !== 'pastries') {
+            return false;
+          }
+        } else if (cat !== activeCategory.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        (item.category || '').toLowerCase().includes(q) ||
+        (item.dietary_tags || []).some((tag) => tag.toLowerCase().includes(q))
+      );
+    });
+  }, [menuItems, activeCategory, searchQuery]);
+
+  // Smart upsell suggestion based on last added menu item or cart gap
+  const upsellSuggestion = useMemo(() => {
+    if (lastAddedMenuItem?.upsell_hint?.trim()) {
+      const hint = lastAddedMenuItem.upsell_hint.trim();
+      const matchedDish = menuItems.find(
+        (m) =>
+          m.is_available &&
+          m.id !== lastAddedMenuItem.id &&
+          (hint.toLowerCase().includes(m.name.toLowerCase()) ||
+            m.name.toLowerCase().includes(hint.toLowerCase()))
+      );
+      return { hint, matchedDish: matchedDish ?? null };
+    }
+
+    if (order?.items && order.items.length > 0) {
+      const hasDrink = order.items.some((it) => {
+        const menuMatch = menuItems.find((m) => m.id === it.menu_item_id);
+        return (menuMatch?.category || '').toLowerCase().includes('drink');
+      });
+      if (!hasDrink) {
+        const popularDrink = menuItems.find(
+          (m) => m.is_available && (m.category || '').toLowerCase().includes('drink')
+        );
+        if (popularDrink) {
+          return {
+            hint: `Add a drink pairing: ${popularDrink.name}`,
+            matchedDish: popularDrink,
+          };
+        }
+      }
+    }
+    return null;
+  }, [lastAddedMenuItem, menuItems, order?.items]);
+
+  async function postOrderMutation(payload: Record<string, unknown>, actionKey: string) {
+    setBusyAction(actionKey);
+    setErrorMessage('');
+    try {
+      const res = await fetch('/api/staff/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order?.id,
+          tableId: order ? order.table_id : table?.id ?? null,
+          tableLabel: order ? order.table_label : table?.label ?? null,
+          orderType: order ? order.order_type : orderType,
+          guestName: guestName.trim() || undefined,
+          guestPhone: guestPhone.trim() || undefined,
+          allergyNotes: allergyNotes.trim() || '',
+          includeServiceCharge,
+          ...payload,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        order?: TableOrderWithItems;
+        vipCustomer?: VipCustomerSummary | null;
+      };
+      if (!res.ok || !json.order) {
+        throw new Error(json.error || 'Could not update order.');
+      }
+
+      setOrder(json.order);
+      onOrderChanged(json.order);
+
+      if (json.vipCustomer) {
+        setVipCustomer(json.vipCustomer);
+        if (!guestName.trim() && json.vipCustomer.name) {
+          setGuestName(json.vipCustomer.name);
+        }
+      }
+
+      if (table && table.status === 'available' && onTableStatusChanged) {
+        onTableStatusChanged(table.id, 'occupied');
+      }
+
+      return json.order;
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unexpected POS error');
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleAddMenuItem(item: MenuItem) {
+    if (!item.is_available || isCompletedPaid) return;
+    setLastAddedMenuItem(item);
+    await postOrderMutation(
+      {
+        addItem: {
+          menuItemId: item.id,
+          name: item.name,
+          unitPrice: Number(item.price),
+          quantity: 1,
+        },
+      },
+      `add-${item.id}`
+    );
+  }
+
+  async function handleUpdateItemQuantity(item: TableOrderItem, nextQty: number) {
+    if (!order || isCompletedPaid) return;
+    await postOrderMutation(
+      {
+        updateItem: {
+          itemId: item.id,
+          quantity: Math.max(0, nextQty),
+        },
+      },
+      `qty-${item.id}`
+    );
+  }
+
+  async function handleSaveItemNote(item: TableOrderItem) {
+    if (!order || isCompletedPaid) return;
+    const saved = await postOrderMutation(
+      {
+        updateItem: {
+          itemId: item.id,
+          notes: itemNoteDraft.trim(),
+        },
+      },
+      `note-${item.id}`
+    );
+    if (saved) {
+      setEditingNoteItemId(null);
+      setItemNoteDraft('');
+    }
+  }
+
+  async function handleSyncGuestDetails() {
+    const updated = await postOrderMutation({}, 'sync-guest');
+    if (updated) {
+      setToastMessage('Guest profile & allergy notes saved');
+    }
+  }
+
+  function handleAppendAllergyChip(chip: string) {
+    const existing = allergyNotes.trim();
+    if (existing.toLowerCase().includes(chip.toLowerCase())) return;
+    const next = existing ? `${existing}, ${chip}` : chip;
+    setAllergyNotes(next);
+  }
+
+  async function handleSendToKitchen() {
+    if (!order || order.items.length === 0) {
+      setErrorMessage('Add at least one dish before sending to the kitchen.');
+      return;
+    }
+    setBusyAction('send-kitchen');
+    setErrorMessage('');
+    try {
+      const res = await fetch('/api/staff/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order.id,
+          action: 'send_to_kitchen',
+          guestName: guestName.trim() || null,
+          guestPhone: guestPhone.trim() || null,
+          allergyNotes: allergyNotes.trim() || null,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        order?: TableOrderWithItems;
+      };
+      if (!res.ok || !json.order) {
+        throw new Error(json.error || 'Could not send ticket to kitchen.');
+      }
+      setOrder(json.order);
+      onOrderChanged(json.order);
+      setToastMessage(`Ticket ${json.order.tracking_code} sent to kitchen!`);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Kitchen dispatch failed');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleCompletePayment() {
+    if (!order || order.items.length === 0) return;
+    setBusyAction('settle-payment');
+    setErrorMessage('');
+
+    const total = Number(order.total || 0);
+    const parsedCash = Number.parseFloat(cashTenderedStr);
+    const tendered =
+      paymentMethod === 'cash' && Number.isFinite(parsedCash) && parsedCash > 0 ? parsedCash : total;
+
+    try {
+      const res = await fetch('/api/staff/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order.id,
+          action: 'settle_payment',
+          paymentMethod,
+          amountTendered: tendered,
+          guestPhone: guestPhone.trim() || undefined,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        order?: TableOrderWithItems;
+        loyaltyAwarded?: { pointsAdded: number; visitCount: number; tier: string } | null;
+      };
+      if (!res.ok || !json.order) {
+        throw new Error(json.error || 'Could not settle payment.');
+      }
+      setOrder(json.order);
+      setIsCompletedPaid(true);
+      setSettledLoyaltyAwarded(json.loyaltyAwarded ?? null);
+      if (table && onTableStatusChanged) {
+        onTableStatusChanged(table.id, 'cleaning');
+      }
+      onOrderChanged(null);
+      setToastMessage(`Payment completed for ${json.order.tracking_code}!`);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Payment settlement failed');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleVoidOrder() {
+    if (!order || isCompletedPaid) return;
+    setBusyAction('void');
+    setErrorMessage('');
+    try {
+      const res = await fetch('/api/staff/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order.id,
+          action: 'void',
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || 'Could not void order.');
+      }
+      onOrderChanged(null);
+      onClose();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Could not void ticket');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function handleNumpadKey(key: string) {
+    if (key === 'C') {
+      setCashTenderedStr('');
+      return;
+    }
+    if (key === 'BACK') {
+      setCashTenderedStr((prev) => prev.slice(0, -1));
+      return;
+    }
+    if (key === '.' && cashTenderedStr.includes('.')) return;
+    if (cashTenderedStr.length >= 9) return;
+    setCashTenderedStr((prev) => (prev === '0' && key !== '.' ? key : `${prev}${key}`));
+  }
+
+  const orderTotal = Number(order?.total ?? 0);
+  const cashTendered = Number.parseFloat(cashTenderedStr) || 0;
+  const changeDue = Math.max(0, Number((cashTendered - orderTotal).toFixed(2)));
+  const cashShort = paymentMethod === 'cash' && cashTenderedStr !== '' && cashTendered < orderTotal;
+  const trackingUrl = order ? `${resolvedOrigin}/order/${order.tracking_code}` : '';
+  const loyaltyUrl = `${resolvedOrigin}/r/${restaurant.slug}`;
+  const stageMeta = order ? KITCHEN_STAGE_META[order.kitchen_stage] : null;
+  const hasAllergy = allergyNotes.trim().length > 0;
+
+  return (
+    <>
+      <style>{`
+        @media print {
+          @page { size: 80mm auto; margin: 2mm; }
+          body * {
+            visibility: hidden !important;
+          }
+          .pos-thermal-receipt,
+          .pos-thermal-receipt * {
+            visibility: visible !important;
+          }
+          .pos-thermal-receipt {
+            display: block !important;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 76mm !important;
+            max-width: 76mm !important;
+            background: #ffffff !important;
+            color: #18181b !important;
+            padding: 3mm !important;
+            z-index: 99999 !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+          }
+        }
+      `}</style>
+
+      {/* Thermal 80mm Receipt (Hidden on screen, visible on print) */}
+      {order && (
+        <div className="pos-thermal-receipt hidden text-[11px] leading-snug text-stone-900">
+          <div className="border-b border-dashed border-stone-400 pb-2 text-center">
+            <p className="text-sm font-black uppercase tracking-wider">{restaurant.name}</p>
+            <p className="text-[10px] text-stone-600">Table-Side Check & Receipt</p>
+            <p className="mt-1 font-bold">
+              Order {order.tracking_code} •{' '}
+              {order.order_type === 'dine_in'
+                ? `Table ${order.table_label || 'Dine-In'}`
+                : 'Takeaway'}
+            </p>
+            <p className="text-[10px]">
+              {new Date(order.opened_at).toLocaleString()}
+              {order.guest_name ? ` • ${order.guest_name}` : ''}
+            </p>
+          </div>
+
+          {order.allergy_notes && (
+            <div className="my-1.5 border border-stone-900 px-1.5 py-1 text-[10px] font-bold uppercase">
+              ALLERGY ALERT: {order.allergy_notes}
+            </div>
+          )}
+
+          <div className="my-2 space-y-1 border-b border-dashed border-stone-400 pb-2">
+            {order.items.map((item) => (
+              <div key={item.id}>
+                <div className="flex justify-between gap-2 font-semibold">
+                  <span>
+                    {item.quantity}x {item.name}
+                  </span>
+                  <span>{formatPrice(Number(item.unit_price) * item.quantity, currency)}</span>
+                </div>
+                {item.notes && <p className="pl-3 text-[10px] italic">Note: {item.notes}</p>}
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-0.5 border-b border-dashed border-stone-400 pb-2 text-[11px]">
+            <div className="flex justify-between">
+              <span>Subtotal</span>
+              <span>{formatPrice(Number(order.subtotal), currency)}</span>
+            </div>
+            {Number(order.service_charge) > 0 && (
+              <div className="flex justify-between">
+                <span>Service (10%)</span>
+                <span>{formatPrice(Number(order.service_charge), currency)}</span>
+              </div>
+            )}
+            <div className="flex justify-between pt-1 text-sm font-black">
+              <span>TOTAL</span>
+              <span>{formatPrice(Number(order.total), currency)}</span>
+            </div>
+            {order.status === 'paid' && order.payment_method && (
+              <>
+                <div className="flex justify-between pt-1 text-[10px] uppercase">
+                  <span>Paid ({order.payment_method})</span>
+                  <span>
+                    {formatPrice(Number(order.amount_tendered ?? order.total), currency)}
+                  </span>
+                </div>
+                {Number(order.change_due) > 0 && (
+                  <div className="flex justify-between text-[10px]">
+                    <span>Change</span>
+                    <span>{formatPrice(Number(order.change_due), currency)}</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-2 text-center">
+            <div className="flex flex-col items-center">
+              <QRCodeSVG value={trackingUrl} size={66} level="M" />
+              <p className="mt-1 text-[9px] font-bold uppercase">Track Order</p>
+              <p className="text-[8px] text-stone-600">{order.tracking_code}</p>
+            </div>
+            <div className="flex flex-col items-center">
+              <QRCodeSVG value={loyaltyUrl} size={66} level="M" />
+              <p className="mt-1 text-[9px] font-bold uppercase">Spin & Earn VIP</p>
+              <p className="text-[8px] text-stone-600">/{restaurant.slug}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-center text-[9px] text-stone-500">
+            Thank you for dining with {restaurant.name}!
+          </p>
+        </div>
+      )}
+
+      {/* Main Touchscreen POS Modal */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-2 backdrop-blur-sm sm:p-4">
+        <div className="flex h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-[28px] border border-stone-200 bg-[#FAF8F5] shadow-2xl">
+          {/* Top Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#18181B] text-[#F59E0B] shadow-sm">
+                <Receipt className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-black tracking-tight text-[#18181B]">
+                    {orderType === 'dine_in' && table
+                      ? `Table ${table.label} • ${table.zone}`
+                      : 'Takeaway Counter POS'}
+                  </h2>
+                  {order ? (
+                    <span className="rounded-lg bg-[#18181B] px-2.5 py-0.5 font-mono text-xs font-bold text-[#F59E0B]">
+                      {order.tracking_code}
+                    </span>
+                  ) : (
+                    <BrushBadge
+                      variant="tag"
+                      brushClassName="text-[#F59E0B]/25"
+                      className="px-3 py-0.5"
+                      contentClassName="text-[10px] font-black uppercase tracking-wider text-[#B45309]"
+                    >
+                      NEW TICKET
+                    </BrushBadge>
+                  )}
+                  {stageMeta && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${stageMeta.badgeClass}`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${stageMeta.dotClass}`} />
+                      {stageMeta.label}
+                    </span>
+                  )}
+                  {order && (
+                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">
+                      {formatElapsedBadge(order.opened_at)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-stone-500">
+                  {restaurant.name} • Tap dishes on the right to build the check
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {toastMessage && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200">
+                  <Check className="h-3.5 w-3.5" />
+                  {toastMessage}
+                </span>
+              )}
+              {order && (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                >
+                  <Printer className="h-4 w-4 text-[#EA580C]" />
+                  80mm Print
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-100"
+                aria-label="Close POS"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {errorMessage && (
+            <div className="flex items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-5 py-2.5 text-xs font-semibold text-red-700">
+              <span>{errorMessage}</span>
+              <button
+                type="button"
+                onClick={() => setErrorMessage('')}
+                className="font-bold text-red-900 underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Dual Pane Body */}
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+            {/* LEFT PANE: Live Check / Receipt */}
+            <div className="flex min-h-0 flex-col border-b border-stone-200 bg-white lg:col-span-5 lg:border-b-0 lg:border-r">
+              {/* Red Allergy / Dietary Guardrail Banner */}
+              {hasAllergy && (
+                <div className="flex items-center gap-2.5 border-b border-red-300 bg-red-600 px-4 py-2.5 text-white">
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-amber-200" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-red-100">
+                      Kitchen Allergy / Dietary Guardrail
+                    </p>
+                    <p className="truncate text-xs font-bold">{allergyNotes}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Guest & VIP Phone Lookup */}
+              <div className="space-y-2.5 border-b border-stone-200 bg-[#FAF8F5]/80 p-3.5">
+                <div className="grid grid-cols-12 gap-2">
+                  <input
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    disabled={isCompletedPaid}
+                    placeholder="Guest Name"
+                    className="col-span-5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
+                  />
+                  <div className="relative col-span-5">
+                    <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                    <input
+                      type="tel"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                      disabled={isCompletedPaid}
+                      placeholder="Phone (VIP Lookup)"
+                      className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-2.5 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isCompletedPaid || busyAction === 'sync-guest'}
+                    onClick={handleSyncGuestDetails}
+                    className="col-span-2 rounded-xl bg-[#18181B] px-2 py-2 text-[11px] font-bold text-white transition hover:bg-stone-800 disabled:opacity-50"
+                  >
+                    {busyAction === 'sync-guest' ? '...' : 'Save'}
+                  </button>
+                </div>
+
+                {vipCustomer && (
+                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-amber-900">
+                      <UserCheck className="h-4 w-4 text-[#EA580C]" />
+                      <span>VIP {vipCustomer.name}</span>
+                    </div>
+                    <span className="font-semibold text-amber-800">
+                      {vipCustomer.visit_count} visits • {vipCustomer.points_balance} pts (
+                      {vipCustomer.tier})
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    value={allergyNotes}
+                    onChange={(e) => setAllergyNotes(e.target.value)}
+                    disabled={isCompletedPaid}
+                    placeholder="Allergy or dietary guardrail (shows bright red on KDS)..."
+                    className={`w-full rounded-xl border px-3 py-1.5 text-xs font-medium outline-none transition ${
+                      hasAllergy
+                        ? 'border-red-300 bg-red-50 text-red-900 focus:border-red-500'
+                        : 'border-stone-200 bg-white text-stone-700 focus:border-[#EA580C]'
+                    }`}
+                  />
+                  {!isCompletedPaid && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_ALLERGIES.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => handleAppendAllergyChip(chip)}
+                          className="rounded-lg border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-bold text-stone-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                        >
+                          + {chip}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Scrollable Ticket Items */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+                {!order || order.items.length === 0 ? (
+                  <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-[#FAF8F5] p-6 text-center">
+                    <UtensilsCrossed className="mb-2 h-8 w-8 text-[#EA580C]/70" />
+                    <p className="text-sm font-bold text-[#18181B]">Check is empty</p>
+                    <p className="mt-1 max-w-xs text-xs text-stone-500">
+                      Tap dishes on the menu panel to start building{' '}
+                      {orderType === 'dine_in' && table ? `Table ${table.label}'s` : 'this'} order.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {order.items.map((item) => {
+                      const lineTotal = Number(item.unit_price) * item.quantity;
+                      const isEditingNote = editingNoteItemId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-stone-200 bg-[#FAF8F5]/70 p-3 transition hover:border-stone-300"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-sm font-bold text-[#18181B]">{item.name}</p>
+                                <span
+                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    item.kitchen_status === 'served'
+                                      ? 'bg-emerald-100 text-emerald-700'
+                                      : item.kitchen_status === 'preparing'
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-stone-200 text-stone-700'
+                                  }`}
+                                >
+                                  {item.kitchen_status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-stone-500">
+                                {formatPrice(Number(item.unit_price), currency)} each
+                              </p>
+                            </div>
+                            <p className="text-sm font-black text-[#18181B]">
+                              {formatPrice(lineTotal, currency)}
+                            </p>
+                          </div>
+
+                          {item.notes && !isEditingNote && (
+                            <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                              Chef Note: {item.notes}
+                            </p>
+                          )}
+
+                          {isEditingNote && (
+                            <div className="mt-2 flex gap-1.5">
+                              <input
+                                type="text"
+                                value={itemNoteDraft}
+                                onChange={(e) => setItemNoteDraft(e.target.value)}
+                                placeholder="e.g. No onions, extra spicy..."
+                                className="flex-1 rounded-lg border border-[#EA580C] bg-white px-2.5 py-1 text-xs outline-none"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleSaveItemNote(item);
+                                }}
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveItemNote(item)}
+                                className="rounded-lg bg-[#EA580C] px-2.5 py-1 text-xs font-bold text-white"
+                              >
+                                Save
+                              </button>
+                            </div>
+                          )}
+
+                          {!isCompletedPaid && (
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => handleUpdateItemQuantity(item, item.quantity - 1)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition hover:bg-stone-100"
+                                  aria-label={`Decrease ${item.name}`}
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
+                                <span className="min-w-[26px] text-center text-sm font-black text-[#18181B]">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => handleUpdateItemQuantity(item, item.quantity + 1)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition hover:bg-stone-100"
+                                  aria-label={`Increase ${item.name}`}
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingNoteItemId(isEditingNote ? null : item.id);
+                                    setItemNoteDraft(item.notes ?? '');
+                                  }}
+                                  className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-600 hover:bg-stone-100"
+                                >
+                                  {item.notes ? 'Edit Note' : '+ Note'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() => handleUpdateItemQuantity(item, 0)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                                  aria-label={`Remove ${item.name}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Check Totals & Action Buttons */}
+              <div className="border-t border-stone-200 bg-[#FAF8F5] p-4">
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between text-stone-600">
+                    <span>Subtotal</span>
+                    <span className="font-bold text-[#18181B]">
+                      {formatPrice(Number(order?.subtotal ?? 0), currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-stone-600">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={includeServiceCharge}
+                        disabled={isCompletedPaid}
+                        onChange={(e) => {
+                          const nextVal = e.target.checked;
+                          setIncludeServiceCharge(nextVal);
+                          if (order) {
+                            void postOrderMutation(
+                              { includeServiceCharge: nextVal },
+                              'toggle-service'
+                            );
+                          }
+                        }}
+                        className="h-3.5 w-3.5 rounded accent-[#EA580C]"
+                      />
+                      <span>Service Charge (10%)</span>
+                    </label>
+                    <span className="font-bold text-[#18181B]">
+                      {formatPrice(Number(order?.service_charge ?? 0), currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-base font-black text-[#18181B]">
+                    <span>Total Due</span>
+                    <span className="text-xl text-[#EA580C]">
+                      {formatPrice(orderTotal, currency)}
+                    </span>
+                  </div>
+                </div>
+
+                {isCompletedPaid ? (
+                  <div className="mt-3 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+                    <div className="flex items-center gap-2 text-sm font-black text-emerald-900">
+                      <Check className="h-4 w-4 text-emerald-600" />
+                      Ticket Paid ({order?.payment_method?.toUpperCase()})
+                    </div>
+                    {settledLoyaltyAwarded && (
+                      <p className="text-xs font-semibold text-emerald-800">
+                        Awarded +{settledLoyaltyAwarded.pointsAdded} VIP points •{' '}
+                        {settledLoyaltyAwarded.visitCount} total visits ({settledLoyaltyAwarded.tier}
+                        )
+                      </p>
+                    )}
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
+                      >
+                        <Printer className="h-4 w-4 text-[#EA580C]" />
+                        Print Receipt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="flex-1 rounded-xl bg-[#18181B] px-3 py-2 text-xs font-bold text-white hover:bg-stone-800"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={!order || order.items.length === 0 || busyAction !== null}
+                        onClick={handleSendToKitchen}
+                        className="flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-3 py-3 text-xs font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                      >
+                        <ChefHat className="h-4 w-4" />
+                        {busyAction === 'send-kitchen' ? 'Sending...' : 'Send to Kitchen'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!order}
+                        onClick={() => setShowQrSheet(true)}
+                        className="flex items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-3 py-3 text-xs font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                      >
+                        <QrCode className="h-4 w-4 text-[#EA580C]" />
+                        Show Order QR
+                      </button>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={!order || order.items.length === 0 || busyAction !== null}
+                        onClick={() => {
+                          setCashTenderedStr('');
+                          setShowCheckoutDrawer(true);
+                        }}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
+                      >
+                        <CreditCard className="h-4 w-4 text-[#F59E0B]" />
+                        Pay & Checkout ({formatPrice(orderTotal, currency)})
+                      </button>
+                      {order && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={handleVoidOrder}
+                          className="rounded-2xl border border-red-200 bg-white px-3 py-3 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
+                        >
+                          Void
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* RIGHT PANE: Visual Menu Grid & Smart Upsell */}
+            <div className="flex min-h-0 flex-col bg-[#FAF8F5] lg:col-span-7">
+              {/* Filter Bar */}
+              <div className="space-y-3 border-b border-stone-200 bg-white/80 p-4">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative min-w-[210px] flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search menu items, vegan, gluten-free..."
+                      className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MENU_CATEGORIES.map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => setActiveCategory(category)}
+                        className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                          activeCategory === category
+                            ? 'bg-[#18181B] text-white shadow-sm'
+                            : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                        }`}
+                      >
+                        {category}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Smart Upsell Prompt */}
+                {upsellSuggestion && !isCompletedPaid && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
+                      <span className="font-black text-[#18181B]">Smart Server Upsell:</span>
+                      <span className="font-semibold text-stone-700">{upsellSuggestion.hint}</span>
+                    </div>
+                    {upsellSuggestion.matchedDish && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => handleAddMenuItem(upsellSuggestion.matchedDish!)}
+                        className="rounded-xl bg-[#EA580C] px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-[#DC4A05]"
+                      >
+                        + Add {upsellSuggestion.matchedDish.name} (
+                        {formatPrice(Number(upsellSuggestion.matchedDish.price), currency)})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Visual Dish Cards */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {menuItems.length === 0 ? (
+                  <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-3xl border border-dashed border-stone-300 bg-white p-8 text-center">
+                    <UtensilsCrossed className="mb-3 h-9 w-9 text-[#EA580C]" />
+                    <h3 className="text-base font-black text-[#18181B]">
+                      No Menu Items Found Yet
+                    </h3>
+                    <p className="mt-1 max-w-md text-xs text-stone-500">
+                      Open the Owner Dashboard -&gt; Menu &amp; POS tab and click &ldquo;Seed Starter
+                      Menu&rdquo; to populate starters, mains, drinks, and desserts in 1 click.
+                    </p>
+                  </div>
+                ) : filteredMenuItems.length === 0 ? (
+                  <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-white text-xs font-semibold text-stone-500">
+                    No dishes match that category or search term.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {filteredMenuItems.map((item) => {
+                      const onCheckQty = itemQuantityByMenuId.get(item.id) ?? 0;
+                      const unavailable = !item.is_available;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={unavailable || isCompletedPaid || busyAction !== null}
+                          onClick={() => handleAddMenuItem(item)}
+                          className={`group relative flex flex-col justify-between rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                            unavailable
+                              ? 'cursor-not-allowed border-stone-200 bg-stone-100/70 opacity-55'
+                              : onCheckQty > 0
+                                ? 'border-[#EA580C] bg-white shadow-md ring-2 ring-[#EA580C]/20'
+                                : 'border-stone-200 bg-white hover:border-[#EA580C]/60 hover:shadow-sm'
+                          }`}
+                        >
+                          {onCheckQty > 0 && (
+                            <span className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#EA580C] px-2 text-xs font-black text-white shadow">
+                              ×{onCheckQty}
+                            </span>
+                          )}
+
+                          <div className="flex items-start gap-2.5">
+                            <DishThumbnail
+                              name={item.name}
+                              imageUrl={item.image_url}
+                              sizeClass="h-14 w-14"
+                              roundedClass="rounded-xl"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                                {item.category || 'Dish'}
+                              </span>
+                              <p className="line-clamp-2 text-sm font-black leading-tight text-[#18181B]">
+                                {item.name}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <span className="rounded-lg bg-[#FAF8F5] px-2.5 py-1 text-xs font-black text-[#EA580C] border border-stone-200">
+                              {formatPrice(Number(item.price), currency)}
+                            </span>
+                            {unavailable ? (
+                              <span className="text-[10px] font-bold uppercase text-red-600">
+                                86&apos;d / Out
+                              </span>
+                            ) : item.dietary_tags && item.dietary_tags.length > 0 ? (
+                              <span className="truncate rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                {item.dietary_tags[0]}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold text-stone-400 group-hover:text-[#EA580C]">
+                                + Tap to add
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ORDER QR BUZZER MODAL */}
+        {showQrSheet && order && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-2xl">
+              <div className="mb-3 flex items-center justify-between">
+                <BrushBadge
+                  variant="tag"
+                  brushClassName="text-[#EA580C]/15"
+                  className="px-3 py-0.5"
+                  contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+                >
+                  LIVE ORDER BUZZER QR
+                </BrushBadge>
+                <button
+                  type="button"
+                  onClick={() => setShowQrSheet(false)}
+                  className="rounded-lg p-1 text-stone-500 hover:bg-stone-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <h3 className="text-xl font-black text-[#18181B]">
+                Order {order.tracking_code}
+              </h3>
+              <p className="mt-1 text-xs text-stone-500">
+                Let your guest scan this code to get live kitchen updates and a sound &amp; vibration
+                buzzer when ready.
+              </p>
+
+              <div className="my-5 inline-flex rounded-3xl border border-stone-200 bg-[#FAF8F5] p-5 shadow-inner">
+                <QRCodeSVG value={trackingUrl} size={200} level="M" />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(trackingUrl);
+                      setCopiedTrackingLink(true);
+                      setTimeout(() => setCopiedTrackingLink(false), 1800);
+                    }}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs font-bold text-[#18181B] hover:bg-stone-100"
+                  >
+                    {copiedTrackingLink ? (
+                      <>
+                        <Check className="h-4 w-4 text-emerald-600" />
+                        Copied URL
+                      </>
+                    ) : (
+                      'Copy Tracker Link'
+                    )}
+                  </button>
+                  <a
+                    href={trackingUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#DC4A05]"
+                  >
+                    Open Tracker
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CHECKOUT / SPLIT BILL / CASH NUMPAD DRAWER */}
+        {showCheckoutDrawer && order && !isCompletedPaid && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+                    Settle Ticket {order.tracking_code}
+                  </p>
+                  <h3 className="text-2xl font-black text-[#18181B]">
+                    Total Due: {formatPrice(orderTotal, currency)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCheckoutDrawer(false)}
+                  className="rounded-xl p-2 text-stone-500 hover:bg-stone-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Payment Method Selector */}
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'card', label: 'Card / Tap', icon: CreditCard },
+                    { id: 'cash', label: 'Cash Numpad', icon: Banknote },
+                    { id: 'split', label: 'Split Bill', icon: Split },
+                  ] as const
+                ).map((method) => {
+                  const Icon = method.icon;
+                  const active = paymentMethod === method.id;
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      onClick={() => setPaymentMethod(method.id)}
+                      className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-xs font-bold transition ${
+                        active
+                          ? 'border-[#EA580C] bg-orange-50 text-[#EA580C]'
+                          : 'border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                      {method.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Method-Specific Controls */}
+              {paymentMethod === 'cash' && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-[#FAF8F5] px-4 py-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-stone-500">
+                        Cash Tendered ({currencySymbol})
+                      </p>
+                      <p className="font-mono text-2xl font-black text-[#18181B]">
+                        {currencySymbol}
+                        {cashTenderedStr || formatOrderNumber(orderTotal)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-bold uppercase text-stone-500">Change Due</p>
+                      <p
+                        className={`font-mono text-xl font-black ${
+                          cashShort ? 'text-red-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {cashShort ? 'Short' : formatPrice(changeDue, currency)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Cash Bills */}
+                  <div className="grid grid-cols-4 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCashTenderedStr(formatOrderNumber(orderTotal))}
+                      className="rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
+                    >
+                      Exact
+                    </button>
+                    {[20, 50, 100].map((bill) => (
+                      <button
+                        key={bill}
+                        type="button"
+                        onClick={() => setCashTenderedStr(String(bill))}
+                        className="rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
+                      >
+                        {currencySymbol}
+                        {bill}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Touch Numpad */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '00'].map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => handleNumpadKey(key)}
+                        className="h-11 rounded-xl border border-stone-200 bg-white text-base font-black text-[#18181B] shadow-xs transition active:scale-95 hover:bg-stone-50"
+                      >
+                        {key}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => handleNumpadKey('C')}
+                      className="col-span-2 h-10 rounded-xl border border-stone-200 bg-stone-100 text-xs font-bold text-stone-700 hover:bg-stone-200"
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNumpadKey('BACK')}
+                      className="flex h-10 items-center justify-center rounded-xl border border-stone-200 bg-stone-100 text-stone-700 hover:bg-stone-200"
+                      aria-label="Backspace"
+                    >
+                      <Delete className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {paymentMethod === 'split' && (
+                <div className="mt-4 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-stone-700">Split Evenly Between</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSplitWays((prev) => Math.max(2, prev - 1))}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white font-bold"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-[60px] text-center text-sm font-black text-[#18181B]">
+                        {splitWays} Guests
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSplitWays((prev) => Math.min(12, prev + 1))}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-stone-200 pt-3">
+                    <span className="text-xs font-semibold text-stone-600">Each Guest Pays</span>
+                    <span className="text-xl font-black text-[#EA580C]">
+                      {formatPrice(orderTotal / splitWays, currency)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {paymentMethod === 'card' && (
+                <div className="mt-4 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 text-xs text-stone-600">
+                  Collect <strong className="text-[#18181B]">{formatPrice(orderTotal, currency)}</strong>{' '}
+                  on your card terminal, then confirm below to close the ticket, free the table for
+                  cleaning, and award VIP loyalty points.
+                </div>
+              )}
+
+              {guestPhone.trim() && (
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                  <UserCheck className="h-4 w-4 text-[#EA580C]" />
+                  <span>
+                    VIP loyalty points will be credited automatically to{' '}
+                    <strong>{guestPhone.trim()}</strong>.
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCheckoutDrawer(false)}
+                  className="rounded-2xl border border-stone-200 px-4 py-3 text-xs font-bold text-stone-600 hover:bg-stone-50"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction !== null || cashShort}
+                  onClick={async () => {
+                    await handleCompletePayment();
+                    setShowCheckoutDrawer(false);
+                  }}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                >
+                  <Printer className="h-4 w-4" />
+                  {busyAction === 'settle-payment'
+                    ? 'Settling Payment...'
+                    : 'Complete Payment & Close Check'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

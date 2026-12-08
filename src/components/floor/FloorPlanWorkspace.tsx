@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   CalendarCheck,
   Check,
+  ChefHat,
   Clock,
   Copy,
   ExternalLink,
@@ -13,8 +14,10 @@ import {
   Pencil,
   Plus,
   QrCode,
+  Receipt,
   RotateCw,
   Save,
+  ShoppingBag,
   Sparkles,
   Trash2,
   UserCheck,
@@ -28,10 +31,16 @@ import {
   TABLE_STATUS_META,
   TableShapeSvg,
 } from '@/components/floor/TableShapes';
+import { TablePosModal } from '@/components/pos/TablePosModal';
 import { getTodayIsoDate } from '@/lib/bookings';
+import { formatPrice } from '@/lib/currency';
+import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type {
   Booking,
+  MenuItem,
+  OrderType,
   Restaurant,
+  TableOrderWithItems,
   TableShape,
   TableStatus,
   VenueTable,
@@ -41,7 +50,7 @@ interface FloorPlanWorkspaceProps {
   restaurant: Pick<
     Restaurant,
     'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
-  >;
+  > & { currency?: string };
   initialTables: VenueTable[];
   floorTableAvailable?: boolean;
   bookings: Booking[];
@@ -102,6 +111,64 @@ export function FloorPlanWorkspace({
   const [busyAction, setBusyAction] = useState(false);
   const [copiedQrId, setCopiedQrId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Live Table-Side POS & Order Tracking state
+  const [openOrders, setOpenOrders] = useState<TableOrderWithItems[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [posModalTarget, setPosModalTarget] = useState<{
+    table: VenueTable | null;
+    orderType: OrderType;
+    initialOrder: TableOrderWithItems | null;
+  } | null>(null);
+  const [, setTimerTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPosData() {
+      try {
+        const res = await fetch(
+          `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurant.slug)}&includeMenu=true`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok || !active) return;
+        const json = (await res.json().catch(() => ({}))) as {
+          orders?: TableOrderWithItems[];
+          menuItems?: MenuItem[];
+        };
+        if (!active) return;
+        if (Array.isArray(json.orders)) setOpenOrders(json.orders);
+        if (Array.isArray(json.menuItems)) setMenuItems(json.menuItems);
+      } catch {
+        // Ignore transient offline POS fetch errors
+      }
+    }
+
+    void loadPosData();
+    const pollId = window.setInterval(() => {
+      void loadPosData();
+    }, 10000);
+    const tickId = window.setInterval(() => setTimerTick((t) => t + 1), 15000);
+    return () => {
+      active = false;
+      window.clearInterval(pollId);
+      window.clearInterval(tickId);
+    };
+  }, [restaurant.slug]);
+
+  const openOrderByTableId = useMemo(() => {
+    const map = new Map<string, TableOrderWithItems>();
+    for (const o of openOrders) {
+      if (o.table_id && o.status === 'open') {
+        map.set(o.table_id, o);
+      }
+    }
+    return map;
+  }, [openOrders]);
+
+  const takeawayOrders = useMemo(
+    () => openOrders.filter((o) => o.order_type === 'takeaway' && o.status === 'open'),
+    [openOrders]
+  );
 
   // Hydrate from localStorage fallback if Supabase returned empty (e.g. before SQL migration)
   useEffect(() => {
@@ -549,6 +616,33 @@ export function FloorPlanWorkspace({
 
           {/* Right Controls */}
           <div className="flex flex-wrap items-center gap-2">
+            {!designMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPosModalTarget({
+                      table: null,
+                      orderType: 'takeaway',
+                      initialOrder: null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  New Takeaway Order
+                </button>
+
+                <Link
+                  href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+                >
+                  <ChefHat className="h-3.5 w-3.5" />
+                  Kitchen Display
+                </Link>
+              </>
+            )}
+
             {mode === 'admin' && (
               <>
                 <button
@@ -752,6 +846,14 @@ export function FloorPlanWorkspace({
                 const statusMeta = TABLE_STATUS_META[table.status] ?? TABLE_STATUS_META.available;
                 const isSelected = table.id === selectedTableId;
                 const isDragging = table.id === draggingId;
+                const tableOrder = openOrderByTableId.get(table.id) ?? null;
+                const orderAgeMins = tableOrder ? computeElapsedMinutes(tableOrder.opened_at) : 0;
+                const readyAgeMins =
+                  tableOrder?.ready_at ? computeElapsedMinutes(tableOrder.ready_at) : 0;
+                const needsAttentionRing =
+                  Boolean(tableOrder) &&
+                  ((tableOrder?.kitchen_stage === 'received' && orderAgeMins >= 20) ||
+                    (tableOrder?.kitchen_stage === 'ready' && readyAgeMins >= 10));
 
                 return (
                   <div
@@ -780,7 +882,9 @@ export function FloorPlanWorkspace({
                     } ${
                       isSelected
                         ? 'ring-3 ring-[#EA580C] ring-offset-2 ring-offset-[#FAF8F5] z-20'
-                        : 'hover:z-20'
+                        : needsAttentionRing
+                          ? 'ring-3 ring-amber-400 ring-offset-2 ring-offset-[#FAF8F5] animate-pulse z-20'
+                          : 'hover:z-20'
                     } ${isDragging ? 'scale-105 opacity-90' : ''}`}
                   >
                     <TableShapeSvg
@@ -789,6 +893,19 @@ export function FloorPlanWorkspace({
                       rotation={table.rotation}
                       selected={isSelected}
                     />
+
+                    {/* Live Running POS Bill & Seated Timer Pill */}
+                    {tableOrder && (
+                      <span className="pointer-events-none absolute -top-3 flex items-center gap-1 whitespace-nowrap rounded-full border border-[#F59E0B]/70 bg-[#18181B] px-2 py-0.5 text-[9px] font-black text-[#F59E0B] shadow">
+                        <span>
+                          {formatPrice(Number(tableOrder.total || 0), restaurant.currency || 'USD')}
+                        </span>
+                        <span className="text-stone-400">•</span>
+                        <span className={needsAttentionRing ? 'text-red-300' : 'text-stone-200'}>
+                          {formatElapsedBadge(tableOrder.opened_at)}
+                        </span>
+                      </span>
+                    )}
 
                     {/* Upright Center Label Pill */}
                     <span
@@ -997,6 +1114,46 @@ export function FloorPlanWorkspace({
                     )}
                   </div>
                 )}
+
+                {/* Primary Table-Side POS Trigger */}
+                {(() => {
+                  const activePosOrder = openOrderByTableId.get(selectedTable.id) ?? null;
+                  const activeStage = activePosOrder
+                    ? KITCHEN_STAGE_META[activePosOrder.kitchen_stage]
+                    : null;
+                  return (
+                    <div className="space-y-2 rounded-2xl border border-[#EA580C]/25 bg-gradient-to-br from-orange-50/90 to-amber-50/70 p-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPosModalTarget({
+                            table: selectedTable,
+                            orderType: 'dine_in',
+                            initialOrder: activePosOrder,
+                          })
+                        }
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#C2410C]"
+                      >
+                        <Receipt className="h-4 w-4" />
+                        {activePosOrder
+                          ? `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                          : 'Open POS / Order'}
+                      </button>
+                      {activePosOrder && activeStage && (
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-mono font-bold text-[#18181B]">
+                            {activePosOrder.tracking_code} • {formatElapsedBadge(activePosOrder.opened_at)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${activeStage.badgeClass}`}
+                          >
+                            {activeStage.label}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Quick Status Buttons */}
                 <div className="grid grid-cols-2 gap-2">
@@ -1234,6 +1391,70 @@ export function FloorPlanWorkspace({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Takeaway Quick Strip (when open takeaway tickets exist) */}
+      {takeawayOrders.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#EA580C]">
+            <ShoppingBag className="h-3.5 w-3.5" />
+            Active Takeaway Tickets ({takeawayOrders.length}):
+          </span>
+          {takeawayOrders.map((ticket) => (
+            <button
+              key={ticket.id}
+              type="button"
+              onClick={() =>
+                setPosModalTarget({
+                  table: null,
+                  orderType: 'takeaway',
+                  initialOrder: ticket,
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1 text-xs font-bold text-[#18181B] transition hover:border-[#EA580C]"
+            >
+              <span className="font-mono text-[#EA580C]">{ticket.tracking_code}</span>
+              <span>{ticket.guest_name || 'Counter'}</span>
+              <span className="font-black">
+                {formatPrice(Number(ticket.total || 0), restaurant.currency || 'USD')}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Interactive Table-Side / Takeaway POS Modal */}
+      {posModalTarget && (
+        <TablePosModal
+          restaurant={restaurant}
+          table={posModalTarget.table}
+          orderType={posModalTarget.orderType}
+          initialOrder={posModalTarget.initialOrder}
+          menuItems={menuItems}
+          appUrl={appUrl}
+          onOrderChanged={(updatedOrder) => {
+            setOpenOrders((prev) => {
+              if (!updatedOrder) {
+                const targetId = posModalTarget.initialOrder?.id;
+                return targetId ? prev.filter((o) => o.id !== targetId) : prev;
+              }
+              const exists = prev.some((o) => o.id === updatedOrder.id);
+              const next = exists
+                ? prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
+                : [...prev, updatedOrder];
+              return next;
+            });
+            setPosModalTarget((prev) =>
+              prev ? { ...prev, initialOrder: updatedOrder } : null
+            );
+          }}
+          onTableStatusChanged={(tableId, nextStatus) => {
+            setTables((prev) =>
+              prev.map((t) => (t.id === tableId ? { ...t, status: nextStatus } : t))
+            );
+          }}
+          onClose={() => setPosModalTarget(null)}
+        />
       )}
     </div>
   );

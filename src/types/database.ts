@@ -5,6 +5,51 @@ export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelle
 export type TableShape = '2-seat' | '4-seat' | '6-seat' | 'round-vip' | 'station';
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
 export type SlotAlertStatus = 'waiting' | 'notified' | 'booked' | 'cancelled';
+export type OrderType = 'dine_in' | 'takeaway';
+export type TableOrderStatus = 'open' | 'paid' | 'void';
+export type KitchenStage = 'received' | 'preparing' | 'ready' | 'picked_up';
+export type PaymentMethod = 'cash' | 'card' | 'split';
+export type OrderItemKitchenStatus = 'new' | 'preparing' | 'served';
+
+export type TableOrderItem = {
+  id: string;
+  order_id: string;
+  menu_item_id: string | null;
+  name: string;
+  unit_price: number;
+  quantity: number;
+  notes: string;
+  kitchen_status: OrderItemKitchenStatus;
+  created_at: string;
+};
+
+export type TableOrder = {
+  id: string;
+  restaurant_id: string;
+  table_id: string | null;
+  table_label: string;
+  tracking_code: string;
+  order_type: OrderType;
+  guest_name: string;
+  guest_phone: string;
+  customer_id: string | null;
+  allergy_notes: string;
+  status: TableOrderStatus;
+  kitchen_stage: KitchenStage;
+  subtotal: number;
+  service_charge: number;
+  total: number;
+  payment_method: PaymentMethod | null;
+  amount_tendered: number | null;
+  change_due: number | null;
+  opened_at: string;
+  ready_at: string | null;
+  closed_at: string | null;
+};
+
+export type TableOrderWithItems = TableOrder & {
+  items: TableOrderItem[];
+};
 
 export type SlotAlert = {
   id: string;
@@ -125,7 +170,9 @@ export type MenuItem = {
   allergens: string[];
   dietary_tags: string[];
   image_url: string;
+  upsell_hint?: string;
   is_available: boolean;
+  sort_order?: number;
   created_at: string;
 };
 
@@ -302,7 +349,9 @@ export type Database = {
           allergens?: string[];
           dietary_tags?: string[];
           image_url?: string;
+          upsell_hint?: string;
           is_available?: boolean;
+          sort_order?: number;
           created_at?: string;
         };
         Update: Partial<{
@@ -316,7 +365,9 @@ export type Database = {
           allergens: string[];
           dietary_tags: string[];
           image_url: string;
+          upsell_hint: string;
           is_available: boolean;
+          sort_order: number;
           created_at: string;
         }>;
         Relationships: [
@@ -698,6 +749,98 @@ export type Database = {
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      table_orders: {
+        Row: TableOrder;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          table_id?: string | null;
+          table_label: string;
+          tracking_code: string;
+          order_type?: OrderType;
+          guest_name?: string;
+          guest_phone?: string;
+          customer_id?: string | null;
+          allergy_notes?: string;
+          status?: TableOrderStatus;
+          kitchen_stage?: KitchenStage;
+          subtotal?: number;
+          service_charge?: number;
+          total?: number;
+          payment_method?: PaymentMethod | null;
+          amount_tendered?: number | null;
+          change_due?: number | null;
+          opened_at?: string;
+          ready_at?: string | null;
+          closed_at?: string | null;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          table_id: string | null;
+          table_label: string;
+          tracking_code: string;
+          order_type: OrderType;
+          guest_name: string;
+          guest_phone: string;
+          customer_id: string | null;
+          allergy_notes: string;
+          status: TableOrderStatus;
+          kitchen_stage: KitchenStage;
+          subtotal: number;
+          service_charge: number;
+          total: number;
+          payment_method: PaymentMethod | null;
+          amount_tendered: number | null;
+          change_due: number | null;
+          opened_at: string;
+          ready_at: string | null;
+          closed_at: string | null;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'table_orders_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      table_order_items: {
+        Row: TableOrderItem;
+        Insert: {
+          id?: string;
+          order_id: string;
+          menu_item_id?: string | null;
+          name: string;
+          unit_price: number;
+          quantity?: number;
+          notes?: string;
+          kitchen_status?: OrderItemKitchenStatus;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          order_id: string;
+          menu_item_id: string | null;
+          name: string;
+          unit_price: number;
+          quantity: number;
+          notes: string;
+          kitchen_status: OrderItemKitchenStatus;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'table_order_items_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'table_orders';
             referencedColumns: ['id'];
           }
         ];

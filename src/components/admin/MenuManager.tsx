@@ -1,7 +1,19 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Plus, Trash2, Upload, Edit3, Check, X, Loader2 } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import Link from 'next/link';
+import {
+  ChefHat,
+  Check,
+  Edit3,
+  Loader2,
+  Plus,
+  Receipt,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { BrushBadge } from '@/components/BrushBadge';
@@ -10,6 +22,7 @@ import type { MenuItem } from '@/types/database';
 interface MenuManagerProps {
   initialItems: MenuItem[];
   currency: string;
+  restaurantSlug?: string;
   onCurrencyChange: (newCurrency: string) => void;
 }
 
@@ -104,19 +117,32 @@ function parseMenuImportText(rawText: string) {
   });
 }
 
-export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuManagerProps) {
+export function MenuManager({
+  initialItems,
+  currency,
+  restaurantSlug,
+  onCurrencyChange,
+}: MenuManagerProps) {
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const [category, setCategory] = useState('Appetizers');
+  const [category, setCategory] = useState('Mains');
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
   const [ingredients, setIngredients] = useState('');
   const [allergensText, setAllergensText] = useState('');
   const [dietaryText, setDietaryText] = useState('');
+  const [upsellHint, setUpsellHint] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isAvailable, setIsAvailable] = useState(true);
+
+  const [todayPosSummary, setTodayPosSummary] = useState<{
+    revenue: number;
+    paidCount: number;
+    openCount: number;
+  } | null>(null);
+  const [seedingMenu, setSeedingMenu] = useState(false);
 
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -125,6 +151,25 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
   const [savingCurrency, setSavingCurrency] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!restaurantSlug) return;
+    let active = true;
+    fetch(
+      `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurantSlug)}&includeTodaySummary=true`,
+      { cache: 'no-store' }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { todaySummary?: { revenue: number; paidCount: number; openCount: number } } | null) => {
+        if (active && data?.todaySummary) {
+          setTodayPosSummary(data.todaySummary);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [restaurantSlug]);
 
   async function handleDishPhotoUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -182,13 +227,14 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
 
   function resetForm() {
     setEditingId(null);
-    setCategory('Appetizers');
+    setCategory('Mains');
     setName('');
     setPrice('');
     setDescription('');
     setIngredients('');
     setAllergensText('');
     setDietaryText('');
+    setUpsellHint('');
     setImageUrl('');
     setIsAvailable(true);
   }
@@ -202,6 +248,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
     setIngredients(item.ingredients);
     setAllergensText(item.allergens.join(', '));
     setDietaryText(item.dietary_tags.join(', '));
+    setUpsellHint(item.upsell_hint || '');
     setImageUrl(item.image_url || '');
     setIsAvailable(item.is_available);
     setError(null);
@@ -228,6 +275,7 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
+      upsell_hint: upsellHint.trim() || null,
       image_url: imageUrl.trim(),
       is_available: isAvailable,
     };
@@ -314,15 +362,102 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
     }
   }
 
+  async function handleSeedStarterMenu() {
+    setError(null);
+    setStatusMsg(null);
+    setSeedingMenu(true);
+    try {
+      const res = await fetch('/api/admin/menu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seedSampleMenu: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not seed starter menu');
+        return;
+      }
+      setItems((prev) => [...prev, ...(data.items || [])]);
+      setStatusMsg(`Seeded ${data.items?.length ?? 8} restaurant & café dishes for your POS!`);
+    } catch {
+      setError('Network error seeding starter menu');
+    } finally {
+      setSeedingMenu(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      {/* Live POS Revenue Summary Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-[#18181B]/10 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+              Today&apos;s POS Sales
+            </span>
+            <Receipt className="h-4 w-4 text-[#EA580C]" />
+          </div>
+          <p className="mt-1 text-2xl font-black text-[#18181B]">
+            {formatPrice(todayPosSummary?.revenue ?? 0, currency)}
+          </p>
+          <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
+            {todayPosSummary?.paidCount ?? 0} settled • {todayPosSummary?.openCount ?? 0} open checks
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#18181B]/10 bg-white p-4 shadow-xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+            Active Menu &amp; POS Catalog
+          </span>
+          <p className="mt-1 text-2xl font-black text-[#18181B]">{items.length} Items</p>
+          <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
+            {items.filter((i) => i.is_available).length} available for Table POS &amp; AI Concierge
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-stone-800 bg-[#18181B] p-4 text-white shadow-xs">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B]">
+              Live Service Tools
+            </span>
+            <p className="mt-1 text-xs text-stone-300">
+              Open the Kitchen Display or start table checks from Bookings -&gt; Floor Plan.
+            </p>
+          </div>
+          <Link
+            href={
+              restaurantSlug
+                ? `/staff/kitchen?slug=${encodeURIComponent(restaurantSlug)}`
+                : '/staff/kitchen'
+            }
+            className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white transition hover:bg-[#C2410C]"
+          >
+            <ChefHat className="h-3.5 w-3.5" />
+            Launch Kitchen Display (KDS)
+          </Link>
+        </div>
+      </div>
+
       {/* Add / Edit Item Form */}
       <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-            {editingId ? 'Edit Menu / Service Item' : 'Add New Menu / Service Item'}
+            {editingId ? 'Edit Menu / POS Dish' : 'Add New Menu / POS Dish'}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={seedingMenu}
+              onClick={() => void handleSeedStarterMenu()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-black text-[#EA580C] hover:bg-amber-100 disabled:opacity-50 transition"
+            >
+              {seedingMenu ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {seedingMenu ? 'Seeding...' : 'Seed Starter Menu'}
+            </button>
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
               Currency:
               <select
@@ -508,6 +643,19 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
             />
           </div>
 
+          <div className="sm:col-span-2 lg:col-span-4">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              POS Smart Server Upsell Pairing (optional)
+            </label>
+            <input
+              type="text"
+              value={upsellHint}
+              onChange={(e) => setUpsellHint(e.target.value)}
+              placeholder="e.g. Pair with Artisan Iced Matcha Latte or Truffle Fries"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
           <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-stone-200 bg-stone-50/70 p-3 flex flex-wrap items-center gap-3">
             <DishThumbnail
               name={name || 'Dish'}
@@ -637,6 +785,11 @@ export function MenuManager({ initialItems, currency, onCurrencyChange }: MenuMa
                           {item.ingredients && (
                             <div className="text-[11px] text-stone-500 line-clamp-1">
                               {item.ingredients}
+                            </div>
+                          )}
+                          {item.upsell_hint && (
+                            <div className="mt-0.5 text-[10px] font-bold text-[#EA580C]">
+                              Upsell: {item.upsell_hint}
                             </div>
                           )}
                         </div>

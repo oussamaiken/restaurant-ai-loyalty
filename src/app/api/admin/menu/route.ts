@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { SAMPLE_POS_STARTER_MENU } from '@/lib/pos';
 import type { MenuItem } from '@/types/database';
 
 const menuItemInputSchema = z.object({
@@ -13,7 +14,9 @@ const menuItemInputSchema = z.object({
   allergens: z.array(z.string().trim().min(1)).optional().default([]),
   dietary_tags: z.array(z.string().trim().min(1)).optional().default([]),
   image_url: z.string().trim().max(1000).optional().default(''),
+  upsell_hint: z.string().trim().max(300).optional().default(''),
   is_available: z.boolean().optional().default(true),
+  sort_order: z.coerce.number().int().min(0).max(9999).optional().default(0),
 });
 
 const bulkMenuSchema = z.object({
@@ -53,8 +56,55 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
+    const admin = createAdminClient();
 
-    // Support both bulk upload ({ items: [...] }) and single item creation
+    // 1-click starter menu seeding (Starters, Mains, Drinks, Desserts)
+    if (body?.seedSampleMenu === true) {
+      const seedRows = SAMPLE_POS_STARTER_MENU.map((item) => ({
+        restaurant_id: ctx.restaurant!.id,
+        category: item.category,
+        name: item.name,
+        description: item.description,
+        price: item.price,
+        ingredients: item.ingredients,
+        allergens: [...item.allergens],
+        dietary_tags: [...item.dietary_tags],
+        upsell_hint: item.upsell_hint,
+        image_url: item.image_url,
+        is_available: item.is_available,
+        sort_order: item.sort_order,
+      }));
+
+      let { data, error } = await admin.from('menu_items').insert(seedRows).select('*');
+      if (
+        error &&
+        (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('upsell_hint'))
+      ) {
+        // Fallback before add_pos_and_order_tracking.sql migration runs
+        const fallbackRows = SAMPLE_POS_STARTER_MENU.map((item) => ({
+          restaurant_id: ctx.restaurant!.id,
+          category: item.category,
+          name: item.name,
+          description: item.description,
+          price: item.price,
+          ingredients: item.ingredients,
+          allergens: [...item.allergens],
+          dietary_tags: [...item.dietary_tags],
+          image_url: item.image_url,
+          is_available: item.is_available,
+        }));
+        const fallbackRes = await admin.from('menu_items').insert(fallbackRows).select('*');
+        data = fallbackRes.data;
+        error = fallbackRes.error;
+      }
+
+      if (error) {
+        return NextResponse.json({ error: 'Failed to seed sample menu' }, { status: 500 });
+      }
+      return NextResponse.json({ items: (data as MenuItem[]) ?? [] }, { status: 201 });
+    }
+
+    // Bulk upload ({ items: [...] })
     if (Array.isArray(body?.items)) {
       const parsedBulk = bulkMenuSchema.safeParse(body);
       if (!parsedBulk.success) {
@@ -69,7 +119,6 @@ export async function POST(request: NextRequest) {
         ...item,
       }));
 
-      const admin = createAdminClient();
       const { data, error } = await admin.from('menu_items').insert(rows).select('*');
       if (error) {
         return NextResponse.json({ error: 'Failed to import menu items' }, { status: 500 });
@@ -85,8 +134,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = createAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('menu_items')
       .insert({
         restaurant_id: ctx.restaurant.id,
@@ -94,6 +142,25 @@ export async function POST(request: NextRequest) {
       })
       .select('*')
       .single<MenuItem>();
+
+    if (
+      error &&
+      (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('upsell_hint'))
+    ) {
+      const restData = { ...parsedSingle.data };
+      delete (restData as { upsell_hint?: string }).upsell_hint;
+      delete (restData as { sort_order?: number }).sort_order;
+      const fallback = await admin
+        .from('menu_items')
+        .insert({
+          restaurant_id: ctx.restaurant.id,
+          ...restData,
+        })
+        .select('*')
+        .single<MenuItem>();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       return NextResponse.json({ error: 'Failed to create menu item' }, { status: 500 });
@@ -105,7 +172,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handleUpdateMenuItem(request: NextRequest) {
   const ctx = await getAuthenticatedOwnerContext();
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!ctx.restaurant) return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
@@ -138,6 +205,14 @@ export async function PATCH(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Malformed request body' }, { status: 400 });
   }
+}
+
+export async function PUT(request: NextRequest) {
+  return handleUpdateMenuItem(request);
+}
+
+export async function PATCH(request: NextRequest) {
+  return handleUpdateMenuItem(request);
 }
 
 export async function DELETE(request: NextRequest) {
