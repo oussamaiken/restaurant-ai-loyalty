@@ -216,9 +216,9 @@ export function TablePosModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          orderId: order?.id,
-          tableId: order ? order.table_id : table?.id ?? null,
-          tableLabel: order ? order.table_label : table?.label ?? null,
+          orderId: order?.id || undefined,
+          tableId: (order ? order.table_id : table?.id) || undefined,
+          tableLabel: (order ? order.table_label : table?.label) || undefined,
           orderType: order ? order.order_type : orderType,
           guestName: guestName.trim() || undefined,
           guestPhone: guestPhone.trim() || undefined,
@@ -334,9 +334,10 @@ export function TablePosModal({
           restaurantSlug: restaurant.slug,
           orderId: order.id,
           action: 'send_to_kitchen',
-          guestName: guestName.trim() || null,
-          guestPhone: guestPhone.trim() || null,
-          allergyNotes: allergyNotes.trim() || null,
+          kitchenStage: order.kitchen_stage === 'received' ? 'preparing' : order.kitchen_stage,
+          guestName: guestName.trim() || '',
+          guestPhone: guestPhone.trim() || '',
+          allergyNotes: allergyNotes.trim() || '',
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {

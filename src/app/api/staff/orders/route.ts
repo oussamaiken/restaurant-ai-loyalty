@@ -244,14 +244,14 @@ export async function GET(request: NextRequest) {
 }
 
 const posPostSchema = z.object({
-  restaurantSlug: z.string().trim().max(120).optional(),
-  orderId: z.string().uuid().optional(),
+  restaurantSlug: z.string().trim().max(120).nullable().optional(),
+  orderId: z.string().uuid().nullable().optional(),
   tableId: z.string().uuid().nullable().optional(),
-  tableLabel: z.string().trim().min(1).max(40).optional(),
+  tableLabel: z.string().trim().max(40).nullable().optional(),
   orderType: z.enum(['dine_in', 'takeaway']).optional().default('dine_in'),
-  guestName: z.string().trim().max(120).optional(),
-  guestPhone: z.string().trim().max(40).optional(),
-  allergyNotes: z.string().trim().max(400).optional(),
+  guestName: z.string().trim().max(120).nullable().optional(),
+  guestPhone: z.string().trim().max(40).nullable().optional(),
+  allergyNotes: z.string().trim().max(400).nullable().optional(),
   includeServiceCharge: z.boolean().optional().default(true),
   addItem: z
     .object({
@@ -259,14 +259,14 @@ const posPostSchema = z.object({
       name: z.string().trim().min(1).max(140),
       unitPrice: z.coerce.number().min(0).max(99999),
       quantity: z.coerce.number().int().min(1).max(99).default(1),
-      notes: z.string().trim().max(240).optional().default(''),
+      notes: z.string().trim().max(240).nullable().optional().default(''),
     })
     .optional(),
   updateItem: z
     .object({
       itemId: z.string().uuid(),
       quantity: z.coerce.number().int().min(0).max(99).optional(),
-      notes: z.string().trim().max(240).optional(),
+      notes: z.string().trim().max(240).nullable().optional(),
     })
     .optional(),
 });
@@ -307,7 +307,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Find or create order
-  let orderId = input.orderId;
+  let orderId = input.orderId ?? undefined;
   if (!orderId && input.tableId && input.orderType === 'dine_in') {
     const { data: existingOpen } = await admin
       .from('table_orders')
@@ -381,10 +381,10 @@ export async function POST(request: NextRequest) {
   } else {
     // Update guest/allergy metadata if supplied
     const metaUpdates: Database['public']['Tables']['table_orders']['Update'] = {};
-    if (input.guestName !== undefined) metaUpdates.guest_name = input.guestName;
-    if (input.guestPhone !== undefined) metaUpdates.guest_phone = input.guestPhone;
+    if (input.guestName !== undefined) metaUpdates.guest_name = input.guestName ?? '';
+    if (input.guestPhone !== undefined) metaUpdates.guest_phone = input.guestPhone ?? '';
     if (matchedCustomer) metaUpdates.customer_id = matchedCustomer.id;
-    if (input.allergyNotes !== undefined) metaUpdates.allergy_notes = input.allergyNotes;
+    if (input.allergyNotes !== undefined) metaUpdates.allergy_notes = input.allergyNotes ?? '';
 
     if (Object.keys(metaUpdates).length > 0) {
       await admin
@@ -444,7 +444,7 @@ export async function POST(request: NextRequest) {
     } else {
       const linePatch: Database['public']['Tables']['table_order_items']['Update'] = {};
       if (input.updateItem.quantity !== undefined) linePatch.quantity = input.updateItem.quantity;
-      if (input.updateItem.notes !== undefined) linePatch.notes = input.updateItem.notes;
+      if (input.updateItem.notes !== undefined) linePatch.notes = input.updateItem.notes ?? '';
       if (Object.keys(linePatch).length > 0) {
         await admin
           .from('table_order_items')
@@ -468,13 +468,15 @@ export async function POST(request: NextRequest) {
 }
 
 const posPatchSchema = z.object({
-  restaurantSlug: z.string().trim().max(120).optional(),
+  restaurantSlug: z.string().trim().max(120).nullable().optional(),
   orderId: z.string().uuid(),
-  kitchenStage: z.enum(['received', 'preparing', 'ready', 'picked_up']).optional(),
-  action: z.enum(['send_to_kitchen', 'update_stage', 'settle_payment', 'void']).optional(),
-  paymentMethod: z.enum(['cash', 'card', 'split']).optional(),
-  amountTendered: z.coerce.number().min(0).max(999999).optional(),
-  guestPhone: z.string().trim().max(40).optional(),
+  kitchenStage: z.enum(['received', 'preparing', 'ready', 'picked_up']).nullable().optional(),
+  action: z.enum(['send_to_kitchen', 'update_stage', 'settle_payment', 'void']).nullable().optional(),
+  paymentMethod: z.enum(['cash', 'card', 'split']).nullable().optional(),
+  amountTendered: z.coerce.number().min(0).max(999999).nullable().optional(),
+  guestName: z.string().trim().max(120).nullable().optional(),
+  guestPhone: z.string().trim().max(40).nullable().optional(),
+  allergyNotes: z.string().trim().max(400).nullable().optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -520,6 +522,9 @@ export async function PATCH(request: NextRequest) {
     const stagePatch: Database['public']['Tables']['table_orders']['Update'] = {
       kitchen_stage: nextStage,
     };
+    if (input.guestName !== undefined) stagePatch.guest_name = input.guestName ?? '';
+    if (input.guestPhone !== undefined) stagePatch.guest_phone = input.guestPhone ?? '';
+    if (input.allergyNotes !== undefined) stagePatch.allergy_notes = input.allergyNotes ?? '';
     if (nextStage === 'ready' && !existing.ready_at) {
       stagePatch.ready_at = nowIso;
     }
