@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { SpinWheel } from '@/components/customer/SpinWheel';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import type { Restaurant, WheelPrize } from '@/types/database';
 
 interface WheelManagerProps {
@@ -306,15 +307,20 @@ export function WheelManager({
             </p>
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-200 bg-[#FAF8F5] px-4 py-2 text-xs font-black text-[#18181B]">
-            <input
-              type="checkbox"
-              checked={stampEnabled}
-              onChange={(e) => setStampEnabled(e.target.checked)}
-              className="h-4 w-4 accent-[#EA580C]"
-            />
-            {stampEnabled ? 'Stamp Card Active' : 'Stamp Card Off'}
-          </label>
+          <ActionTooltip
+            text="Rewards repeat guests with a free dish after they complete a set number of paid visits."
+            placement="left"
+          >
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-200 bg-[#FAF8F5] px-4 py-2 text-xs font-black text-[#18181B]">
+              <input
+                type="checkbox"
+                checked={stampEnabled}
+                onChange={(e) => setStampEnabled(e.target.checked)}
+                className="h-4 w-4 accent-[#EA580C]"
+              />
+              {stampEnabled ? 'Stamp Card Active' : 'Stamp Card Off'}
+            </label>
+          </ActionTooltip>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -348,14 +354,19 @@ export function WheelManager({
             />
           </div>
           <div className="flex items-end sm:col-span-2">
-            <button
-              type="submit"
-              disabled={savingStamp}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50 transition"
+            <ActionTooltip
+              text="Rewards repeat guests with a free dish after they complete a set number of paid visits."
+              className="w-full"
             >
-              <Save className="h-3.5 w-3.5" />
-              {savingStamp ? 'Saving...' : 'Save Card'}
-            </button>
+              <button
+                type="submit"
+                disabled={savingStamp}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50 transition"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingStamp ? 'Saving...' : 'Save Card'}
+              </button>
+            </ActionTooltip>
           </div>
         </div>
       </form>

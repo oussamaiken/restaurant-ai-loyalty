@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type { InventoryItem, InventoryUnit } from '@/types/database';
 
@@ -543,30 +544,36 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openQuickRestock(item)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
-                          >
-                            <PackagePlus className="h-3 w-3 text-[#EA580C]" />
-                            + Restock
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditIngredient(item)}
-                            className="rounded-lg p-1.5 text-stone-600 hover:bg-stone-100"
-                            title="Edit ingredient"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteIngredient(item.id)}
-                            className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
-                            title="Delete ingredient"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <ActionTooltip text="Logs a quick stock delivery or manual count adjustment for this ingredient.">
+                            <button
+                              type="button"
+                              onClick={() => openQuickRestock(item)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
+                            >
+                              <PackagePlus className="h-3 w-3 text-[#EA580C]" />
+                              + Restock
+                            </button>
+                          </ActionTooltip>
+                          <ActionTooltip text="Edit ingredient name, unit, unit cost, or low-stock alert threshold.">
+                            <button
+                              type="button"
+                              onClick={() => openEditIngredient(item)}
+                              className="rounded-lg p-1.5 text-stone-600 hover:bg-stone-100"
+                              aria-label={`Edit ${item.name}`}
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                          </ActionTooltip>
+                          <ActionTooltip text="Remove this raw ingredient from your stockroom list.">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteIngredient(item.id)}
+                              className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                              aria-label={`Delete ${item.name}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </ActionTooltip>
                         </div>
                       </td>
                     </tr>
@@ -645,14 +652,19 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openRecipeBuilder(dish)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#18181B] px-3 py-1.5 text-[11px] font-black text-[#F59E0B] hover:bg-stone-800 transition"
+                      <ActionTooltip
+                        text="Links raw ingredients to this dish to auto-deduct stock and calculate profit per plate."
+                        placement="left"
                       >
-                        <ChefHat className="h-3.5 w-3.5" />
-                        {dish.ingredients.length > 0 ? 'Edit Recipe' : 'Build Recipe'}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => openRecipeBuilder(dish)}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#18181B] px-3 py-1.5 text-[11px] font-black text-[#F59E0B] hover:bg-stone-800 transition"
+                        >
+                          <ChefHat className="h-3.5 w-3.5" />
+                          {dish.ingredients.length > 0 ? 'Edit Recipe' : 'Build Recipe'}
+                        </button>
+                      </ActionTooltip>
                     </td>
                   </tr>
                 );

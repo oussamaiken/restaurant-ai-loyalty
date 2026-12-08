@@ -11,6 +11,7 @@ import {
   Receipt,
   X,
 } from 'lucide-react';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type { DailyZReport } from '@/types/database';
 
@@ -471,21 +472,25 @@ export function ZReportModal({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handlePrintThermal}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
-                    >
-                      <Printer className="h-4 w-4 text-[#EA580C]" />
-                      Print Preview (80mm)
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50"
-                    >
-                      {submitting ? 'Closing...' : 'Close Day & Save Z-Report'}
-                    </button>
+                    <ActionTooltip text="Prints an 80mm thermal summary of cash sales, expected drawer balance, and variance.">
+                      <button
+                        type="button"
+                        onClick={handlePrintThermal}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
+                      >
+                        <Printer className="h-4 w-4 text-[#EA580C]" />
+                        Print Preview (80mm)
+                      </button>
+                    </ActionTooltip>
+                    <ActionTooltip text="Locks in today's counted cash drawer total and saves the closing Z-Report.">
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50"
+                      >
+                        {submitting ? 'Closing...' : 'Close Day & Save Z-Report'}
+                      </button>
+                    </ActionTooltip>
                   </div>
                 </form>
               )}

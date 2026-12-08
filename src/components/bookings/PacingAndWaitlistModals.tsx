@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BellRing, Check, Send, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import {
   formatBookingShortDate,
   type RestaurantPacingConfig,
@@ -177,24 +178,29 @@ export function PacingSettingsModal({
 
           {/* No-Show Deposit Protection */}
           <div className="rounded-2xl border border-stone-200 bg-white p-3.5 space-y-3">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={depositEnabled}
-                onChange={(e) => setDepositEnabled(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-[#EA580C]"
-              />
-              <div className="text-xs">
-                <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                  No-Show Deposit Protection
-                </span>
-                <p className="mt-0.5 text-stone-500">
-                  Collect a booking deposit on larger tables and automatically subtract it from
-                  their POS check.
-                </p>
-              </div>
-            </label>
+            <ActionTooltip
+              text="Requires guests to pay an advance deposit (credited to their bill) when booking large tables."
+              className="w-full"
+            >
+              <label className="flex w-full items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositEnabled}
+                  onChange={(e) => setDepositEnabled(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-[#EA580C]"
+                />
+                <div className="text-xs">
+                  <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
+                    No-Show Deposit Protection
+                  </span>
+                  <p className="mt-0.5 text-stone-500">
+                    Collect a booking deposit on larger tables and automatically subtract it from
+                    their POS check.
+                  </p>
+                </div>
+              </label>
+            </ActionTooltip>
 
             {depositEnabled && (
               <div className="grid grid-cols-2 gap-2.5 border-t border-stone-100 pt-2.5">

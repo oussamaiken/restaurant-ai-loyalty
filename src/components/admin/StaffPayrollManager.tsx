@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type {
   StaffMember,
@@ -815,30 +816,40 @@ export function StaffPayrollManager({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-2xl border border-stone-200 bg-[#FAF8F5] p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('payroll')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                viewMode === 'payroll'
-                  ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
-                  : 'text-stone-600 hover:text-[#18181B]'
-              }`}
+            <ActionTooltip
+              text="View monthly salary totals, log cash advances, and track remaining balances owed."
+              placement="bottom"
             >
-              <Wallet className="h-3.5 w-3.5" />
-              Payroll &amp; Payouts
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('schedule')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                viewMode === 'schedule'
-                  ? 'bg-[#EA580C] text-white shadow-xs'
-                  : 'text-stone-600 hover:text-[#18181B]'
-              }`}
+              <button
+                type="button"
+                onClick={() => setViewMode('payroll')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                  viewMode === 'payroll'
+                    ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
+                    : 'text-stone-600 hover:text-[#18181B]'
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                Payroll &amp; Payouts
+              </button>
+            </ActionTooltip>
+            <ActionTooltip
+              text="Assign daily shifts so hour-based salaries calculate automatically from worked hours."
+              placement="bottom"
             >
-              <CalendarDays className="h-3.5 w-3.5" />
-              Weekly Schedule
-            </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('schedule')}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                  viewMode === 'schedule'
+                    ? 'bg-[#EA580C] text-white shadow-xs'
+                    : 'text-stone-600 hover:text-[#18181B]'
+                }`}
+              >
+                <CalendarDays className="h-3.5 w-3.5" />
+                Weekly Schedule
+              </button>
+            </ActionTooltip>
           </div>
 
           <label className="inline-flex items-center gap-2 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B]">
@@ -852,24 +863,34 @@ export function StaffPayrollManager({
             />
           </label>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={visibleMembers.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs transition hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
+          <ActionTooltip
+            text="Downloads this month's staff payroll summary and cash payout balances as a CSV file."
+            placement="bottom"
           >
-            <Download className="h-4 w-4 text-[#EA580C]" />
-            Export CSV
-          </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={visibleMembers.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs transition hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
+            >
+              <Download className="h-4 w-4 text-[#EA580C]" />
+              Export CSV
+            </button>
+          </ActionTooltip>
 
-          <button
-            type="button"
-            onClick={openAddWorkerModal}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#C2410C]"
+          <ActionTooltip
+            text="Adds a new employee with their role, salary type, and weekly/10-day/monthly payout cycle."
+            placement="bottom"
           >
-            <Plus className="h-4 w-4" />
-            Add Worker
-          </button>
+            <button
+              type="button"
+              onClick={openAddWorkerModal}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#C2410C]"
+            >
+              <Plus className="h-4 w-4" />
+              Add Worker
+            </button>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -1139,42 +1160,49 @@ export function StaffPayrollManager({
 
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openShiftModal(member, 'extra')}
-                              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100"
-                              title="Add overtime hours or extra money"
-                            >
-                              <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
-                              + Extra Hrs / $
-                            </button>
+                            <ActionTooltip text="Adds overtime hours, bonuses, or extra cash adjustments for this worker.">
+                              <button
+                                type="button"
+                                onClick={() => openShiftModal(member, 'extra')}
+                                className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100"
+                              >
+                                <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
+                                + Extra Hrs / $
+                              </button>
+                            </ActionTooltip>
 
-                            <button
-                              type="button"
-                              onClick={() => openShiftModal(member, 'shift')}
-                              className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#18181B] transition hover:border-[#EA580C] hover:text-[#EA580C]"
-                            >
-                              <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
-                              + Log Shift
-                            </button>
+                            <ActionTooltip text="Records completed work hours or an extra shift directly on this worker's ledger.">
+                              <button
+                                type="button"
+                                onClick={() => openShiftModal(member, 'shift')}
+                                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#18181B] transition hover:border-[#EA580C] hover:text-[#EA580C]"
+                              >
+                                <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
+                                + Log Shift
+                              </button>
+                            </ActionTooltip>
 
-                            <button
-                              type="button"
-                              onClick={() => openPaymentModal(member, 'salary')}
-                              className="inline-flex items-center gap-1 rounded-xl bg-[#EA580C] px-2.5 py-1.5 text-[11px] font-black text-white transition hover:bg-[#C2410C]"
-                            >
-                              <Banknote className="h-3.5 w-3.5" />
-                              + Pay / Adv
-                            </button>
+                            <ActionTooltip text="Logs a cash salary payment or mid-period advance given to this worker.">
+                              <button
+                                type="button"
+                                onClick={() => openPaymentModal(member, 'salary')}
+                                className="inline-flex items-center gap-1 rounded-xl bg-[#EA580C] px-2.5 py-1.5 text-[11px] font-black text-white transition hover:bg-[#C2410C]"
+                              >
+                                <Banknote className="h-3.5 w-3.5" />
+                                + Pay / Adv
+                              </button>
+                            </ActionTooltip>
 
-                            <button
-                              type="button"
-                              onClick={() => setHistoryMember(member)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:bg-stone-100"
-                            >
-                              <History className="h-3.5 w-3.5" />
-                              Statement
-                            </button>
+                            <ActionTooltip text="Opens the complete history of shifts, bonuses, and cash payouts for this worker.">
+                              <button
+                                type="button"
+                                onClick={() => setHistoryMember(member)}
+                                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:bg-stone-100"
+                              >
+                                <History className="h-3.5 w-3.5" />
+                                Statement
+                              </button>
+                            </ActionTooltip>
                           </div>
                         </td>
                       </tr>
@@ -1221,15 +1249,20 @@ export function StaffPayrollManager({
               </span>
             </div>
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleCopyPreviousWeek()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EA580C]/30 bg-orange-50 px-3.5 py-2 text-xs font-black text-[#EA580C] hover:bg-orange-100 disabled:opacity-50"
+            <ActionTooltip
+              text="Duplicates last week's shift schedule across all staff into the current week."
+              placement="left"
             >
-              <Copy className="h-3.5 w-3.5" />
-              Copy Previous Week
-            </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleCopyPreviousWeek()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EA580C]/30 bg-orange-50 px-3.5 py-2 text-xs font-black text-[#EA580C] hover:bg-orange-100 disabled:opacity-50"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy Previous Week
+              </button>
+            </ActionTooltip>
           </div>
 
           <div className="overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-xs">

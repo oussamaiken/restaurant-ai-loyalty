@@ -44,6 +44,7 @@ import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { StaffPayrollManager } from '@/components/admin/StaffPayrollManager';
 import { FinanceManager } from '@/components/admin/FinanceManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
 type AdminTab = 'overview' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
@@ -399,40 +400,50 @@ export function AdminDashboardClient({
           className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 sm:px-6 py-2.5"
         >
           {/* 1. Analytics Overview */}
-          <button
-            type="button"
-            onClick={() => selectNavTab('overview')}
-            className="shrink-0 cursor-pointer transition"
+          <ActionTooltip
+            text="Shows live KPIs, guest scans, redemptions, and revenue insights."
+            placement="bottom"
           >
-            {activeTab === 'overview' ? (
-              <BrushBadge
-                variant="eyebrow"
-                brushClassName="text-[#EA580C]"
-                className="px-5 py-2"
-                contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
-              >
-                <BarChart3 className="h-4 w-4 text-amber-200" />
-                Analytics Overview
-              </BrushBadge>
-            ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
-                <BarChart3 className="h-4 w-4" />
-                Analytics Overview
-              </span>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => selectNavTab('overview')}
+              className="shrink-0 cursor-pointer transition"
+            >
+              {activeTab === 'overview' ? (
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#EA580C]"
+                  className="px-5 py-2"
+                  contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                >
+                  <BarChart3 className="h-4 w-4 text-amber-200" />
+                  Analytics Overview
+                </BrushBadge>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
+                  <BarChart3 className="h-4 w-4" />
+                  Analytics Overview
+                </span>
+              )}
+            </button>
+          </ActionTooltip>
 
           {/* 2. Floor Plan */}
-          <button
-            type="button"
-            onClick={() => selectNavTab('floor')}
-            className="shrink-0 cursor-pointer transition"
+          <ActionTooltip
+            text="Opens the full-screen interactive floor map, table seating, and live POS."
+            placement="bottom"
           >
-            <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
-              <LayoutGrid className="h-4 w-4 text-[#F59E0B]" />
-              Floor Plan
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => selectNavTab('floor')}
+              className="shrink-0 cursor-pointer transition"
+            >
+              <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
+                <LayoutGrid className="h-4 w-4 text-[#F59E0B]" />
+                Floor Plan
+              </span>
+            </button>
+          </ActionTooltip>
 
           {/* 3. Operations Dropdown */}
           <div
@@ -520,22 +531,28 @@ export function AdminDashboardClient({
                     );
                   })}
 
-                  <Link
-                    href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                    onClick={() => setOpenDropdown(null)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                  <ActionTooltip
+                    text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
+                    placement="right"
+                    className="w-full"
                   >
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
-                        <ChefHat className="h-3.5 w-3.5" />
-                      </span>
-                      <div>
-                        <p className="text-xs font-black text-[#18181B]">Kitchen Display (KDS)</p>
-                        <p className="text-[10px] text-stone-500">Live kitchen ticket screen</p>
+                    <Link
+                      href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                      onClick={() => setOpenDropdown(null)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
+                          <ChefHat className="h-3.5 w-3.5" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-black text-[#18181B]">Kitchen Display (KDS)</p>
+                          <p className="text-[10px] text-stone-500">Live kitchen ticket screen</p>
+                        </div>
                       </div>
-                    </div>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                  </Link>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                    </Link>
+                  </ActionTooltip>
                 </div>
               </div>
             )}

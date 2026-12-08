@@ -19,6 +19,7 @@ import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/curr
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { BrushBadge } from '@/components/BrushBadge';
 import { InventoryManager } from '@/components/admin/InventoryManager';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import type { MenuItem, PaymentTiming } from '@/types/database';
 
 interface MenuManagerProps {
@@ -475,17 +476,19 @@ export function MenuManager({
               Open the Kitchen Display or start table checks from Bookings -&gt; Floor Plan.
             </p>
           </div>
-          <Link
-            href={
-              restaurantSlug
-                ? `/staff/kitchen?slug=${encodeURIComponent(restaurantSlug)}`
-                : '/staff/kitchen'
-            }
-            className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white transition hover:bg-[#C2410C]"
-          >
-            <ChefHat className="h-3.5 w-3.5" />
-            Launch Kitchen Display (KDS)
-          </Link>
+          <ActionTooltip text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready.">
+            <Link
+              href={
+                restaurantSlug
+                  ? `/staff/kitchen?slug=${encodeURIComponent(restaurantSlug)}`
+                  : '/staff/kitchen'
+              }
+              className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white transition hover:bg-[#C2410C]"
+            >
+              <ChefHat className="h-3.5 w-3.5" />
+              Launch Kitchen Display (KDS)
+            </Link>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -503,18 +506,20 @@ export function MenuManager({
           <ChefHat className="h-4 w-4" />
           Catalog &amp; POS Settings ({items.length})
         </button>
-        <button
-          type="button"
-          onClick={() => setMenuSubTab('inventory')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
-            menuSubTab === 'inventory'
-              ? 'bg-[#EA580C] text-white shadow-xs'
-              : 'text-stone-600 hover:bg-[#FAF8F5] hover:text-[#18181B]'
-          }`}
-        >
-          <Package className="h-4 w-4" />
-          Inventory &amp; Recipes
-        </button>
+        <ActionTooltip text="Manage raw ingredient stockroom levels and build per-dish recipes with profit margins.">
+          <button
+            type="button"
+            onClick={() => setMenuSubTab('inventory')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
+              menuSubTab === 'inventory'
+                ? 'bg-[#EA580C] text-white shadow-xs'
+                : 'text-stone-600 hover:bg-[#FAF8F5] hover:text-[#18181B]'
+            }`}
+          >
+            <Package className="h-4 w-4" />
+            Inventory &amp; Recipes
+          </button>
+        </ActionTooltip>
       </div>
 
       {menuSubTab === 'inventory' ? (
@@ -608,19 +613,21 @@ export function MenuManager({
             {editingId ? 'Edit Menu / POS Dish' : 'Add New Menu / POS Dish'}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={seedingMenu}
-              onClick={() => void handleSeedStarterMenu()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-black text-[#EA580C] hover:bg-amber-100 disabled:opacity-50 transition"
-            >
-              {seedingMenu ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-              {seedingMenu ? 'Seeding...' : 'Seed Starter Menu'}
-            </button>
+            <ActionTooltip text="Adds sample dishes and drinks with one click so you can test the POS right away.">
+              <button
+                type="button"
+                disabled={seedingMenu}
+                onClick={() => void handleSeedStarterMenu()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-black text-[#EA580C] hover:bg-amber-100 disabled:opacity-50 transition"
+              >
+                {seedingMenu ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {seedingMenu ? 'Seeding...' : 'Seed Starter Menu'}
+              </button>
+            </ActionTooltip>
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
               Currency:
               <select
@@ -637,14 +644,16 @@ export function MenuManager({
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              onClick={() => setBulkOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Bulk Import CSV / JSON
-            </button>
+            <ActionTooltip text="Imports multiple dishes at once from a CSV spreadsheet or JSON payload.">
+              <button
+                type="button"
+                onClick={() => setBulkOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Bulk Import CSV / JSON
+              </button>
+            </ActionTooltip>
           </div>
         </div>
 

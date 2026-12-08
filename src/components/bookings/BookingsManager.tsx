@@ -29,6 +29,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { PacingSettingsModal, WaitlistQueueModal } from '@/components/bookings/PacingAndWaitlistModals';
 import { PreShiftReportModal } from '@/components/bookings/PreShiftReportModal';
@@ -686,52 +687,62 @@ export function BookingsManager({
       {/* Reservations Tools & Quick Floor Plan Shortcut */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {onOpenFloorPlan ? (
-          <button
-            type="button"
-            onClick={onOpenFloorPlan}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
-          >
-            <LayoutGrid className="h-4 w-4" />
-            View Floor Plan &amp; Tables
-          </button>
+          <ActionTooltip text="Opens the full-screen Floor Plan map to seat tables and launch POS orders.">
+            <button
+              type="button"
+              onClick={onOpenFloorPlan}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
+            >
+              <LayoutGrid className="h-4 w-4" />
+              View Floor Plan &amp; Tables
+            </button>
+          </ActionTooltip>
         ) : (
-          <Link
-            href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
-          >
-            <LayoutGrid className="h-4 w-4" />
-            View Floor Plan &amp; POS
-          </Link>
+          <ActionTooltip text="Opens the live Floor Plan and POS terminal for staff seating and table orders.">
+            <Link
+              href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
+            >
+              <LayoutGrid className="h-4 w-4" />
+              View Floor Plan &amp; POS
+            </Link>
+          </ActionTooltip>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPreShiftModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#18181B]/15 bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition"
-          >
-            <FileText className="h-3.5 w-3.5 text-[#EA580C]" />
-            Pre-Shift Report
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowWaitlistModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#92400E] shadow-xs hover:bg-[#F59E0B]/20 transition"
-          >
-            <BellRing className="h-3.5 w-3.5 text-[#EA580C]" />
-            Notify Me Queue ({slotAlerts.filter((a) => a.status === 'waiting').length})
-          </button>
-
-          {mode === 'admin' && (
+          <ActionTooltip text="Shows tonight's guest summary, VIPs, dietary alerts, and large parties for pre-shift briefing.">
             <button
               type="button"
-              onClick={() => setShowPacingModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 shadow-xs hover:border-[#EA580C] hover:text-[#18181B] transition"
+              onClick={() => setShowPreShiftModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#18181B]/15 bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#EA580C]" />
-              Pacing &amp; Rules
+              <FileText className="h-3.5 w-3.5 text-[#EA580C]" />
+              Pre-Shift Report
             </button>
+          </ActionTooltip>
+
+          <ActionTooltip text="Displays guests waiting for an SMS/email notification if a full time slot opens up.">
+            <button
+              type="button"
+              onClick={() => setShowWaitlistModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#92400E] shadow-xs hover:bg-[#F59E0B]/20 transition"
+            >
+              <BellRing className="h-3.5 w-3.5 text-[#EA580C]" />
+              Notify Me Queue ({slotAlerts.filter((a) => a.status === 'waiting').length})
+            </button>
+          </ActionTooltip>
+
+          {mode === 'admin' && (
+            <ActionTooltip text="Requires guests to pay an advance deposit (credited to their bill) when booking large tables, plus slot pacing caps.">
+              <button
+                type="button"
+                onClick={() => setShowPacingModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 shadow-xs hover:border-[#EA580C] hover:text-[#18181B] transition"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#EA580C]" />
+                Pacing &amp; Rules
+              </button>
+            </ActionTooltip>
           )}
         </div>
       </div>

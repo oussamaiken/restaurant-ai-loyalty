@@ -37,6 +37,7 @@ import {
 } from '@/components/floor/TableShapes';
 import { TablePosModal } from '@/components/pos/TablePosModal';
 import { ZReportModal } from '@/components/pos/ZReportModal';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { getTodayIsoDate } from '@/lib/bookings';
 import { formatPrice } from '@/lib/currency';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
@@ -800,94 +801,129 @@ export function FloorPlanWorkspace({
           <div className="flex flex-wrap items-center gap-1.5">
             {!designMode && (
               <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPosModalTarget({
-                      table: null,
-                      orderType: 'takeaway',
-                      initialOrder: null,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
+                <ActionTooltip
+                  text="Starts a quick counter/takeaway order without assigning a dining table."
+                  placement="bottom"
                 >
-                  <ShoppingBag className="h-3.5 w-3.5" />
-                  New Takeaway Order
-                </button>
-
-                <Link
-                  href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
-                >
-                  <ChefHat className="h-3.5 w-3.5" />
-                  Kitchen Display
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => setShowZReportModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
-                >
-                  <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
-                  End-of-Day Z-Report
-                </button>
-
-                {!onBackToAdmin && (
                   <button
                     type="button"
-                    onClick={() => setFullScreenPos((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                    onClick={() =>
+                      setPosModalTarget({
+                        table: null,
+                        orderType: 'takeaway',
+                        initialOrder: null,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
                   >
-                    {fullScreenPos ? (
-                      <>
-                        <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                        Exit Full Screen
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                        Full Screen POS Mode
-                      </>
-                    )}
+                    <ShoppingBag className="h-3.5 w-3.5" />
+                    New Takeaway Order
                   </button>
+                </ActionTooltip>
+
+                <ActionTooltip
+                  text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
+                  placement="bottom"
+                >
+                  <Link
+                    href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+                  >
+                    <ChefHat className="h-3.5 w-3.5" />
+                    Kitchen Display
+                  </Link>
+                </ActionTooltip>
+
+                <ActionTooltip
+                  text="Counts the cash drawer at closing time and compares expected vs. actual cash."
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowZReportModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                  >
+                    <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
+                    End-of-Day Z-Report
+                  </button>
+                </ActionTooltip>
+
+                {!onBackToAdmin && (
+                  <ActionTooltip
+                    text="Expands or exits edge-to-edge full-screen POS mode for cashier monitors."
+                    placement="bottom"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setFullScreenPos((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                    >
+                      {fullScreenPos ? (
+                        <>
+                          <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                          Exit Full Screen
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                          Full Screen POS Mode
+                        </>
+                      )}
+                    </button>
+                  </ActionTooltip>
                 )}
               </>
             )}
 
             {mode === 'admin' && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setShowTemplatePicker(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                <ActionTooltip
+                  text="Places a ready-made sample table layout onto your floor map."
+                  placement="bottom"
                 >
-                  <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
-                  Load Default Template
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDesignMode((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
-                    designMode
-                      ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
-                      : 'border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C] hover:bg-[#EA580C]/15'
-                  }`}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  {designMode ? 'Exit Design Mode' : 'Edit / Design Floor'}
-                </button>
-
-                {designMode && (
                   <button
                     type="button"
-                    disabled={savingLayout}
-                    onClick={() => void saveFloorLayout()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                    onClick={() => setShowTemplatePicker(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                   >
-                    <Save className="h-3.5 w-3.5" />
-                    {savingLayout ? 'Saving...' : 'Save Layout'}
+                    <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
+                    Load Default Template
                   </button>
+                </ActionTooltip>
+
+                <ActionTooltip
+                  text="Lets you drag, rotate, add, or delete tables and rooms on your floor map."
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDesignMode((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
+                      designMode
+                        ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
+                        : 'border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C] hover:bg-[#EA580C]/15'
+                    }`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {designMode ? 'Exit Design Mode' : 'Edit / Design Floor'}
+                  </button>
+                </ActionTooltip>
+
+                {designMode && (
+                  <ActionTooltip
+                    text="Saves your updated table positions, names, and room assignments to the floor map."
+                    placement="bottom"
+                  >
+                    <button
+                      type="button"
+                      disabled={savingLayout}
+                      onClick={() => void saveFloorLayout()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingLayout ? 'Saving...' : 'Save Layout'}
+                    </button>
+                  </ActionTooltip>
                 )}
               </>
             )}
@@ -1235,15 +1271,16 @@ export function FloorPlanWorkspace({
                     </p>
                     <h3 className="text-base font-black text-[#18181B]">{selectedTable.label}</h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={deleteSelectedTable}
-                    className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 hover:bg-red-100 transition"
-                    title="Delete table"
-                    aria-label={`Delete ${selectedTable.label}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <ActionTooltip text="Permanently removes this table from your floor plan.">
+                    <button
+                      type="button"
+                      onClick={deleteSelectedTable}
+                      className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 hover:bg-red-100 transition"
+                      aria-label={`Delete ${selectedTable.label}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </ActionTooltip>
                 </div>
 
                 <div>
@@ -1401,26 +1438,31 @@ export function FloorPlanWorkspace({
                           : 'border-[#EA580C]/25 bg-gradient-to-br from-orange-50/90 to-amber-50/70'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSeatAndOpenPos(selectedTable, 1)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-sm transition ${
-                          isPaidTicket
-                            ? 'bg-emerald-600 hover:bg-emerald-700'
-                            : 'bg-[#EA580C] hover:bg-[#C2410C]'
-                        }`}
+                      <ActionTooltip
+                        text="Opens the POS order screen for this table (seats the table automatically if currently open)."
+                        className="w-full"
                       >
-                        <Receipt className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                          {selectedTable.status === 'available' || selectedTable.status === 'cleaning'
-                            ? 'Seat & Open POS'
-                            : activePosOrder
-                              ? isPaidTicket
-                                ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                                : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                              : 'Open POS / Order'}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSeatAndOpenPos(selectedTable, 1)}
+                          className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-sm transition ${
+                            isPaidTicket
+                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                              : 'bg-[#EA580C] hover:bg-[#C2410C]'
+                          }`}
+                        >
+                          <Receipt className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {selectedTable.status === 'available' || selectedTable.status === 'cleaning'
+                              ? 'Seat & Open POS'
+                              : activePosOrder
+                                ? isPaidTicket
+                                  ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                  : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                : 'Open POS / Order'}
+                          </span>
+                        </button>
+                      </ActionTooltip>
 
                       {/* Per-Chair Seated Guest +/- Stepper */}
                       {selectedTable.status === 'occupied' && (
@@ -1490,27 +1532,37 @@ export function FloorPlanWorkspace({
                 {/* Quick Status Buttons */}
                 <div className="grid grid-cols-1 gap-2">
                   {selectedTable.status !== 'available' && (
-                    <button
-                      type="button"
-                      disabled={busyAction}
-                      onClick={() => void handleLiveStatusUpdate(selectedTable, 'available')}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                    <ActionTooltip
+                      text="Updates table status so hosts know whether a table is ready for new guests."
+                      className="w-full"
                     >
-                      <Check className="h-4 w-4 shrink-0" />
-                      {selectedTable.status === 'occupied'
-                        ? 'Guest Left / Mark Clean'
-                        : 'Mark Clean (Available)'}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void handleLiveStatusUpdate(selectedTable, 'available')}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                      >
+                        <Check className="h-4 w-4 shrink-0" />
+                        {selectedTable.status === 'occupied'
+                          ? 'Guest Left / Mark Clean'
+                          : 'Mark Clean (Available)'}
+                      </button>
+                    </ActionTooltip>
                   )}
                   {selectedTable.status !== 'cleaning' && (
-                    <button
-                      type="button"
-                      disabled={busyAction}
-                      onClick={() => void handleLiveStatusUpdate(selectedTable, 'cleaning')}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-[#18181B] px-4 py-3 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
+                    <ActionTooltip
+                      text="Updates table status so hosts know whether a table is ready for new guests."
+                      className="w-full"
                     >
-                      Mark Needs Cleaning
-                    </button>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void handleLiveStatusUpdate(selectedTable, 'cleaning')}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-[#18181B] px-4 py-3 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
+                      >
+                        Mark Needs Cleaning
+                      </button>
+                    </ActionTooltip>
                   )}
                 </div>
 

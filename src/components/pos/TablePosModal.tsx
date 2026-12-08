@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DishThumbnail } from '@/components/DishThumbnail';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type {
@@ -750,33 +751,48 @@ export function TablePosModal({
                 </span>
               )}
               {order && (
+                <ActionTooltip
+                  text="Prints a thermal receipt with the order list and live tracking QR code."
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                  >
+                    <Printer className="h-4 w-4 text-[#EA580C]" />
+                    80mm Print
+                  </button>
+                </ActionTooltip>
+              )}
+              <ActionTooltip
+                text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
+                placement="bottom"
+              >
+                <a
+                  href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800"
+                >
+                  <ChefHat className="h-4 w-4" />
+                  KDS
+                </a>
+              </ActionTooltip>
+              <ActionTooltip
+                text="Closes the POS terminal and returns to the Floor Plan."
+                placement="bottom"
+              >
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                  onClick={onClose}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-black text-stone-700 transition hover:bg-stone-100"
+                  aria-label="Close POS"
                 >
-                  <Printer className="h-4 w-4 text-[#EA580C]" />
-                  80mm Print
+                  <X className="h-4 w-4" />
+                  Back to Floor
                 </button>
-              )}
-              <a
-                href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800"
-              >
-                <ChefHat className="h-4 w-4" />
-                KDS
-              </a>
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-black text-stone-700 transition hover:bg-stone-100"
-                aria-label="Close POS"
-              >
-                <X className="h-4 w-4" />
-                Back to Floor
-              </button>
+              </ActionTooltip>
             </div>
           </div>
 
@@ -821,25 +837,35 @@ export function TablePosModal({
                     placeholder="Guest Name"
                     className="col-span-5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
                   />
-                  <div className="relative col-span-5">
-                    <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-                    <input
-                      type="tel"
-                      value={guestPhone}
-                      onChange={(e) => setGuestPhone(e.target.value)}
-                      disabled={isCompletedPaid}
-                      placeholder="Phone (VIP Lookup)"
-                      className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-2.5 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isCompletedPaid || busyAction === 'sync-guest'}
-                    onClick={handleSyncGuestDetails}
-                    className="col-span-2 rounded-xl bg-[#18181B] px-2 py-2 text-[11px] font-bold text-white transition hover:bg-stone-800 disabled:opacity-50"
+                  <ActionTooltip
+                    text="Links this order to a customer's phone number to earn loyalty stamps and free dish rewards."
+                    className="col-span-5"
                   >
-                    {busyAction === 'sync-guest' ? '...' : 'Save'}
-                  </button>
+                    <div className="relative w-full">
+                      <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                      <input
+                        type="tel"
+                        value={guestPhone}
+                        onChange={(e) => setGuestPhone(e.target.value)}
+                        disabled={isCompletedPaid}
+                        placeholder="Phone (VIP Lookup)"
+                        className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-2.5 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
+                      />
+                    </div>
+                  </ActionTooltip>
+                  <ActionTooltip
+                    text="Links this order to a customer's phone number to earn loyalty stamps and free dish rewards."
+                    className="col-span-2"
+                  >
+                    <button
+                      type="button"
+                      disabled={isCompletedPaid || busyAction === 'sync-guest'}
+                      onClick={handleSyncGuestDetails}
+                      className="w-full rounded-xl bg-[#18181B] px-2 py-2 text-[11px] font-bold text-white transition hover:bg-stone-800 disabled:opacity-50"
+                    >
+                      {busyAction === 'sync-guest' ? '...' : 'Save'}
+                    </button>
+                  </ActionTooltip>
                 </div>
 
                 {vipCustomer && (
@@ -856,17 +882,22 @@ export function TablePosModal({
                       </span>
                     </div>
                     {(vipCustomer.free_dishes_available ?? 0) > 0 && !isCompletedPaid && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || !order || order.items.length === 0}
-                        onClick={() => void handleRedeemFreeDish()}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B] bg-[#F59E0B] px-3 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:bg-amber-400 disabled:opacity-50 transition"
+                      <ActionTooltip
+                        text="Applies the customer's earned free-dish reward to this bill."
+                        className="w-full"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {busyAction === 'redeem-free-dish'
-                          ? 'Applying Free Dish...'
-                          : `Redeem Free Dish Reward (${vipCustomer.free_dishes_available} Available)`}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={busyAction !== null || !order || order.items.length === 0}
+                          onClick={() => void handleRedeemFreeDish()}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B] bg-[#F59E0B] px-3 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:bg-amber-400 disabled:opacity-50 transition"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          {busyAction === 'redeem-free-dish'
+                            ? 'Applying Free Dish...'
+                            : `Redeem Free Dish Reward (${vipCustomer.free_dishes_available} Available)`}
+                        </button>
+                      </ActionTooltip>
                     )}
                   </div>
                 )}
@@ -1003,25 +1034,29 @@ export function TablePosModal({
                               </div>
 
                               <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingNoteItemId(isEditingNote ? null : item.id);
-                                    setItemNoteDraft(item.notes ?? '');
-                                  }}
-                                  className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-bold text-stone-700 hover:bg-stone-100"
-                                >
-                                  {item.notes ? 'Edit Note' : '+ Note'}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busyAction !== null}
-                                  onClick={() => handleUpdateItemQuantity(item, 0)}
-                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
-                                  aria-label={`Remove ${item.name}`}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
+                                <ActionTooltip text="Adds special instructions for the chef (e.g., no onions, well done).">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteItemId(isEditingNote ? null : item.id);
+                                      setItemNoteDraft(item.notes ?? '');
+                                    }}
+                                    className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-bold text-stone-700 hover:bg-stone-100"
+                                  >
+                                    {item.notes ? 'Edit Note' : '+ Note'}
+                                  </button>
+                                </ActionTooltip>
+                                <ActionTooltip text="Removes this dish from the order check.">
+                                  <button
+                                    type="button"
+                                    disabled={busyAction !== null}
+                                    onClick={() => handleUpdateItemQuantity(item, 0)}
+                                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                                    aria-label={`Remove ${item.name}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </ActionTooltip>
                               </div>
                             </div>
                           )}
@@ -1129,22 +1164,29 @@ export function TablePosModal({
                       </div>
                     )}
                     <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => window.print()}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
+                      <ActionTooltip
+                        text="Prints a thermal receipt with the order list and live tracking QR code."
+                        className="flex-1 flex"
                       >
-                        <Printer className="h-4 w-4 text-[#EA580C]" />
-                        Print Receipt
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowQrSheet(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
-                      >
-                        <QrCode className="h-4 w-4 text-[#EA580C]" />
-                        QR
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
+                        >
+                          <Printer className="h-4 w-4 text-[#EA580C]" />
+                          Print Receipt
+                        </button>
+                      </ActionTooltip>
+                      <ActionTooltip text="Displays a QR code the guest can scan on their phone to get an alert when food is ready.">
+                        <button
+                          type="button"
+                          onClick={() => setShowQrSheet(true)}
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
+                        >
+                          <QrCode className="h-4 w-4 text-[#EA580C]" />
+                          QR
+                        </button>
+                      </ActionTooltip>
                       <button
                         type="button"
                         onClick={onClose}
@@ -1156,77 +1198,10 @@ export function TablePosModal({
                   </div>
                 ) : isPayBefore ? (
                   <div className="mt-3 space-y-2">
-                    <button
-                      type="button"
-                      disabled={!order || order.items.length === 0 || busyAction !== null}
-                      onClick={() => {
-                        setCashTenderedStr('');
-                        setShowCheckoutDrawer(true);
-                      }}
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                    <ActionTooltip
+                      text="Opens payment options (Cash, Card, or Split Bill) and closes the check."
+                      className="w-full"
                     >
-                      <CreditCard className="h-4 w-4 text-[#FDE68A]" />
-                      Pay &amp; Send to Kitchen ({formatPrice(orderTotal, currency)})
-                    </button>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={!order || order.items.length === 0 || busyAction !== null}
-                        onClick={handleSendToKitchen}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
-                      >
-                        <ChefHat className="h-3.5 w-3.5 text-[#EA580C]" />
-                        {busyAction === 'send-kitchen' ? 'Sending...' : 'Send Unpaid'}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={!order}
-                        onClick={() => setShowQrSheet(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
-                      >
-                        <QrCode className="h-3.5 w-3.5 text-[#EA580C]" />
-                        Order QR
-                      </button>
-
-                      {order && (
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={handleVoidOrder}
-                          className="rounded-2xl border border-red-200 bg-white px-3 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
-                        >
-                          Void
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-3 space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        disabled={!order || order.items.length === 0 || busyAction !== null}
-                        onClick={handleSendToKitchen}
-                        className="flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
-                      >
-                        <ChefHat className="h-4 w-4" />
-                        {busyAction === 'send-kitchen' ? 'Sending...' : 'Send to Kitchen'}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={!order}
-                        onClick={() => setShowQrSheet(true)}
-                        className="flex items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-4 text-sm font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
-                      >
-                        <QrCode className="h-4 w-4 text-[#EA580C]" />
-                        Show Order QR
-                      </button>
-                    </div>
-
-                    <div className="flex gap-2">
                       <button
                         type="button"
                         disabled={!order || order.items.length === 0 || busyAction !== null}
@@ -1234,20 +1209,118 @@ export function TablePosModal({
                           setCashTenderedStr('');
                           setShowCheckoutDrawer(true);
                         }}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-4 text-base font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
                       >
-                        <CreditCard className="h-5 w-5 text-[#F59E0B]" />
-                        Pay &amp; Checkout ({formatPrice(orderTotal, currency)})
+                        <CreditCard className="h-4 w-4 text-[#FDE68A]" />
+                        Pay &amp; Send to Kitchen ({formatPrice(orderTotal, currency)})
                       </button>
-                      {order && (
+                    </ActionTooltip>
+
+                    <div className="flex gap-2">
+                      <ActionTooltip
+                        text="Sends new dishes to the Kitchen Display screen so chefs can start cooking."
+                        className="flex-1 flex"
+                      >
                         <button
                           type="button"
-                          disabled={busyAction !== null}
-                          onClick={handleVoidOrder}
-                          className="rounded-2xl border border-red-200 bg-white px-3 py-3 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
+                          disabled={!order || order.items.length === 0 || busyAction !== null}
+                          onClick={handleSendToKitchen}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
                         >
-                          Void
+                          <ChefHat className="h-3.5 w-3.5 text-[#EA580C]" />
+                          {busyAction === 'send-kitchen' ? 'Sending...' : 'Send Unpaid'}
                         </button>
+                      </ActionTooltip>
+
+                      <ActionTooltip text="Displays a QR code the guest can scan on their phone to get an alert when food is ready.">
+                        <button
+                          type="button"
+                          disabled={!order}
+                          onClick={() => setShowQrSheet(true)}
+                          className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                        >
+                          <QrCode className="h-3.5 w-3.5 text-[#EA580C]" />
+                          Order QR
+                        </button>
+                      </ActionTooltip>
+
+                      {order && (
+                        <ActionTooltip text="Cancels this unpaid order and removes all items without charging the guest.">
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={handleVoidOrder}
+                            className="rounded-2xl border border-red-200 bg-white px-3 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
+                          >
+                            Void
+                          </button>
+                        </ActionTooltip>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <ActionTooltip
+                        text="Sends new dishes to the Kitchen Display screen so chefs can start cooking."
+                        className="w-full"
+                      >
+                        <button
+                          type="button"
+                          disabled={!order || order.items.length === 0 || busyAction !== null}
+                          onClick={handleSendToKitchen}
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                        >
+                          <ChefHat className="h-4 w-4" />
+                          {busyAction === 'send-kitchen' ? 'Sending...' : 'Send to Kitchen'}
+                        </button>
+                      </ActionTooltip>
+
+                      <ActionTooltip
+                        text="Displays a QR code the guest can scan on their phone to get an alert when food is ready."
+                        className="w-full"
+                      >
+                        <button
+                          type="button"
+                          disabled={!order}
+                          onClick={() => setShowQrSheet(true)}
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-4 text-sm font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                        >
+                          <QrCode className="h-4 w-4 text-[#EA580C]" />
+                          Show Order QR
+                        </button>
+                      </ActionTooltip>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <ActionTooltip
+                        text="Opens payment options (Cash, Card, or Split Bill) and closes the check."
+                        className="flex-1 flex"
+                      >
+                        <button
+                          type="button"
+                          disabled={!order || order.items.length === 0 || busyAction !== null}
+                          onClick={() => {
+                            setCashTenderedStr('');
+                            setShowCheckoutDrawer(true);
+                          }}
+                          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-4 text-base font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
+                        >
+                          <CreditCard className="h-5 w-5 text-[#F59E0B]" />
+                          Pay &amp; Checkout ({formatPrice(orderTotal, currency)})
+                        </button>
+                      </ActionTooltip>
+                      {order && (
+                        <ActionTooltip text="Cancels this unpaid order and removes all items without charging the guest.">
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={handleVoidOrder}
+                            className="h-full rounded-2xl border border-red-200 bg-white px-3 py-3 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
+                          >
+                            Void
+                          </button>
+                        </ActionTooltip>
                       )}
                     </div>
                   </div>

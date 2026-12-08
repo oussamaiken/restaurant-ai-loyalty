@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { ZReportModal } from '@/components/pos/ZReportModal';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import type {
   BusinessExpense,
@@ -440,24 +441,34 @@ export function FinanceManager({
             />
           </label>
 
-          <button
-            type="button"
-            onClick={() => setShowZReportModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+          <ActionTooltip
+            text="Counts the cash drawer at closing time and compares expected vs. actual cash."
+            placement="bottom"
           >
-            <Receipt className="h-4 w-4" />
-            End-of-Day Z-Report
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowZReportModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+            >
+              <Receipt className="h-4 w-4" />
+              End-of-Day Z-Report
+            </button>
+          </ActionTooltip>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={expenses.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
+          <ActionTooltip
+            text="Downloads this month's logged supplier invoices and expenses as a CSV spreadsheet."
+            placement="bottom"
           >
-            <Download className="h-4 w-4 text-[#EA580C]" />
-            Export Expenses CSV
-          </button>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={expenses.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
+            >
+              <Download className="h-4 w-4 text-[#EA580C]" />
+              Export Expenses CSV
+            </button>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -597,15 +608,20 @@ export function FinanceManager({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={vatOrderLedger.length === 0}
-            onClick={handleExportAccountantCsv}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-45 transition"
+          <ActionTooltip
+            text="Exports monthly sales split by Dine-In and Takeaway VAT rates for your accountant."
+            placement="left"
           >
-            <Download className="h-4 w-4" />
-            Download Accountant Report (CSV)
-          </button>
+            <button
+              type="button"
+              disabled={vatOrderLedger.length === 0}
+              onClick={handleExportAccountantCsv}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-45 transition"
+            >
+              <Download className="h-4 w-4" />
+              Download Accountant Report (CSV)
+            </button>
+          </ActionTooltip>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

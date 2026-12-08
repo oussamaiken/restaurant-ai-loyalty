@@ -19,6 +19,7 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type { KitchenStage, Restaurant, TableOrderWithItems } from '@/types/database';
@@ -375,31 +376,41 @@ export function KitchenDisplayClient({
         onLock={handleLockKds}
         extraControls={
           <>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                if (next) playKitchenBell();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                soundEnabled
-                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                  : 'border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700'
-              }`}
+            <ActionTooltip
+              text="Toggles audible chime alerts whenever a new kitchen ticket arrives."
+              placement="bottom"
             >
-              {soundEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-              {soundEnabled ? 'Bell On' : 'Bell Off'}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playKitchenBell();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  soundEnabled
+                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                    : 'border-stone-700 bg-stone-800 text-stone-300 hover:bg-stone-700'
+                }`}
+              >
+                {soundEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                {soundEnabled ? 'Bell On' : 'Bell Off'}
+              </button>
+            </ActionTooltip>
 
-            <button
-              type="button"
-              onClick={() => void fetchKdsOrders()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-xs font-bold text-stone-200 hover:bg-stone-700"
+            <ActionTooltip
+              text="Immediately refreshes incoming kitchen tickets without waiting for auto-sync."
+              placement="bottom"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Sync
-            </button>
+              <button
+                type="button"
+                onClick={() => void fetchKdsOrders()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-xs font-bold text-stone-200 hover:bg-stone-700"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Sync
+              </button>
+            </ActionTooltip>
           </>
         }
       />
@@ -577,50 +588,70 @@ export function KitchenDisplayClient({
                   <div className="space-y-2 border-t border-stone-200 bg-[#FAF8F5] p-3.5">
                     {order.kitchen_stage === 'received' && (
                       <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleAdvanceStage(order, 'preparing')}
-                          className="flex items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800 disabled:opacity-50"
+                        <ActionTooltip
+                          text="Tells the customer's phone tracker that the kitchen has started cooking their food."
+                          className="w-full"
                         >
-                          <Flame className="h-4 w-4" />
-                          Start Preparing
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleAdvanceStage(order, 'ready')}
-                          className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-black text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleAdvanceStage(order, 'preparing')}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800 disabled:opacity-50"
+                          >
+                            <Flame className="h-4 w-4" />
+                            Start Preparing
+                          </button>
+                        </ActionTooltip>
+                        <ActionTooltip
+                          text="Rings and vibrates the customer's phone and marks the food ready for pickup or serving."
+                          className="w-full"
                         >
-                          <Bell className="h-4 w-4" />
-                          Order Ready
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleAdvanceStage(order, 'ready')}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-black text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            <Bell className="h-4 w-4" />
+                            Order Ready
+                          </button>
+                        </ActionTooltip>
                       </div>
                     )}
 
                     {order.kitchen_stage === 'preparing' && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleAdvanceStage(order, 'ready')}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                      <ActionTooltip
+                        text="Rings and vibrates the customer's phone and marks the food ready for pickup or serving."
+                        className="w-full"
                       >
-                        <Bell className="h-4 w-4" />
-                        {isBusy ? 'Buzzing Guest...' : 'Order Ready (Notify Guest)'}
-                      </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleAdvanceStage(order, 'ready')}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Bell className="h-4 w-4" />
+                          {isBusy ? 'Buzzing Guest...' : 'Order Ready (Notify Guest)'}
+                        </button>
+                      </ActionTooltip>
                     )}
 
                     {order.kitchen_stage === 'ready' && (
                       <div className="space-y-2">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleAdvanceStage(order, 'picked_up')}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-black text-white transition hover:bg-stone-800 disabled:opacity-50"
+                        <ActionTooltip
+                          text="Completes the ticket and clears it from the active kitchen screen."
+                          className="w-full"
                         >
-                          <Check className="h-4 w-4 text-emerald-400" />
-                          Mark Served / Picked Up
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleAdvanceStage(order, 'picked_up')}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-black text-white transition hover:bg-stone-800 disabled:opacity-50"
+                          >
+                            <Check className="h-4 w-4 text-emerald-400" />
+                            Mark Served / Picked Up
+                          </button>
+                        </ActionTooltip>
                         <a
                           href={`/order/${order.tracking_code}`}
                           target="_blank"
