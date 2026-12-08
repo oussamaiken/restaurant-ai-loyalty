@@ -19,7 +19,6 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
-import { BrushDivider } from '@/components/BrushDivider';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
@@ -297,7 +296,7 @@ export function KitchenDisplayClient({
               </div>
             </div>
 
-            <BrushDivider className="my-4" />
+            <div className="my-4 h-px bg-stone-100" />
 
             <form onSubmit={handleUnlock} className="space-y-4">
               {!restaurant?.slug && (
