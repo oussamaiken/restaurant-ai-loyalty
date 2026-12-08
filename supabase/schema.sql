@@ -834,6 +834,16 @@ CREATE TABLE IF NOT EXISTS public.staff_members (
   phone TEXT NOT NULL DEFAULT '',
   pay_type TEXT NOT NULL DEFAULT 'monthly'
     CHECK (pay_type IN ('hourly', 'daily', 'monthly')),
+  payout_frequency TEXT NOT NULL DEFAULT 'monthly'
+    CHECK (payout_frequency IN ('monthly', 'every_10_days', 'biweekly', 'weekly', 'daily')),
+  default_payment_method TEXT NOT NULL DEFAULT 'cash'
+    CHECK (default_payment_method IN ('cash', 'bank_transfer')),
+  salary_calc_mode TEXT NOT NULL DEFAULT 'fixed'
+    CHECK (salary_calc_mode IN ('fixed', 'schedule_hours')),
+  standard_daily_hours NUMERIC(4, 2) NOT NULL DEFAULT 8
+    CHECK (standard_daily_hours > 0 AND standard_daily_hours <= 24),
+  monthly_working_days INTEGER NOT NULL DEFAULT 26
+    CHECK (monthly_working_days >= 1 AND monthly_working_days <= 31),
   base_rate NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (base_rate >= 0),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   notes TEXT NOT NULL DEFAULT '',
@@ -846,10 +856,33 @@ CREATE TABLE IF NOT EXISTS public.staff_work_logs (
   staff_id UUID NOT NULL REFERENCES public.staff_members(id) ON DELETE CASCADE,
   work_date DATE NOT NULL DEFAULT CURRENT_DATE,
   hours_worked NUMERIC(5, 2) NOT NULL DEFAULT 8 CHECK (hours_worked >= 0),
+  extra_hours NUMERIC(5, 2) NOT NULL DEFAULT 0 CHECK (extra_hours >= 0),
+  overtime_multiplier NUMERIC(4, 2) NOT NULL DEFAULT 1.5 CHECK (overtime_multiplier >= 1),
   shifts_count NUMERIC(4, 1) NOT NULL DEFAULT 1 CHECK (shifts_count >= 0),
   tips_or_bonus NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (tips_or_bonus >= 0),
+  extra_money NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (extra_money >= 0),
   notes TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.staff_schedules (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  staff_id UUID NOT NULL REFERENCES public.staff_members(id) ON DELETE CASCADE,
+  shift_date DATE NOT NULL,
+  start_time TEXT NOT NULL DEFAULT '09:00',
+  end_time TEXT NOT NULL DEFAULT '17:00',
+  break_minutes INTEGER NOT NULL DEFAULT 0 CHECK (break_minutes >= 0 AND break_minutes <= 240),
+  planned_hours NUMERIC(5, 2) NOT NULL DEFAULT 8 CHECK (planned_hours >= 0),
+  extra_hours NUMERIC(5, 2) NOT NULL DEFAULT 0 CHECK (extra_hours >= 0),
+  overtime_multiplier NUMERIC(4, 2) NOT NULL DEFAULT 1.5 CHECK (overtime_multiplier >= 1),
+  extra_money NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (extra_money >= 0),
+  station TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'scheduled'
+    CHECK (status IN ('scheduled', 'completed', 'absent', 'day_off')),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (staff_id, shift_date)
 );
 
 CREATE TABLE IF NOT EXISTS public.staff_payments (
@@ -877,10 +910,15 @@ CREATE INDEX IF NOT EXISTS idx_staff_payments_restaurant_staff
   ON public.staff_payments(restaurant_id, staff_id);
 CREATE INDEX IF NOT EXISTS idx_staff_payments_restaurant_period
   ON public.staff_payments(restaurant_id, period_month);
+CREATE INDEX IF NOT EXISTS idx_staff_schedules_restaurant_date
+  ON public.staff_schedules(restaurant_id, shift_date);
+CREATE INDEX IF NOT EXISTS idx_staff_schedules_restaurant_staff
+  ON public.staff_schedules(restaurant_id, staff_id, shift_date);
 
 ALTER TABLE public.staff_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_work_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_schedules ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "owners_manage_staff_members" ON public.staff_members;
 CREATE POLICY "owners_manage_staff_members"
@@ -933,9 +971,28 @@ CREATE POLICY "owners_manage_staff_payments"
     )
   );
 
+DROP POLICY IF EXISTS "owners_manage_staff_schedules" ON public.staff_schedules;
+CREATE POLICY "owners_manage_staff_schedules"
+  ON public.staff_schedules FOR ALL
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = staff_schedules.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = staff_schedules.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_members TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_work_logs TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_payments TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.staff_schedules TO authenticated;
 GRANT ALL ON public.staff_members TO service_role;
 GRANT ALL ON public.staff_work_logs TO service_role;
 GRANT ALL ON public.staff_payments TO service_role;
+GRANT ALL ON public.staff_schedules TO service_role;

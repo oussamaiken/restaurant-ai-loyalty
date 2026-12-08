@@ -12,8 +12,11 @@ export type PaymentMethod = 'cash' | 'card' | 'split';
 export type PaymentTiming = 'pay_after' | 'pay_before';
 export type OrderItemKitchenStatus = 'new' | 'preparing' | 'served';
 export type StaffPayType = 'hourly' | 'daily' | 'monthly';
+export type StaffPayoutFrequency = 'monthly' | 'every_10_days' | 'biweekly' | 'weekly' | 'daily';
+export type StaffSalaryCalcMode = 'fixed' | 'schedule_hours';
 export type StaffPaymentType = 'salary' | 'advance' | 'bonus';
 export type StaffPaymentMethod = 'cash' | 'bank_transfer';
+export type StaffScheduleStatus = 'scheduled' | 'completed' | 'absent' | 'day_off';
 
 export type StaffMember = {
   id: string;
@@ -22,6 +25,11 @@ export type StaffMember = {
   role: string;
   phone: string;
   pay_type: StaffPayType;
+  payout_frequency?: StaffPayoutFrequency;
+  default_payment_method?: StaffPaymentMethod;
+  salary_calc_mode?: StaffSalaryCalcMode;
+  standard_daily_hours?: number;
+  monthly_working_days?: number;
   base_rate: number;
   is_active: boolean;
   notes: string;
@@ -34,8 +42,29 @@ export type StaffWorkLog = {
   staff_id: string;
   work_date: string;
   hours_worked: number;
+  extra_hours?: number;
+  overtime_multiplier?: number;
   shifts_count: number;
   tips_or_bonus: number;
+  extra_money?: number;
+  notes: string;
+  created_at: string;
+};
+
+export type StaffSchedule = {
+  id: string;
+  restaurant_id: string;
+  staff_id: string;
+  shift_date: string;
+  start_time: string;
+  end_time: string;
+  break_minutes: number;
+  planned_hours: number;
+  extra_hours: number;
+  overtime_multiplier: number;
+  extra_money: number;
+  station: string;
+  status: StaffScheduleStatus;
   notes: string;
   created_at: string;
 };
@@ -903,6 +932,11 @@ export type Database = {
           role?: string;
           phone?: string;
           pay_type?: StaffPayType;
+          payout_frequency?: StaffPayoutFrequency;
+          default_payment_method?: StaffPaymentMethod;
+          salary_calc_mode?: StaffSalaryCalcMode;
+          standard_daily_hours?: number;
+          monthly_working_days?: number;
           base_rate?: number;
           is_active?: boolean;
           notes?: string;
@@ -915,6 +949,11 @@ export type Database = {
           role: string;
           phone: string;
           pay_type: StaffPayType;
+          payout_frequency: StaffPayoutFrequency;
+          default_payment_method: StaffPaymentMethod;
+          salary_calc_mode: StaffSalaryCalcMode;
+          standard_daily_hours: number;
+          monthly_working_days: number;
           base_rate: number;
           is_active: boolean;
           notes: string;
@@ -938,8 +977,11 @@ export type Database = {
           staff_id: string;
           work_date?: string;
           hours_worked?: number;
+          extra_hours?: number;
+          overtime_multiplier?: number;
           shifts_count?: number;
           tips_or_bonus?: number;
+          extra_money?: number;
           notes?: string;
           created_at?: string;
         };
@@ -949,14 +991,63 @@ export type Database = {
           staff_id: string;
           work_date: string;
           hours_worked: number;
+          extra_hours: number;
+          overtime_multiplier: number;
           shifts_count: number;
           tips_or_bonus: number;
+          extra_money: number;
           notes: string;
           created_at: string;
         }>;
         Relationships: [
           {
             foreignKeyName: 'staff_work_logs_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      staff_schedules: {
+        Row: StaffSchedule;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          staff_id: string;
+          shift_date: string;
+          start_time?: string;
+          end_time?: string;
+          break_minutes?: number;
+          planned_hours?: number;
+          extra_hours?: number;
+          overtime_multiplier?: number;
+          extra_money?: number;
+          station?: string;
+          status?: StaffScheduleStatus;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          staff_id: string;
+          shift_date: string;
+          start_time: string;
+          end_time: string;
+          break_minutes: number;
+          planned_hours: number;
+          extra_hours: number;
+          overtime_multiplier: number;
+          extra_money: number;
+          station: string;
+          status: StaffScheduleStatus;
+          notes: string;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'staff_schedules_restaurant_id_fkey';
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';
