@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   sender_name TEXT NOT NULL DEFAULT '',
   twilio_sender_number TEXT NOT NULL DEFAULT '',
   business_category TEXT NOT NULL DEFAULT 'restaurant',
+  payment_timing TEXT NOT NULL DEFAULT 'pay_after' CHECK (payment_timing IN ('pay_after', 'pay_before')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -17,13 +17,15 @@ import {
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { BrushBadge } from '@/components/BrushBadge';
-import type { MenuItem } from '@/types/database';
+import type { MenuItem, PaymentTiming } from '@/types/database';
 
 interface MenuManagerProps {
   initialItems: MenuItem[];
   currency: string;
+  paymentTiming?: PaymentTiming;
   restaurantSlug?: string;
   onCurrencyChange: (newCurrency: string) => void;
+  onPaymentTimingChange?: (newTiming: PaymentTiming) => void;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -120,11 +122,15 @@ function parseMenuImportText(rawText: string) {
 export function MenuManager({
   initialItems,
   currency,
+  paymentTiming = 'pay_after',
   restaurantSlug,
   onCurrencyChange,
+  onPaymentTimingChange,
 }: MenuManagerProps) {
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [currentPaymentTiming, setCurrentPaymentTiming] = useState<PaymentTiming>(paymentTiming);
+  const [savingPaymentTiming, setSavingPaymentTiming] = useState(false);
 
   const [category, setCategory] = useState('Mains');
   const [name, setName] = useState('');
@@ -222,6 +228,36 @@ export function MenuManager({
       setError('Network error updating currency');
     } finally {
       setSavingCurrency(false);
+    }
+  }
+
+  async function handlePaymentTimingSelect(nextTiming: PaymentTiming) {
+    if (nextTiming === currentPaymentTiming || savingPaymentTiming) return;
+    setError(null);
+    setStatusMsg(null);
+    setSavingPaymentTiming(true);
+    try {
+      const res = await fetch('/api/admin/restaurant', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_timing: nextTiming }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not update billing workflow mode');
+        return;
+      }
+      setCurrentPaymentTiming(nextTiming);
+      onPaymentTimingChange?.(nextTiming);
+      setStatusMsg(
+        nextTiming === 'pay_before'
+          ? 'Billing Workflow updated: Pay Before Eating (Counter / Fast-Casual / Café)'
+          : 'Billing Workflow updated: Pay After Eating (Full-Service Restaurant)'
+      );
+    } catch {
+      setError('Network error updating billing workflow mode');
+    } finally {
+      setSavingPaymentTiming(false);
     }
   }
 
@@ -435,6 +471,86 @@ export function MenuManager({
             <ChefHat className="h-3.5 w-3.5" />
             Launch Kitchen Display (KDS)
           </Link>
+        </div>
+      </div>
+
+      {/* Billing Workflow Mode Selector (Pay After vs Pay Before Eating) */}
+      <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
+              POS Billing Workflow Mode
+            </h2>
+            <p className="text-xs text-stone-500">
+              Choose whether guests settle the bill after dining or pay upfront when placing their
+              order.
+            </p>
+          </div>
+          {savingPaymentTiming && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Saving mode...
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <button
+            type="button"
+            disabled={savingPaymentTiming}
+            onClick={() => void handlePaymentTimingSelect('pay_after')}
+            className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+              currentPaymentTiming === 'pay_after'
+                ? 'border-[#EA580C] bg-orange-50/70 ring-2 ring-[#EA580C]/20'
+                : 'border-stone-200 bg-[#FAF8F5] hover:border-stone-300'
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-black text-[#18181B]">
+                  1. Pay After Eating (Full-Service)
+                </span>
+                {currentPaymentTiming === 'pay_after' && (
+                  <span className="rounded-full bg-[#EA580C] px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                    Active
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-stone-600">
+                Staff open table checks, send dishes to the kitchen, and collect payment after guests
+                finish dining (table automatically switches to Needs Cleaning).
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingPaymentTiming}
+            onClick={() => void handlePaymentTimingSelect('pay_before')}
+            className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+              currentPaymentTiming === 'pay_before'
+                ? 'border-[#EA580C] bg-orange-50/70 ring-2 ring-[#EA580C]/20'
+                : 'border-stone-200 bg-[#FAF8F5] hover:border-stone-300'
+            }`}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-black text-[#18181B]">
+                  2. Pay Before Eating (Counter / Café)
+                </span>
+                {currentPaymentTiming === 'pay_before' && (
+                  <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                    Active
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs text-stone-600">
+                Guests pay upfront when ordering. Completing payment sends the order straight to the
+                kitchen, prints the Order Tracker QR receipt, and keeps the table Occupied (PAID)
+                until guests leave.
+              </p>
+            </div>
+          </button>
         </div>
       </div>
 

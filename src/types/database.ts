@@ -9,6 +9,7 @@ export type OrderType = 'dine_in' | 'takeaway';
 export type TableOrderStatus = 'open' | 'paid' | 'void';
 export type KitchenStage = 'received' | 'preparing' | 'ready' | 'picked_up';
 export type PaymentMethod = 'cash' | 'card' | 'split';
+export type PaymentTiming = 'pay_after' | 'pay_before';
 export type OrderItemKitchenStatus = 'new' | 'preparing' | 'served';
 
 export type TableOrderItem = {
@@ -131,6 +132,7 @@ export type Restaurant = {
   booking_min_party_size?: number;
   booking_max_party_size?: number;
   booking_auto_assign_table?: boolean;
+  payment_timing?: PaymentTiming;
   created_at: string;
   updated_at: string;
 };
@@ -157,6 +159,7 @@ export type PublicRestaurant = Pick<
   | 'booking_min_party_size'
   | 'booking_max_party_size'
   | 'booking_auto_assign_table'
+  | 'payment_timing'
 >;
 
 export type MenuItem = {
@@ -302,6 +305,7 @@ export type Database = {
           booking_min_party_size?: number;
           booking_max_party_size?: number;
           booking_auto_assign_table?: boolean;
+          payment_timing?: PaymentTiming;
           created_at?: string;
           updated_at?: string;
         };
@@ -331,6 +335,7 @@ export type Database = {
           booking_min_party_size: number;
           booking_max_party_size: number;
           booking_auto_assign_table: boolean;
+          payment_timing: PaymentTiming;
           created_at: string;
           updated_at: string;
         }>;

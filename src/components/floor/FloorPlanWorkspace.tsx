@@ -39,6 +39,7 @@ import type {
   Booking,
   MenuItem,
   OrderType,
+  PaymentTiming,
   Restaurant,
   TableOrderWithItems,
   TableShape,
@@ -50,7 +51,7 @@ interface FloorPlanWorkspaceProps {
   restaurant: Pick<
     Restaurant,
     'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
-  > & { currency?: string };
+  > & { currency?: string; payment_timing?: PaymentTiming };
   initialTables: VenueTable[];
   floorTableAvailable?: boolean;
   bookings: Booking[];
@@ -115,6 +116,9 @@ export function FloorPlanWorkspace({
   // Live Table-Side POS & Order Tracking state
   const [openOrders, setOpenOrders] = useState<TableOrderWithItems[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [paymentTiming, setPaymentTiming] = useState<PaymentTiming>(
+    restaurant.payment_timing ?? 'pay_after'
+  );
   const [posModalTarget, setPosModalTarget] = useState<{
     table: VenueTable | null;
     orderType: OrderType;
@@ -134,10 +138,14 @@ export function FloorPlanWorkspace({
         const json = (await res.json().catch(() => ({}))) as {
           orders?: TableOrderWithItems[];
           menuItems?: MenuItem[];
+          paymentTiming?: PaymentTiming;
         };
         if (!active) return;
         if (Array.isArray(json.orders)) setOpenOrders(json.orders);
         if (Array.isArray(json.menuItems)) setMenuItems(json.menuItems);
+        if (json.paymentTiming === 'pay_before' || json.paymentTiming === 'pay_after') {
+          setPaymentTiming(json.paymentTiming);
+        }
       } catch {
         // Ignore transient offline POS fetch errors
       }
@@ -157,13 +165,22 @@ export function FloorPlanWorkspace({
 
   const openOrderByTableId = useMemo(() => {
     const map = new Map<string, TableOrderWithItems>();
+    const occupiedIds = new Set(tables.filter((t) => t.status === 'occupied').map((t) => t.id));
     for (const o of openOrders) {
-      if (o.table_id && o.status === 'open') {
+      if (!o.table_id) continue;
+      if (o.status === 'open') {
+        map.set(o.table_id, o);
+      } else if (
+        o.status === 'paid' &&
+        o.kitchen_stage !== 'picked_up' &&
+        occupiedIds.has(o.table_id) &&
+        !map.has(o.table_id)
+      ) {
         map.set(o.table_id, o);
       }
     }
     return map;
-  }, [openOrders]);
+  }, [openOrders, tables]);
 
   const takeawayOrders = useMemo(
     () => openOrders.filter((o) => o.order_type === 'takeaway' && o.status === 'open'),
@@ -538,6 +555,24 @@ export function FloorPlanWorkspace({
         const synced = tables.map((t) => (t.id === table.id ? data.table! : t));
         setTables(synced);
         persistLocalBackup(synced);
+        if (nextStatus === 'available' || nextStatus === 'cleaning') {
+          const activePaidOrder = openOrders.find(
+            (o) => o.table_id === table.id && o.status === 'paid' && o.kitchen_stage !== 'picked_up'
+          );
+          if (activePaidOrder) {
+            setOpenOrders((prev) => prev.filter((o) => o.id !== activePaidOrder.id));
+            void fetch('/api/staff/orders', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                restaurantSlug: restaurant.slug,
+                orderId: activePaidOrder.id,
+                action: 'update_stage',
+                kitchenStage: 'picked_up',
+              }),
+            }).catch(() => undefined);
+          }
+        }
         if (nextStatus === 'occupied' && options?.bookingId) {
           onBookingSynced?.(options.bookingId, table.label);
         }
@@ -896,12 +931,33 @@ export function FloorPlanWorkspace({
 
                     {/* Live Running POS Bill & Seated Timer Pill */}
                     {tableOrder && (
-                      <span className="pointer-events-none absolute -top-3 flex items-center gap-1 whitespace-nowrap rounded-full border border-[#F59E0B]/70 bg-[#18181B] px-2 py-0.5 text-[9px] font-black text-[#F59E0B] shadow">
+                      <span
+                        className={`pointer-events-none absolute -top-3 flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[9px] font-black shadow ${
+                          tableOrder.status === 'paid'
+                            ? 'border-emerald-300 bg-emerald-600 text-white'
+                            : 'border-[#F59E0B]/70 bg-[#18181B] text-[#F59E0B]'
+                        }`}
+                      >
+                        {tableOrder.status === 'paid' && (
+                          <span className="rounded bg-white/20 px-1 text-[8px] font-black uppercase">
+                            PAID
+                          </span>
+                        )}
                         <span>
                           {formatPrice(Number(tableOrder.total || 0), restaurant.currency || 'USD')}
                         </span>
-                        <span className="text-stone-400">•</span>
-                        <span className={needsAttentionRing ? 'text-red-300' : 'text-stone-200'}>
+                        <span className={tableOrder.status === 'paid' ? 'text-emerald-200' : 'text-stone-400'}>
+                          •
+                        </span>
+                        <span
+                          className={
+                            tableOrder.status === 'paid'
+                              ? 'text-white'
+                              : needsAttentionRing
+                                ? 'text-red-300'
+                                : 'text-stone-200'
+                          }
+                        >
                           {formatElapsedBadge(tableOrder.opened_at)}
                         </span>
                       </span>
@@ -1121,8 +1177,15 @@ export function FloorPlanWorkspace({
                   const activeStage = activePosOrder
                     ? KITCHEN_STAGE_META[activePosOrder.kitchen_stage]
                     : null;
+                  const isPaidTicket = activePosOrder?.status === 'paid';
                   return (
-                    <div className="space-y-2 rounded-2xl border border-[#EA580C]/25 bg-gradient-to-br from-orange-50/90 to-amber-50/70 p-3">
+                    <div
+                      className={`space-y-2 rounded-2xl border p-3 ${
+                        isPaidTicket
+                          ? 'border-emerald-300 bg-emerald-50/80'
+                          : 'border-[#EA580C]/25 bg-gradient-to-br from-orange-50/90 to-amber-50/70'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() =>
@@ -1132,11 +1195,17 @@ export function FloorPlanWorkspace({
                             initialOrder: activePosOrder,
                           })
                         }
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#C2410C]"
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition ${
+                          isPaidTicket
+                            ? 'bg-emerald-600 hover:bg-emerald-700'
+                            : 'bg-[#EA580C] hover:bg-[#C2410C]'
+                        }`}
                       >
                         <Receipt className="h-4 w-4" />
                         {activePosOrder
-                          ? `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                          ? isPaidTicket
+                            ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                            : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
                           : 'Open POS / Order'}
                       </button>
                       {activePosOrder && activeStage && (
@@ -1144,11 +1213,18 @@ export function FloorPlanWorkspace({
                           <span className="font-mono font-bold text-[#18181B]">
                             {activePosOrder.tracking_code} • {formatElapsedBadge(activePosOrder.opened_at)}
                           </span>
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${activeStage.badgeClass}`}
-                          >
-                            {activeStage.label}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            {isPaidTicket && (
+                              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white">
+                                PAID
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${activeStage.badgeClass}`}
+                            >
+                              {activeStage.label}
+                            </span>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1165,7 +1241,9 @@ export function FloorPlanWorkspace({
                       className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
                     >
                       <Check className="h-4 w-4" />
-                      Mark Clean (Available)
+                      {selectedTable.status === 'occupied'
+                        ? 'Guest Left / Mark Clean'
+                        : 'Mark Clean (Available)'}
                     </button>
                   )}
                   {selectedTable.status !== 'cleaning' && (
@@ -1427,6 +1505,7 @@ export function FloorPlanWorkspace({
       {posModalTarget && (
         <TablePosModal
           restaurant={restaurant}
+          paymentTiming={paymentTiming}
           table={posModalTarget.table}
           orderType={posModalTarget.orderType}
           initialOrder={posModalTarget.initialOrder}

@@ -39,6 +39,7 @@ const restaurantUpsertSchema = z.object({
   sender_name: z.string().trim().max(100).optional().default(''),
   twilio_sender_number: z.string().trim().max(30).optional().default(''),
   business_category: z.string().trim().max(40).optional(),
+  payment_timing: z.enum(['pay_after', 'pay_before']).optional(),
 });
 
 export async function GET() {
@@ -146,13 +147,19 @@ export async function PATCH(request: NextRequest) {
 
     if (
       error &&
-      'business_category' in parsed.data &&
+      ('business_category' in parsed.data || 'payment_timing' in parsed.data) &&
       (error.code === '42703' ||
         error.code === 'PGRST204' ||
-        error.message?.includes('business_category'))
+        error.message?.includes('business_category') ||
+        error.message?.includes('payment_timing'))
     ) {
       const restPayload = { ...parsed.data };
-      delete restPayload.business_category;
+      if (error.message?.includes('payment_timing') || 'payment_timing' in parsed.data) {
+        delete restPayload.payment_timing;
+      }
+      if (error.message?.includes('business_category') || 'business_category' in parsed.data) {
+        delete restPayload.business_category;
+      }
       const retry = await admin
         .from('restaurants')
         .update(restPayload)

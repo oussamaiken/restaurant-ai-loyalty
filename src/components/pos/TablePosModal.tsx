@@ -32,6 +32,7 @@ import type {
   MenuItem,
   OrderType,
   PaymentMethod,
+  PaymentTiming,
   Restaurant,
   TableOrderItem,
   TableOrderWithItems,
@@ -49,7 +50,11 @@ interface VipCustomerSummary {
 }
 
 interface TablePosModalProps {
-  restaurant: Pick<Restaurant, 'id' | 'name' | 'slug'> & { currency?: string | null };
+  restaurant: Pick<Restaurant, 'id' | 'name' | 'slug'> & {
+    currency?: string | null;
+    payment_timing?: PaymentTiming;
+  };
+  paymentTiming?: PaymentTiming;
   table: VenueTable | null;
   orderType: OrderType;
   initialOrder: TableOrderWithItems | null;
@@ -69,6 +74,7 @@ function formatOrderNumber(value: number): string {
 
 export function TablePosModal({
   restaurant,
+  paymentTiming,
   table,
   orderType,
   initialOrder,
@@ -78,6 +84,9 @@ export function TablePosModal({
   onTableStatusChanged,
   onClose,
 }: TablePosModalProps) {
+  const effectivePaymentTiming: PaymentTiming =
+    paymentTiming ?? restaurant.payment_timing ?? 'pay_after';
+  const isPayBefore = effectivePaymentTiming === 'pay_before';
   const currency = restaurant.currency || 'USD';
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -377,25 +386,42 @@ export function TablePosModal({
           action: 'settle_payment',
           paymentMethod,
           amountTendered: tendered,
+          guestName: guestName.trim() || undefined,
           guestPhone: guestPhone.trim() || undefined,
+          allergyNotes: allergyNotes.trim() || '',
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;
         order?: TableOrderWithItems;
         loyaltyAwarded?: { pointsAdded: number; visitCount: number; tier: string } | null;
+        paymentTiming?: PaymentTiming;
       };
       if (!res.ok || !json.order) {
         throw new Error(json.error || 'Could not settle payment.');
       }
+      const settledAsPayBefore = (json.paymentTiming ?? effectivePaymentTiming) === 'pay_before';
       setOrder(json.order);
       setIsCompletedPaid(true);
       setSettledLoyaltyAwarded(json.loyaltyAwarded ?? null);
       if (table && onTableStatusChanged) {
-        onTableStatusChanged(table.id, 'cleaning');
+        onTableStatusChanged(table.id, settledAsPayBefore ? 'occupied' : 'cleaning');
       }
-      onOrderChanged(null);
-      setToastMessage(`Payment completed for ${json.order.tracking_code}!`);
+      onOrderChanged(settledAsPayBefore ? json.order : null);
+      setToastMessage(
+        settledAsPayBefore
+          ? `Paid & sent ${json.order.tracking_code} to kitchen!`
+          : `Payment completed for ${json.order.tracking_code}!`
+      );
+      if (settledAsPayBefore) {
+        window.setTimeout(() => {
+          try {
+            window.print();
+          } catch {
+            // Print dialog blocked or cancelled
+          }
+        }, 180);
+      }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Payment settlement failed');
     } finally {
@@ -571,10 +597,10 @@ export function TablePosModal({
       )}
 
       {/* Main Touchscreen POS Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-2 backdrop-blur-sm sm:p-4">
-        <div className="flex h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-[28px] border border-stone-200 bg-[#FAF8F5] shadow-2xl">
+      <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-stone-950/75 p-2 backdrop-blur-sm sm:p-4">
+        <div className="flex h-[min(92vh,880px)] w-full max-w-7xl flex-col overflow-hidden rounded-[28px] border border-stone-200 bg-[#FAF8F5] shadow-2xl">
           {/* Top Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-3.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-3.5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#18181B] text-[#F59E0B] shadow-sm">
                 <Receipt className="h-5 w-5" />
@@ -613,6 +639,15 @@ export function TablePosModal({
                       {formatElapsedBadge(order.opened_at)}
                     </span>
                   )}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                      isPayBefore
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : 'bg-stone-100 text-stone-600 border border-stone-200'
+                    }`}
+                  >
+                    {isPayBefore ? 'Pay Before Eating' : 'Pay After Eating'}
+                  </span>
                 </div>
                 <p className="text-xs text-stone-500">
                   {restaurant.name} • Tap dishes on the right to build the check
@@ -926,10 +961,19 @@ export function TablePosModal({
                 </div>
 
                 {isCompletedPaid ? (
-                  <div className="mt-3 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-                    <div className="flex items-center gap-2 text-sm font-black text-emerald-900">
-                      <Check className="h-4 w-4 text-emerald-600" />
-                      Ticket Paid ({order?.payment_method?.toUpperCase()})
+                  <div className="mt-3 space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm font-black text-emerald-900">
+                        <Check className="h-4 w-4 text-emerald-600" />
+                        {isPayBefore
+                          ? `Paid & Sent to Kitchen (${order?.payment_method?.toUpperCase()})`
+                          : `Ticket Paid (${order?.payment_method?.toUpperCase()})`}
+                      </div>
+                      {order && (
+                        <span className="rounded-lg bg-emerald-700 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                          {order.tracking_code}
+                        </span>
+                      )}
                     </div>
                     {settledLoyaltyAwarded && (
                       <p className="text-xs font-semibold text-emerald-800">
@@ -937,6 +981,19 @@ export function TablePosModal({
                         {settledLoyaltyAwarded.visitCount} total visits ({settledLoyaltyAwarded.tier}
                         )
                       </p>
+                    )}
+                    {isPayBefore && order && (
+                      <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-white p-2.5">
+                        <QRCodeSVG value={trackingUrl} size={54} level="M" />
+                        <div className="min-w-0 flex-1 text-left">
+                          <p className="text-[11px] font-black text-[#18181B]">
+                            Live Order Buzzer Ready ({order.tracking_code})
+                          </p>
+                          <p className="text-[10px] text-stone-500">
+                            Ticket is firing in KDS. Table stays occupied until guests leave.
+                          </p>
+                        </div>
+                      </div>
                     )}
                     <div className="flex gap-2 pt-1">
                       <button
@@ -949,11 +1006,67 @@ export function TablePosModal({
                       </button>
                       <button
                         type="button"
+                        onClick={() => setShowQrSheet(true)}
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
+                      >
+                        <QrCode className="h-4 w-4 text-[#EA580C]" />
+                        QR
+                      </button>
+                      <button
+                        type="button"
                         onClick={onClose}
                         className="flex-1 rounded-xl bg-[#18181B] px-3 py-2 text-xs font-bold text-white hover:bg-stone-800"
                       >
                         Done
                       </button>
+                    </div>
+                  </div>
+                ) : isPayBefore ? (
+                  <div className="mt-3 space-y-2">
+                    <button
+                      type="button"
+                      disabled={!order || order.items.length === 0 || busyAction !== null}
+                      onClick={() => {
+                        setCashTenderedStr('');
+                        setShowCheckoutDrawer(true);
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                    >
+                      <CreditCard className="h-4 w-4 text-[#FDE68A]" />
+                      Pay &amp; Send to Kitchen ({formatPrice(orderTotal, currency)})
+                    </button>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={!order || order.items.length === 0 || busyAction !== null}
+                        onClick={handleSendToKitchen}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                      >
+                        <ChefHat className="h-3.5 w-3.5 text-[#EA580C]" />
+                        {busyAction === 'send-kitchen' ? 'Sending...' : 'Send Unpaid'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!order}
+                        onClick={() => setShowQrSheet(true)}
+                        className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-[#EA580C]" />
+                        Order QR
+                      </button>
+
+                      {order && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={handleVoidOrder}
+                          className="rounded-2xl border border-red-200 bg-white px-3 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
+                        >
+                          Void
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1385,8 +1498,10 @@ export function TablePosModal({
               {paymentMethod === 'card' && (
                 <div className="mt-4 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 text-xs text-stone-600">
                   Collect <strong className="text-[#18181B]">{formatPrice(orderTotal, currency)}</strong>{' '}
-                  on your card terminal, then confirm below to close the ticket, free the table for
-                  cleaning, and award VIP loyalty points.
+                  on your card terminal, then confirm below{' '}
+                  {isPayBefore
+                    ? 'to send the order to the kitchen, print the tracker QR receipt, and keep the table occupied (PAID).'
+                    : 'to close the ticket, free the table for cleaning, and award VIP loyalty points.'}
                 </div>
               )}
 
@@ -1420,7 +1535,9 @@ export function TablePosModal({
                   <Printer className="h-4 w-4" />
                   {busyAction === 'settle-payment'
                     ? 'Settling Payment...'
-                    : 'Complete Payment & Close Check'}
+                    : isPayBefore
+                      ? 'Complete Payment & Send to Kitchen'
+                      : 'Complete Payment & Close Check'}
                 </button>
               </div>
             </div>

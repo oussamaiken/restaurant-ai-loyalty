@@ -79,12 +79,19 @@ async function loadOrdersWithItems(
     .eq('restaurant_id', restaurantId)
     .order('opened_at', { ascending: false });
 
+  const twelveHoursAgoIso = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+
   if (filters?.tableId) {
-    query = query.eq('table_id', filters.tableId).eq('status', 'open');
+    query = query
+      .eq('table_id', filters.tableId)
+      .neq('status', 'void')
+      .or(`status.eq.open,opened_at.gte.${twelveHoursAgoIso}`);
   } else if (filters?.kitchenOnly) {
     query = query.in('kitchen_stage', ['received', 'preparing', 'ready']).neq('status', 'void');
   } else {
-    query = query.eq('status', 'open');
+    query = query
+      .neq('status', 'void')
+      .or(`status.eq.open,opened_at.gte.${twelveHoursAgoIso}`);
   }
 
   const { data: ordersData, error } = await query;
@@ -238,6 +245,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ...result,
+    paymentTiming: auth.restaurant.payment_timing === 'pay_before' ? 'pay_before' : 'pay_after',
     ...(menuItems ? { menuItems } : {}),
     ...(todaySummary ? { todaySummary } : {}),
   });
@@ -552,7 +560,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ order: updated });
   }
 
-  // 2. Settle & close bill -> award loyalty points + set floor table to 'cleaning'
+  // 2. Settle & close bill -> honor restaurant payment_timing ('pay_before' vs 'pay_after')
   if (input.action === 'settle_payment') {
     const total = Number(existing.total || 0);
     const paymentMethod = input.paymentMethod ?? 'card';
@@ -561,18 +569,35 @@ export async function PATCH(request: NextRequest) {
         ? Math.max(total, Number(input.amountTendered ?? total))
         : total;
     const changeDue = Math.max(0, Math.round((tendered - total) * 100) / 100);
+    const isPayBefore = restaurant.payment_timing === 'pay_before';
+
+    const settlementPatch: Database['public']['Tables']['table_orders']['Update'] = {
+      status: 'paid',
+      payment_method: paymentMethod,
+      amount_tendered: tendered,
+      change_due: changeDue,
+      closed_at: nowIso,
+    };
+    if (input.guestName !== undefined) settlementPatch.guest_name = input.guestName ?? '';
+    if (input.guestPhone !== undefined) settlementPatch.guest_phone = input.guestPhone ?? '';
+    if (input.allergyNotes !== undefined) settlementPatch.allergy_notes = input.allergyNotes ?? '';
+    if (isPayBefore && existing.kitchen_stage === 'received') {
+      settlementPatch.kitchen_stage = 'preparing';
+    }
 
     await admin
       .from('table_orders')
-      .update({
-        status: 'paid',
-        payment_method: paymentMethod,
-        amount_tendered: tendered,
-        change_due: changeDue,
-        closed_at: nowIso,
-      })
+      .update(settlementPatch)
       .eq('id', existing.id)
       .eq('restaurant_id', restaurant.id);
+
+    if (isPayBefore) {
+      await admin
+        .from('table_order_items')
+        .update({ kitchen_status: 'preparing' })
+        .eq('order_id', existing.id)
+        .eq('kitchen_status', 'new');
+    }
 
     // Award VIP loyalty points if customer_id or guestPhone matches a customer
     let loyaltyAwarded = 0;
@@ -600,25 +625,39 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // Mark dine-in floor table as 'cleaning' and clear active guest name
+    // Floor table state: keep occupied in 'pay_before', mark 'cleaning' in 'pay_after'
     if (existing.table_id) {
-      await admin
-        .from('venue_tables')
-        .update({
-          status: 'cleaning',
-          active_guest_name: null,
-          booking_id: null,
-          reserved_time: null,
-          updated_at: nowIso,
-        })
-        .eq('id', existing.table_id)
-        .eq('restaurant_id', restaurant.id);
+      if (isPayBefore) {
+        await admin
+          .from('venue_tables')
+          .update({
+            status: 'occupied',
+            active_guest_name:
+              (input.guestName ?? existing.guest_name)?.trim() || existing.table_label || 'Paid Guest',
+            updated_at: nowIso,
+          })
+          .eq('id', existing.table_id)
+          .eq('restaurant_id', restaurant.id);
+      } else {
+        await admin
+          .from('venue_tables')
+          .update({
+            status: 'cleaning',
+            active_guest_name: null,
+            booking_id: null,
+            reserved_time: null,
+            updated_at: nowIso,
+          })
+          .eq('id', existing.table_id)
+          .eq('restaurant_id', restaurant.id);
+      }
     }
 
     const updated = await recalculateAndFetchOrder(admin, existing.id, existing.order_type === 'takeaway' ? 0 : 0.1);
     return NextResponse.json({
       order: updated,
       loyaltyAwarded,
+      paymentTiming: isPayBefore ? 'pay_before' : 'pay_after',
     });
   }
 

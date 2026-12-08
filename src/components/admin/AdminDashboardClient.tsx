@@ -308,9 +308,13 @@ export function AdminDashboardClient({
           <MenuManager
             initialItems={menuItems}
             currency={restaurant.currency || 'USD'}
+            paymentTiming={restaurant.payment_timing || 'pay_after'}
             restaurantSlug={restaurant.slug}
             onCurrencyChange={(nextCurrency) =>
               setRestaurant((prev) => (prev ? { ...prev, currency: nextCurrency } : prev))
+            }
+            onPaymentTimingChange={(nextTiming) =>
+              setRestaurant((prev) => (prev ? { ...prev, payment_timing: nextTiming } : prev))
             }
           />
         )}
