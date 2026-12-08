@@ -3,10 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, WheelPrize } from '@/types/database';
 
 export const DEFAULT_WHEEL_PRIZES = [
-  { label: 'Free Soft Drink', color: '#10B981', probability_weight: 40, sort_order: 0 },
-  { label: 'Free Appetizer', color: '#3B82F6', probability_weight: 30, sort_order: 1 },
-  { label: '15% OFF Next Visit', color: '#F59E0B', probability_weight: 20, sort_order: 2 },
-  { label: 'Free Dessert', color: '#EC4899', probability_weight: 10, sort_order: 3 },
+  { label: 'Complimentary Fresh Drink', color: '#EA580C', probability_weight: 35, sort_order: 0 },
+  { label: 'Free Specialty Coffee', color: '#F59E0B', probability_weight: 25, sort_order: 1 },
+  { label: '15% Off Next Visit', color: '#18181B', probability_weight: 20, sort_order: 2 },
+  { label: 'Free Dessert', color: '#D97706', probability_weight: 20, sort_order: 3 },
 ] as const;
 
 /**

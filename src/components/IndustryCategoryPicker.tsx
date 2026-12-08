@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  Coffee,
-  Dumbbell,
-  Scissors,
-  Shirt,
-  ShoppingBasket,
-  Sparkles,
-  Store,
-  UtensilsCrossed,
-  Check,
-} from 'lucide-react';
+import { Check, Coffee, UtensilsCrossed } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DoubleUnderline } from '@/components/HandDrawnAccents';
 import {
@@ -19,15 +9,9 @@ import {
   type BusinessCategory,
 } from '@/lib/industryPresets';
 
-const CATEGORY_ICONS: Record<BusinessCategory, typeof Store> = {
+const CATEGORY_ICONS: Record<BusinessCategory, typeof UtensilsCrossed> = {
   restaurant: UtensilsCrossed,
   cafe: Coffee,
-  barber: Scissors,
-  salon: Sparkles,
-  clothing: Shirt,
-  grocery: ShoppingBasket,
-  gym: Dumbbell,
-  other: Store,
 };
 
 interface IndustryCategoryPickerProps {
@@ -55,36 +39,30 @@ export function IndustryCategoryPicker({
             className={isCompact ? 'px-5 py-1.5' : 'px-6 py-2'}
             contentClassName="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-white"
           >
-            1-CLICK INDUSTRY SETUP
+            1-CLICK DINING &amp; CAFÉ PRESETS
           </BrushBadge>
 
           {isCompact ? (
             <h4 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-              What Kind of{' '}
+              Choose Your{' '}
               <DoubleUnderline color="#EA580C" className="pb-1">
-                Business
+                Restaurant or Café
               </DoubleUnderline>{' '}
-              Are You Growing?
+              Style
             </h4>
           ) : (
             <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-tight text-[#18181B]">
-              What Kind of{' '}
+              Choose Your{' '}
               <DoubleUnderline color="#EA580C" className="pb-1.5">
-                Business
+                Restaurant or Café
               </DoubleUnderline>{' '}
-              Are You Growing?
+              Style
             </h2>
           )}
         </div>
       )}
 
-      <div
-        className={
-          isCompact
-            ? 'grid grid-cols-2 gap-2'
-            : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'
-        }
-      >
+      <div className={isCompact ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1 gap-3.5 sm:grid-cols-2'}>
         {BUSINESS_CATEGORIES.map((categoryId, idx) => {
           const preset = INDUSTRY_PRESETS[categoryId];
           const Icon = CATEGORY_ICONS[categoryId];
@@ -98,7 +76,7 @@ export function IndustryCategoryPicker({
               type="button"
               onClick={() => onChange(categoryId)}
               className={`group relative flex flex-col items-start text-left rounded-2xl border-2 transition cursor-pointer ${
-                isCompact ? 'p-2.5 gap-1.5' : 'p-4 gap-2.5'
+                isCompact ? 'p-3 gap-1.5' : 'p-4 gap-2.5'
               } ${
                 selected
                   ? 'border-[#EA580C] bg-[#FFF7ED] shadow-[3px_3px_0px_#EA580C]'
@@ -108,10 +86,10 @@ export function IndustryCategoryPicker({
               <div className="flex w-full items-center justify-between gap-2">
                 <span
                   className={`flex shrink-0 items-center justify-center rounded-xl transition ${
-                    isCompact ? 'h-7 w-7' : 'h-9 w-9'
+                    isCompact ? 'h-8 w-8' : 'h-9 w-9'
                   } ${selected ? 'bg-[#EA580C] text-white' : iconBg}`}
                 >
-                  <Icon className={isCompact ? 'h-3.5 w-3.5' : 'h-4.5 w-4.5'} />
+                  <Icon className={isCompact ? 'h-4 w-4' : 'h-4.5 w-4.5'} />
                 </span>
                 {selected && (
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EA580C] text-white">
@@ -120,16 +98,16 @@ export function IndustryCategoryPicker({
                 )}
               </div>
 
-              <div className="min-w-0">
+              <div className="space-y-0.5">
                 <p
-                  className={`font-black tracking-tight text-[#18181B] ${
-                    isCompact ? 'text-[11px] leading-tight' : 'text-xs sm:text-sm'
+                  className={`font-black leading-tight text-[#18181B] ${
+                    isCompact ? 'text-xs' : 'text-sm'
                   }`}
                 >
                   {preset.label}
                 </p>
                 {!isCompact && (
-                  <p className="mt-1 text-[11px] text-stone-500 leading-snug">
+                  <p className="text-[11px] leading-relaxed text-stone-600">
                     {preset.shortDesc}
                   </p>
                 )}

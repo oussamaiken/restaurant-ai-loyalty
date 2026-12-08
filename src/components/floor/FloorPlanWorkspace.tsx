@@ -71,12 +71,23 @@ export function FloorPlanWorkspace({
   const storageKey = `vl_floor_plan_${restaurant.id}`;
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
-  const [tables, setTables] = useState<VenueTable[]>(initialTables);
+  function normalizeZoneName(z: string): string {
+    if (z === 'Outdoor') return 'Outdoor Terrace';
+    if (z === 'VIP / Bar') return 'Private Dining';
+    return z;
+  }
+
+  const normalizedInitialTables = useMemo(
+    () => initialTables.map((t) => ({ ...t, zone: normalizeZoneName(t.zone) })),
+    [initialTables]
+  );
+
+  const [tables, setTables] = useState<VenueTable[]>(normalizedInitialTables);
   const [dbAvailable, setDbAvailable] = useState(floorTableAvailable);
   const [activeZone, setActiveZone] = useState<string>(FLOOR_ZONES[0]);
   const [designMode, setDesignMode] = useState(false);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(
-    initialTables[0]?.id ?? null
+    normalizedInitialTables[0]?.id ?? null
   );
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
 
@@ -167,7 +178,7 @@ export function FloorPlanWorkspace({
 
   function nextLabelForShape(shape: TableShape, existing: VenueTable[]): string {
     const prefix =
-      shape === 'round-vip' ? 'VIP-' : shape === 'station' ? 'Chair ' : 'T';
+      shape === 'round-vip' ? 'VIP-' : shape === 'station' ? 'Counter ' : 'T';
     let index = 1;
     const used = new Set(existing.map((t) => t.label.toLowerCase()));
     while (used.has(`${prefix}${index}`.toLowerCase())) {
@@ -856,7 +867,7 @@ export function FloorPlanWorkspace({
 
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-600">
-                    Table / Chair Label
+                    Table / Booth Label
                   </label>
                   <input
                     type="text"

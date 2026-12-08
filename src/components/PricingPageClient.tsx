@@ -31,13 +31,13 @@ interface PricingPageClientProps {
 }
 
 const FEATURES = [
-  '1 Dedicated Business Hub (/r/your-business)',
-  'Unlimited Printable Counter, Chair & Table QR Codes',
+  '24/7 Table Reservations & Direct /book/[slug] Link',
+  'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
+  'Unlimited Printable Table & Counter QR Digital Menus',
   'Spin-the-Wheel Gift Engine & Digital VIP Pass',
-  'Smart Gemini AI Menu & Service Concierge',
-  'Automated SMS & Email Birthday & VIP Reminders',
-  'Google 4–5★ Review Funnel + Private Manager Alerts',
-  '4-Digit Staff PIN Portal & Live Analytics Dashboard',
+  'Smart Gemini AI Menu & Allergen Server',
+  'Automated Pre-Visit Email Reminders & Birthday Club',
+  'Google 4–5★ Review Funnel + Host Stand PIN Portal',
 ];
 
 export function PricingPageClient({

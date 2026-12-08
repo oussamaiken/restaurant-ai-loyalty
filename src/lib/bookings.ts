@@ -208,8 +208,6 @@ export function getSampleBookingsForCategory(
   const tomorrow = addDaysIsoDate(1);
   const nowIso = new Date().toISOString();
 
-  const isServiceChair = cat === 'barber' || cat === 'salon' || cat === 'gym' || cat === 'clothing';
-
   return [
     {
       id: 'sample-booking-1',
@@ -221,18 +219,9 @@ export function getSampleBookingsForCategory(
       guest_email: 'elena.rostova@example.com',
       booking_date: today,
       time_slot: '18:30',
-      party_size: isServiceChair ? 1 : 4,
-      service_or_table:
-        cat === 'barber'
-          ? 'Skin Fade + Beard Sculpt'
-          : cat === 'salon'
-            ? 'Hydra-Barrier Calm Facial'
-            : cat === 'gym'
-              ? '1-on-1 PT Session'
-              : cat === 'clothing'
-                ? 'Private Styling Slot'
-                : 'Table 4 · Terrace',
-      notes: cat === 'restaurant' || cat === 'cafe' ? 'Birthday dinner · Allergy: Nuts' : 'Prefers quiet corner chair',
+      party_size: 4,
+      service_or_table: cat === 'cafe' ? 'P2 · Outdoor Terrace' : 'T2 · Outdoor Terrace',
+      notes: 'Birthday dinner · Food Allergy: Nuts',
       is_vip: true,
       status: 'confirmed',
       checked_in_at: null,
@@ -249,17 +238,8 @@ export function getSampleBookingsForCategory(
       guest_email: 'marco.b@example.com',
       booking_date: today,
       time_slot: '19:00',
-      party_size: isServiceChair ? 1 : 2,
-      service_or_table:
-        cat === 'barber'
-          ? 'Haircut + Hot Towel'
-          : cat === 'salon'
-            ? 'Signature Gloss & Blowout'
-            : cat === 'gym'
-              ? 'HIIT + Recovery Lounge'
-              : cat === 'clothing'
-                ? 'VIP Fitting Suite'
-                : 'Table 2 · Window',
+      party_size: 2,
+      service_or_table: 'B2 · Window Booth',
       notes: 'Spin-the-Wheel winner (15% Off)',
       is_vip: true,
       status: 'checked_in',
@@ -277,18 +257,9 @@ export function getSampleBookingsForCategory(
       guest_email: 'zsofia.nagy@example.com',
       booking_date: today,
       time_slot: '19:30',
-      party_size: isServiceChair ? 2 : 6,
-      service_or_table:
-        cat === 'barber'
-          ? 'Cut & Shave Duo'
-          : cat === 'salon'
-            ? 'Scalp Massage + Trim'
-            : cat === 'gym'
-              ? 'Buddy Day Pass'
-              : cat === 'clothing'
-                ? 'Express Hemming Pickup'
-                : 'Table 8 · Patio Booth',
-      notes: cat === 'restaurant' || cat === 'cafe' ? 'Anniversary table · Gluten-free guest' : 'First-time VisitLoop guest',
+      party_size: 6,
+      service_or_table: cat === 'cafe' ? 'C5 · Main Dining Room' : 'T3 · Main Dining Room',
+      notes: 'Anniversary table · Gluten-free guest + Baby High Chair',
       is_vip: false,
       status: 'confirmed',
       checked_in_at: null,
@@ -305,14 +276,9 @@ export function getSampleBookingsForCategory(
       guest_email: 'dkovacs@example.com',
       booking_date: today,
       time_slot: '17:00',
-      party_size: isServiceChair ? 1 : 3,
-      service_or_table:
-        cat === 'barber'
-          ? 'Classic Scissor Cut'
-          : cat === 'salon'
-            ? 'Express Brow Tint'
-            : 'Table 5 · Main Room',
-      notes: 'Redeemed Welcome Gift',
+      party_size: 3,
+      service_or_table: cat === 'cafe' ? 'C3 · Main Dining Room' : 'T1 · Main Dining Room',
+      notes: 'Redeemed Free Dessert reward',
       is_vip: true,
       status: 'completed',
       checked_in_at: nowIso,
@@ -329,14 +295,9 @@ export function getSampleBookingsForCategory(
       guest_email: 'lukas.w@example.com',
       booking_date: tomorrow,
       time_slot: '20:00',
-      party_size: isServiceChair ? 1 : 4,
-      service_or_table:
-        cat === 'barber'
-          ? 'Haircut + Beard'
-          : cat === 'salon'
-            ? 'Full Balayage Consult'
-            : 'Table 1 · Corner',
-      notes: cat === 'restaurant' || cat === 'cafe' ? 'Dairy-free menu request' : 'Requested late slot reminder',
+      party_size: 4,
+      service_or_table: 'VIP-1 · Private Dining',
+      notes: 'Dairy-free menu request',
       is_vip: false,
       status: 'confirmed',
       checked_in_at: null,
@@ -353,8 +314,8 @@ export function getSampleBookingsForCategory(
       guest_email: 'hanna.h@example.com',
       booking_date: today,
       time_slot: '16:15',
-      party_size: isServiceChair ? 1 : 2,
-      service_or_table: isServiceChair ? 'Chair 2' : 'Table 3',
+      party_size: 2,
+      service_or_table: 'B1 · Window Booth',
       notes: 'Running 20+ min late',
       is_vip: false,
       status: 'no_show',

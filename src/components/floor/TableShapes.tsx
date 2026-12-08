@@ -41,8 +41,8 @@ export const TABLE_SHAPE_META: Record<
     heightPx: 104,
   },
   station: {
-    name: 'Chair / Station',
-    shortLabel: 'Chair / Station',
+    name: 'Counter Seat',
+    shortLabel: 'Counter Seat',
     defaultCapacity: 1,
     widthPx: 74,
     heightPx: 74,

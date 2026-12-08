@@ -25,61 +25,61 @@ interface EditorialShowcaseSlide {
 
 const SHOWCASE_SLIDES: EditorialShowcaseSlide[] = [
   {
-    id: 'barber',
-    tabLabel: 'Barbershops & Salons',
-    indexLabel: '#01 · BARBERSHOP',
-    industryTag: 'Barbershops & Grooming',
-    metricRibbon: '+42% Repeat Bookings',
-    headline: 'Turn every fade & cut into a 3-week VIP rebooking loop',
-    subcopy:
-      'Clients scan the mirror or chair QR, spin for a complimentary beard oil or hot-towel upgrade, and get automated SMS reminders right when a fresh trim is due.',
-    stickerText: 'VIP LOOP',
-    imageUrl: '/images/showcase/barber.jpg',
-    imageAlt: 'Modern barbershop client chair and styling station',
-  },
-  {
-    id: 'restaurant',
-    tabLabel: 'Restaurants & Cafés',
-    indexLabel: '#02 · CAFÉ & DINING',
-    industryTag: 'Restaurants & Specialty Cafés',
+    id: 'bistro',
+    tabLabel: 'Restaurants & Bistros',
+    indexLabel: '#01 · BISTRO & DINING',
+    industryTag: 'Full-Service Restaurants',
     metricRibbon: '2.4x Google 5★ Reviews',
-    headline: 'Swap dead paper QR menus for spin rewards & AI food pairings',
+    headline: 'Swap static QR flyers for live reservations, digital menus & spin perks',
     subcopy:
-      'Guests browse dishes with instant allergen-safe Gemini recommendations, spin the wheel for a free tiramisu or espresso upgrade, and funnel 5-star reviews to Google Maps.',
+      'Guests book tables 24/7 with zero commission fees, browse allergen-safe dishes with your AI menu server, and spin for a complimentary fresh drink or free dessert.',
     stickerText: 'VIP LOOP',
     imageUrl: '/images/showcase/restaurant.jpg',
-    imageAlt: 'Warm restaurant dining table and signature dishes',
+    imageAlt: 'Warm restaurant dining room and signature dishes',
   },
   {
-    id: 'gym',
-    tabLabel: 'Gyms & Studios',
-    indexLabel: '#03 · GYM & FITNESS',
-    industryTag: 'Boutique Gyms & Pilates',
-    metricRibbon: '68% Birthday Pass Claim',
-    headline: 'Keep members energized between workouts with instant spin perks',
+    id: 'cafe',
+    tabLabel: 'Cafés & Bakeries',
+    indexLabel: '#02 · CAFÉ & BAKERY',
+    industryTag: 'Specialty Coffee & Bakeries',
+    metricRibbon: '+42% Repeat Morning Guests',
+    headline: 'Turn morning espresso stop-ins into daily café loyalty regulars',
     subcopy:
-      'Place a sleek QR stand at the front desk or smoothie bar so members unlock guest passes, protein shakes, and PT tasters—all without installing another bloated app.',
-    stickerText: 'VIP LOOP',
-    imageUrl: '/images/showcase/gym.jpg',
-    imageAlt: 'Modern boutique fitness studio interior',
+      'Counter and patio QR cards let guests check oat milk swaps and pastry allergens via AI, unlock a free specialty coffee spin reward, and get birthday invitations.',
+    stickerText: 'CAFÉ CLUB',
+    imageUrl: '/images/hero-cover.jpg',
+    imageAlt: 'Warm artisan café table with fresh espresso and pastry',
   },
   {
-    id: 'clinic',
-    tabLabel: 'Clinics & Retail',
-    indexLabel: '#04 · CLINIC & RETAIL',
-    industryTag: 'Skincare Clinics & Boutiques',
+    id: 'trattoria',
+    tabLabel: 'Trattorias & Pizzerias',
+    indexLabel: '#03 · FLOOR PLAN & WAITLIST',
+    industryTag: 'Neighborhood Trattorias',
     metricRibbon: '41% Spin-to-Redeem Rate',
-    headline: 'Convert first-time walk-ins into high-trust regular clients',
+    headline: 'Seat walk-ins cleanly with drag-and-drop floor plans & auto-assign',
     subcopy:
-      'From skincare studios to concept shops, visitors scan counter QR stands to ask AI about treatments or stock, claim welcome perks, and leave glowing reviews.',
-    stickerText: 'VIP LOOP',
-    imageUrl: '/images/showcase/clinic.jpg',
-    imageAlt: 'Bright luxury skincare clinic reception counter',
+      'Hosts seat walk-ins or assign upcoming reservations across Main Dining Room and Outdoor Terrace tables while full slots collect Notify Me alerts automatically.',
+    stickerText: 'HOST STAND',
+    imageUrl: '/images/hero-seafood-pasta.jpg',
+    imageAlt: 'Authentic pasta dish served at a lively neighborhood trattoria',
+  },
+  {
+    id: 'patio',
+    tabLabel: 'Brunch & Terrace Spots',
+    indexLabel: '#04 · TERRACE & BRUNCH',
+    industryTag: 'Weekend Brunch & Patios',
+    metricRibbon: '68% Birthday Pass Claim',
+    headline: 'Pack weekend brunch tables with smart pacing & 2-hour email reminders',
+    subcopy:
+      'Set max guests per 30-minute interval, automate branded pre-visit email reminders, and turn happy weekend brunchers into 5-star Google Maps reviewers.',
+    stickerText: 'ZERO NO-SHOW',
+    imageUrl: '/images/showcase/restaurant.jpg',
+    imageAlt: 'Sunlit outdoor brunch dining table ready for guests',
   },
 ];
 
-const OUTLINE_ROW_1 = 'VISITLOOP • REPEAT VISITS • SPIN & WIN • VIP PASS • ';
-const OUTLINE_ROW_2 = 'BARBERS • RESTAURANTS • CAFÉS • SALONS • GYMS • ';
+const OUTLINE_ROW_1 = 'VISITLOOP • TABLE RESERVATIONS • SPIN & WIN • VIP PASS • ';
+const OUTLINE_ROW_2 = 'RESTAURANTS • CAFÉS • BISTROS • TERRACES • BAKERIES • ';
 
 export function ShowcaseCarousel() {
   const swiperRef = useRef<SwiperInstance | null>(null);
@@ -140,20 +140,20 @@ export function ShowcaseCarousel() {
             className="px-8 py-2.5"
             contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
           >
-            Live Industry Playbooks
+            Restaurant &amp; Café Playbooks
           </BrushBadge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-white">
-            Built For Every{' '}
-            <span className="text-stroke-white">Local Business</span>
+            Built Exclusively For{' '}
+            <span className="text-stroke-white">Restaurants &amp; Cafés</span>
           </h2>
           <p className="text-sm sm:text-base text-orange-50/90 max-w-2xl mx-auto">
-            See how independent barbershops, cafés, gyms, and clinics turn single walk-ins into
-            loyal regulars on autopilot.
+            See how independent restaurants, trattorias, cafés, and bakeries fill every table and
+            bring diners back on autopilot.
           </p>
         </div>
 
-        {/* Industry Switcher Tabs + Prev/Next Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-4 max-w-3xl mx-auto">
+        {/* Playbook Switcher Tabs + Prev/Next Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-4 max-w-4xl mx-auto">
           <div className="flex flex-wrap items-center gap-2">
             {SHOWCASE_SLIDES.map((slide, idx) => {
               const isActive = idx === activeIndex;
@@ -178,110 +178,111 @@ export function ShowcaseCarousel() {
             <button
               type="button"
               onClick={() => swiperRef.current?.slidePrev()}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#18181B] bg-white text-[#18181B] shadow-[2px_2px_0px_#18181B] hover:bg-[#18181B] hover:text-white transition"
-              aria-label="Previous business playbook"
+              aria-label="Previous dining playbook"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-white hover:bg-stone-800 transition shadow-sm"
             >
-              <ArrowLeft2 size={18} variant="Linear" color="currentColor" />
+              <ArrowLeft2 size={18} variant="Bulk" color="currentColor" />
             </button>
             <button
               type="button"
               onClick={() => swiperRef.current?.slideNext()}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#18181B] bg-white text-[#18181B] shadow-[2px_2px_0px_#18181B] hover:bg-[#18181B] hover:text-white transition"
-              aria-label="Next business playbook"
+              aria-label="Next dining playbook"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-white hover:bg-stone-800 transition shadow-sm"
             >
-              <ArrowRight2 size={18} variant="Linear" color="currentColor" />
+              <ArrowRight2 size={18} variant="Bulk" color="currentColor" />
             </button>
           </div>
         </div>
 
-        {/* Single Centered Focal Editorial Card */}
-        <div className="max-w-3xl mx-auto">
-          <Swiper
-            modules={[Autoplay, EffectFade, Navigation]}
-            onSwiper={(swiper) => {
-              swiperRef.current = swiper;
-            }}
-            onSlideChange={(swiper) => {
-              setActiveIndex(swiper.realIndex);
-            }}
-            effect="fade"
-            fadeEffect={{ crossFade: true }}
-            loop
-            autoplay={{ delay: 5600, disableOnInteraction: true }}
-            spaceBetween={24}
-            slidesPerView={1}
-          >
-            {SHOWCASE_SLIDES.map((slide) => (
-              <SwiperSlide key={slide.id}>
-                <article className="space-y-6">
-                  {/* Top 16:9 Photo Container with Diagonal Top-Left Corner Clip */}
-                  <div className="relative">
-                    <div
-                      className="relative aspect-video w-full overflow-hidden bg-[#18181B] shadow-2xl"
-                      style={{
-                        clipPath: 'polygon(14% 0, 100% 0, 100% 100%, 0 100%, 0 14%)',
-                      }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={slide.imageUrl}
-                        alt={slide.imageAlt}
-                        className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-                    </div>
+        {/* Swiper Editorial Photo Split-Card */}
+        <Swiper
+          modules={[Navigation, Autoplay, EffectFade]}
+          effect="fade"
+          fadeEffect={{ crossFade: true }}
+          loop
+          autoplay={{ delay: 5000, disableOnInteraction: true }}
+          onSwiper={(swiper) => {
+            swiperRef.current = swiper;
+          }}
+          onSlideChange={(swiper) => {
+            setActiveIndex(swiper.realIndex);
+          }}
+          className="max-w-5xl mx-auto"
+        >
+          {SHOWCASE_SLIDES.map((slide) => (
+            <SwiperSlide key={slide.id}>
+              <div className="grid grid-cols-1 lg:grid-cols-12 rounded-[32px] overflow-hidden bg-[#18181B] text-white shadow-2xl border-4 border-[#18181B]">
+                {/* Left: Clean Real Dining Photography */}
+                <div className="lg:col-span-6 relative h-72 sm:h-96 lg:h-auto min-h-[340px] bg-stone-900">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={slide.imageUrl}
+                    alt={slide.imageAlt}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
 
-                    {/* Top-Right Dark #11383D Editorial Badge Block */}
-                    <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 rounded-lg bg-[#11383D] px-3.5 py-2 text-[11px] font-black uppercase tracking-widest text-amber-300 border border-white/15 shadow-lg">
+                  <div className="absolute top-4 left-4">
+                    <span className="rounded-lg bg-[#18181B]/90 backdrop-blur-xs px-3 py-1.5 text-[11px] font-black tracking-widest text-amber-300 border border-white/15">
                       {slide.indexLabel}
-                    </div>
-
-                    {/* Bottom-Right Overlapping Square Sticker Stamp */}
-                    <div className="absolute -bottom-4 right-4 sm:right-6 z-20 flex h-16 w-16 sm:h-20 sm:w-20 rotate-6 flex-col items-center justify-center rounded-xl border-2 border-[#18181B] bg-[#FDE68A] text-center text-[#18181B] shadow-[4px_4px_0px_#18181B]">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-[#EA580C]">
-                        ★ VISIT ★
-                      </span>
-                      <span className="text-xs sm:text-sm font-black uppercase leading-none">
-                        {slide.stickerText}
-                      </span>
-                    </div>
+                    </span>
                   </div>
 
-                  {/* Editorial Meta, Ribbons & CTA on the #EA580C Base */}
-                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pt-3">
-                    <div className="space-y-3 max-w-2xl">
-                      {/* Angled White & Dark Ribbon Tags */}
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="inline-block -rotate-2 bg-white px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#18181B] shadow-[2px_2px_0px_#18181B]">
-                          {slide.industryTag}
-                        </span>
-                        <span className="inline-block rotate-1 bg-[#18181B] px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300 shadow-[2px_2px_0px_rgba(255,255,255,0.3)]">
-                          {slide.metricRibbon}
-                        </span>
-                      </div>
+                  <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
+                    <BrushBadge
+                      variant="metric"
+                      brushClassName="text-[#EA580C]"
+                      className="px-5 py-2 shadow-lg"
+                      contentClassName="text-xs font-black text-white uppercase tracking-wide"
+                    >
+                      {slide.metricRibbon}
+                    </BrushBadge>
+                    <span className="-rotate-3 rounded-lg bg-[#FAF8F5] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-md">
+                      {slide.stickerText}
+                    </span>
+                  </div>
+                </div>
 
-                      <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-tight text-white">
-                        {slide.headline}
-                      </h3>
-                      <p className="text-sm text-orange-50/90 leading-relaxed max-w-xl">
-                        {slide.subcopy}
-                      </p>
+                {/* Right: Bold Editorial Storytelling */}
+                <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between space-y-6 bg-[#18181B]">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <BrushBadge
+                        variant="tag"
+                        brushClassName="text-[#EA580C]/20"
+                        className="px-4 py-1"
+                        contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
+                      >
+                        {slide.industryTag}
+                      </BrushBadge>
                     </div>
 
-                    {/* Bottom-Right Square Arrow Action Button */}
+                    <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-tight text-white">
+                      {slide.headline}
+                    </h3>
+
+                    <p className="text-sm sm:text-base text-stone-300 leading-relaxed">
+                      {slide.subcopy}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
                     <a
                       href="#pricing"
-                      aria-label={`Launch VisitLoop for ${slide.tabLabel}`}
-                      className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-2 border-[#18181B] bg-white text-[#18181B] shadow-[4px_4px_0px_#18181B] hover:-translate-y-0.5 hover:bg-[#18181B] hover:text-amber-300 transition"
+                      className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300 hover:text-white transition"
                     >
-                      <ArrowRight3 size={24} variant="Bulk" color="currentColor" />
+                      Launch For Your Venue
+                      <ArrowRight3 size={16} variant="Bulk" color="currentColor" />
                     </a>
+                    <span className="text-[11px] font-bold text-stone-400">
+                      Zero-commission bookings · Instant QR
+                    </span>
                   </div>
-                </article>
-              </SwiperSlide>
-            ))}
-          </Swiper>
-        </div>
+                </div>
+              </div>
+            </SwiperSlide>
+          ))}
+        </Swiper>
       </div>
     </div>
   );

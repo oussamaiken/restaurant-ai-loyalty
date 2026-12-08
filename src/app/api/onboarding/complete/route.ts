@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { getIndustryPreset, normalizeBusinessCategory } from '@/lib/industryPresets';
+import { FLOOR_TEMPLATES } from '@/components/floor/floorTemplates';
 import type { Restaurant } from '@/types/database';
 
 const wheelPrizeInputSchema = z.object({
@@ -178,6 +179,29 @@ export async function POST(request: NextRequest) {
       is_available: true,
     }));
     await admin.from('menu_items').insert(menuRows);
+  }
+
+  // Seed a starter Restaurant or Café floor plan (Main Dining Room + Outdoor Terrace + Private Dining)
+  try {
+    const starterTpl =
+      resolvedCategory === 'cafe' ? FLOOR_TEMPLATES[1] : FLOOR_TEMPLATES[0];
+    if (starterTpl) {
+      await admin.from('venue_tables').insert(
+        starterTpl.tables.map((t) => ({
+          restaurant_id: restaurant.id,
+          label: t.label,
+          shape: t.shape,
+          zone: t.zone,
+          capacity: t.capacity,
+          x_pct: t.x_pct,
+          y_pct: t.y_pct,
+          rotation: t.rotation,
+          status: 'available' as const,
+        }))
+      );
+    }
+  } catch {
+    // Non-blocking fallback if venue_tables is not yet migrated in some environment
   }
 
   return NextResponse.json({ restaurant }, { status: 201 });

@@ -319,7 +319,7 @@ export function AnalyticsOverview({
             </TiltedSticker>
           </div>
           <p className="text-xs text-stone-300">
-            Test your customer counter, chair, or table QR flow or open the staff redemption terminal.
+            Test your guest table QR flow, shareable booking link, host stand, or server redemption terminal.
           </p>
         </div>
 

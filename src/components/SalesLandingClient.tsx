@@ -38,32 +38,32 @@ interface SalesLandingClientProps {
 }
 
 const BRAND_TICKER = [
-  'MAESTRALE BARBERS',
-  'ROAST & CRUMB CAFÉ',
-  'APEX STUDIO GYM',
-  'LUMEN SKIN CLINIC',
   'TRATTORIA MAESTRALE',
-  'VELVET CUTS SALON',
-  'CASA LIMONE',
-  'CORE PILATES',
+  'ROAST & CRUMB CAFÉ',
+  'OSTERIA DEL PORTO',
+  'CASA LIMONE BISTRO',
+  'BELLA BRIOCHE BAKERY',
+  'LA VERANDA TERRACE',
+  'VERDE KITCHEN & CAFÉ',
+  'PANINO LAB',
 ];
 
 const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
     iconType: 'qr' as const,
-    tag: 'Instant Scan',
-    title: 'Customer Scans Your QR',
+    tag: '24/7 Bookings',
+    title: 'Guests Book & Scan QR',
     description:
-      'Visitors scan a sleek counter, chair, or table QR card and immediately see your catalog, perks, and Spin-the-Wheel welcome prompt—no app download required.',
+      'Diners reserve a table 24/7 via your shareable link or scan your table QR card for your interactive digital menu—zero booking commissions.',
   },
   {
     step: '02',
     iconType: 'wheel' as const,
-    tag: 'Play + AI Help',
-    title: 'Spin & Ask AI Concierge',
+    tag: 'Floor Plan + AI',
+    title: 'Seat, Spin & Ask AI Server',
     description:
-      'Guests enter their birthday & email to unlock an instant reward while your AI concierge recommends top services, treatments, or dishes.',
+      'Smart floor plans auto-assign 2-top, 4-top, and 6-top tables while diners ask AI about allergens and spin for a free coffee or dessert.',
   },
   {
     step: '03',
@@ -71,24 +71,24 @@ const HOW_IT_WORKS_STEPS = [
     tag: 'Reputation Loop',
     title: '5-Star Google Reviews',
     description:
-      '4–5 star ratings route straight to your Google Maps review page; lower ratings trigger an instant private alert directly to the business owner.',
+      '4–5 star ratings route straight to Google Maps; lower scores trigger an instant private alert directly to the restaurant or café owner.',
   },
 ];
 
 const STARTER_FEATURES = [
-  '1 Full Business Location & Custom /r/[slug] Hub',
-  'Unlimited Counter, Chair & Table QR Printables',
-  'Spin-the-Wheel Reward Engine & Digital VIP Pass',
-  'Gemini AI Concierge (Catalog, Pairing & Allergen Smart)',
-  'Automated SMS & Email Birthday & Visit Reminders',
-  '4-Digit Staff PIN Portal & Live Conversion Analytics',
+  '24/7 Online Table Reservations & /book/[slug] Link',
+  'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
+  'Unlimited Printable Table & Counter QR Digital Menus',
+  'VIP Spin-the-Wheel Loyalty & Digital Pass',
+  'Gemini AI Menu Server (Dish Pairings & Allergen Safe)',
+  'Host Stand PIN Check-In & Pre-Shift Briefing Report',
 ];
 
 const DEMO_WHEEL_PRIZES = [
-  { label: 'Free Tiramisu Dessert', code: 'WIN-8X92' },
-  { label: '15% OFF Next Visit', code: 'VIP-15PT' },
-  { label: 'Free Espresso & Biscotti', code: 'CAFE-77A' },
-  { label: 'Complimentary Appetizer', code: 'CHEF-40K' },
+  { label: 'Free Dessert', code: 'WIN-8X92' },
+  { label: '15% Off Next Visit', code: 'VIP-15PT' },
+  { label: 'Free Specialty Coffee', code: 'CAFE-77A' },
+  { label: 'Complimentary Fresh Drink', code: 'CHEF-40K' },
 ];
 
 const CONFETTI_BITS = [
@@ -277,7 +277,7 @@ export function SalesLandingClient({
                   bgClass="bg-[#18181B]"
                   textClass="text-amber-300"
                 >
-                  ALL LOCAL BUSINESSES
+                  RESTAURANTS &amp; CAFÉS
                 </TiltedSticker>
               </div>
 
@@ -295,11 +295,13 @@ export function SalesLandingClient({
               </h1>
 
               <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
-                Static QR flyers waste every customer visit. VisitLoop turns each counter, chair,
-                or table scan into an instant Spin-the-Wheel welcome reward, a smart AI concierge,
-                and verified{' '}
+                Fill more dining rooms and morning terraces. VisitLoop combines{' '}
+                <strong>24/7 Table Reservations</strong>, an{' '}
+                <strong>Interactive Dining Floor Plan</strong>,{' '}
+                <strong>Walk-In Waitlists</strong>,{' '}
+                <strong>Table QR Digital Menus</strong>, and{' '}
                 <DoubleUnderline color="#FDE68A" className="font-extrabold text-white">
-                  5-STAR REVIEWS
+                  VIP SPIN LOYALTY
                 </DoubleUnderline>
                 .
               </p>
@@ -338,7 +340,7 @@ export function SalesLandingClient({
                     href="#showcase"
                     className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
                   >
-                    Explore Industry Playbooks
+                    Explore Dining Playbooks
                   </a>
                 </div>
               </div>
@@ -346,11 +348,11 @@ export function SalesLandingClient({
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  1 Business Per Plan
+                  24/7 Table Reservations
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  Counter, Chair or Table QR
+                  Table QR Digital Menus
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
@@ -790,8 +792,8 @@ export function SalesLandingClient({
               </DoubleUnderline>
             </h2>
             <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
-              Start immediately via Stripe Checkout, unlock your 3-step setup wizard, and publish
-              counter, chair, or table QR codes in minutes.
+              Launch via Stripe Checkout, pick your Restaurant or Café floor template, and publish
+              table reservations and QR digital menus in minutes.
             </p>
 
             {/* Billing Interval Pill Toggle + Hand-Drawn Arrow Accent */}
@@ -859,9 +861,9 @@ export function SalesLandingClient({
                 </span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
-                Everything needed for one local business—barbershop, salon, café, restaurant,
-                gym, or clinic—to capture guests, answer questions automatically, and bring VIPs
-                back.
+                Everything needed for one restaurant or café—24/7 table reservations, drag-and-drop
+                dining floor plans, walk-in waitlists, Table QR digital menus, and VIP Spin-the-Wheel
+                loyalty—zero per-cover commissions.
               </p>
 
               {hasRestaurant || hasActiveAccess ? (

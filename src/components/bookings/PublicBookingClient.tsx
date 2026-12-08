@@ -66,39 +66,15 @@ function getSuggestedSeatingOptions(category?: string | null): {
   options: string[];
 } {
   const cat = normalizeBusinessCategory(category);
-  if (cat === 'barber') {
-    return {
-      label: 'Service Preference (Optional)',
-      options: ['Skin Fade + Beard', 'Classic Haircut', 'Hot Towel Shave', 'Master Barber'],
-    };
-  }
-  if (cat === 'salon') {
-    return {
-      label: 'Treatment Preference (Optional)',
-      options: ['Facial Treatment', 'Cut & Blowdry', 'Color & Gloss', 'Manicure / Spa'],
-    };
-  }
-  if (cat === 'gym') {
-    return {
-      label: 'Session Preference (Optional)',
-      options: ['1-on-1 PT Trial', 'Small Group Class', 'Recovery / Sauna', 'Assessment'],
-    };
-  }
   if (cat === 'cafe') {
     return {
-      label: 'Seating Preference (Optional)',
-      options: ['Patio / Terrace', 'Window Counter', 'Quiet Corner', 'Lounge Sofa'],
-    };
-  }
-  if (cat === 'clothing' || cat === 'grocery' || cat === 'other') {
-    return {
-      label: 'Visit Type (Optional)',
-      options: ['Private Consultation', 'VIP Pickup', 'Standard Appointment'],
+      label: 'Seating Area Preference (Optional)',
+      options: ['Outdoor Terrace', 'Window Booth', 'Main Dining Room'],
     };
   }
   return {
-    label: 'Table & Seating Preference (Optional)',
-    options: ['Main Dining Room', 'Terrace / Patio', 'Quiet Corner', 'Bar Counter'],
+    label: 'Seating Area Preference (Optional)',
+    options: ['Main Dining Room', 'Outdoor Terrace', 'Window Booth'],
   };
 }
 
@@ -119,8 +95,6 @@ export function PublicBookingClient({
 }: PublicBookingClientProps) {
   const today = getTodayIsoDate();
   const tomorrow = addDaysIsoDate(1);
-  const cat = normalizeBusinessCategory(restaurant.business_category);
-  const isAppointmentMode = cat === 'barber' || cat === 'salon' || cat === 'gym' || cat === 'clothing';
   const seatingMeta = getSuggestedSeatingOptions(restaurant.business_category);
 
   const clampedInitialParty = Math.min(
@@ -129,9 +103,7 @@ export function PublicBookingClient({
       initialPacing.minPartySize,
       initialPartySize && Number.isFinite(initialPartySize)
         ? initialPartySize
-        : isAppointmentMode
-          ? 1
-          : Math.max(2, initialPacing.minPartySize)
+        : Math.max(2, initialPacing.minPartySize)
     )
   );
 
@@ -647,10 +619,10 @@ export function PublicBookingClient({
                   <label className="mb-1.5 flex items-center justify-between text-xs font-black uppercase tracking-wide text-stone-700">
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-[#EA580C]" />
-                      2. Guests *
+                      2. Number of Guests *
                     </span>
                     <span className="text-[10px] font-semibold text-stone-400">
-                      {initialPacing.minPartySize}–{initialPacing.maxPartySize} guests
+                      {initialPacing.minPartySize}–{initialPacing.maxPartySize} Guests
                     </span>
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -858,7 +830,7 @@ export function PublicBookingClient({
                   type="text"
                   value={serviceOrTable}
                   onChange={(e) => setServiceOrTable(e.target.value)}
-                  placeholder="Or type a table / service preference..."
+                  placeholder="Or type a preferred table or seating area..."
                   className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-medium text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -917,13 +889,13 @@ export function PublicBookingClient({
                 <div>
                   <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-stone-700">
                     <MessageSquareText className="h-3.5 w-3.5 text-stone-400" />
-                    Special Requests / Allergies / Notes
+                    Dietary / Occasion Notes
                   </label>
                   <textarea
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="e.g. Birthday dinner, nut allergy, baby highchair..."
+                    placeholder="e.g. Birthday celebration, food allergy, baby high chair..."
                     className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3.5 py-2 text-sm text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
                   />
                 </div>
