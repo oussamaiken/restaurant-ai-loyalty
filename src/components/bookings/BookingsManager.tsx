@@ -36,14 +36,12 @@ import { PreShiftReportModal } from '@/components/bookings/PreShiftReportModal';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import {
   BOOKING_SOURCE_META,
-  getRestaurantPacingConfig,
-  type RestaurantPacingConfig,
-} from '@/lib/booking-engine';
-import {
   BOOKING_STATUS_META,
   formatBookingShortDate,
+  getRestaurantPacingConfig,
   getSampleBookingsForCategory,
   getTodayIsoDate,
+  type RestaurantPacingConfig,
 } from '@/lib/bookings';
 import type {
   Booking,

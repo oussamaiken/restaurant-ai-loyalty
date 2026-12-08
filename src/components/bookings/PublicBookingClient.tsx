@@ -24,11 +24,13 @@ import { BrushDivider } from '@/components/BrushDivider';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
-import type {
-  RestaurantPacingConfig,
-  SlotAvailabilityItem,
-} from '@/lib/booking-engine';
-import { addDaysIsoDate, formatBookingShortDate, getTodayIsoDate } from '@/lib/bookings';
+import {
+  addDaysIsoDate,
+  formatBookingShortDate,
+  getTodayIsoDate,
+  type RestaurantPacingConfig,
+  type SlotAvailabilityItem,
+} from '@/lib/bookings';
 import { normalizeBusinessCategory } from '@/lib/industryPresets';
 import type { PublicRestaurant } from '@/types/database';
 

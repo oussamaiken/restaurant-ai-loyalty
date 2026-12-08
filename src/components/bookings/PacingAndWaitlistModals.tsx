@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { BellRing, Check, Send, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
-import type { RestaurantPacingConfig } from '@/lib/booking-engine';
-import { formatBookingShortDate } from '@/lib/bookings';
+import {
+  formatBookingShortDate,
+  type RestaurantPacingConfig,
+} from '@/lib/bookings';
 import type { SlotAlert } from '@/types/database';
 
 interface PacingSettingsModalProps {

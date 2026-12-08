@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BOOKING_SOURCE_META } from '@/lib/booking-engine';
+import { BOOKING_SOURCE_META } from '@/lib/bookings';
 import type { Customer, Database, Feedback, QrScan, Reward } from '@/types/database';
 
 export interface DailyChartPoint {
