@@ -4,6 +4,21 @@ export type ChatRole = 'user' | 'assistant' | 'system';
 export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelled' | 'no_show';
 export type TableShape = '2-seat' | '4-seat' | '6-seat' | 'round-vip' | 'station';
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'cleaning';
+export type SlotAlertStatus = 'waiting' | 'notified' | 'booked' | 'cancelled';
+
+export type SlotAlert = {
+  id: string;
+  restaurant_id: string;
+  booking_date: string;
+  time_slot: string;
+  party_size: number;
+  guest_name: string;
+  guest_email: string;
+  guest_phone: string;
+  status: SlotAlertStatus;
+  notified_at: string | null;
+  created_at: string;
+};
 
 export type VenueTable = {
   id: string;
@@ -37,6 +52,9 @@ export type Booking = {
   notes: string;
   is_vip: boolean;
   status: BookingStatus;
+  booking_source?: string;
+  reminder_sent?: boolean;
+  thank_you_sent?: boolean;
   checked_in_at: string | null;
   created_at: string;
   updated_at: string;
@@ -64,6 +82,10 @@ export type Restaurant = {
   sender_name: string;
   twilio_sender_number: string;
   business_category?: string;
+  booking_max_guests_per_slot?: number;
+  booking_min_party_size?: number;
+  booking_max_party_size?: number;
+  booking_auto_assign_table?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -86,6 +108,10 @@ export type PublicRestaurant = Pick<
   | 'brand_primary_color'
   | 'brand_accent_color'
   | 'business_category'
+  | 'booking_max_guests_per_slot'
+  | 'booking_min_party_size'
+  | 'booking_max_party_size'
+  | 'booking_auto_assign_table'
 >;
 
 export type MenuItem = {
@@ -225,6 +251,10 @@ export type Database = {
           sender_name?: string;
           twilio_sender_number?: string;
           business_category?: string;
+          booking_max_guests_per_slot?: number;
+          booking_min_party_size?: number;
+          booking_max_party_size?: number;
+          booking_auto_assign_table?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -250,6 +280,10 @@ export type Database = {
           sender_name: string;
           twilio_sender_number: string;
           business_category: string;
+          booking_max_guests_per_slot: number;
+          booking_min_party_size: number;
+          booking_max_party_size: number;
+          booking_auto_assign_table: boolean;
           created_at: string;
           updated_at: string;
         }>;
@@ -547,6 +581,9 @@ export type Database = {
           notes?: string;
           is_vip?: boolean;
           status?: BookingStatus;
+          booking_source?: string;
+          reminder_sent?: boolean;
+          thank_you_sent?: boolean;
           checked_in_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -566,6 +603,9 @@ export type Database = {
           notes: string;
           is_vip: boolean;
           status: BookingStatus;
+          booking_source: string;
+          reminder_sent: boolean;
+          thank_you_sent: boolean;
           checked_in_at: string | null;
           created_at: string;
           updated_at: string;
@@ -617,6 +657,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'venue_tables_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      slot_alerts: {
+        Row: SlotAlert;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          booking_date: string;
+          time_slot: string;
+          party_size?: number;
+          guest_name: string;
+          guest_email: string;
+          guest_phone?: string;
+          status?: SlotAlertStatus;
+          notified_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          booking_date: string;
+          time_slot: string;
+          party_size: number;
+          guest_name: string;
+          guest_email: string;
+          guest_phone: string;
+          status: SlotAlertStatus;
+          notified_at: string | null;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'slot_alerts_restaurant_id_fkey';
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';

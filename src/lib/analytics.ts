@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { BOOKING_SOURCE_META } from '@/lib/booking-engine';
 import type { Customer, Database, Feedback, QrScan, Reward } from '@/types/database';
 
 export interface DailyChartPoint {
@@ -16,6 +17,11 @@ export interface HourlyScanPoint {
 export interface OfferBreakdownPoint {
   name: string;
   claims: number;
+}
+
+export interface BookingSourcePoint {
+  name: string;
+  value: number;
 }
 
 export interface GuestActivityItem {
@@ -62,6 +68,7 @@ export async function getRestaurantAnalytics(
     { data: customers },
     { data: rewards },
     { data: feedbackList },
+    { data: bookingSourceRows },
   ] = await Promise.all([
     admin
       .from('qr_scans')
@@ -87,6 +94,10 @@ export async function getRestaurantAnalytics(
       .select('*')
       .eq('restaurant_id', restaurantId)
       .order('created_at', { ascending: false }),
+    admin
+      .from('bookings')
+      .select('booking_source, status')
+      .eq('restaurant_id', restaurantId),
   ]);
 
   const customerRows = (customers as Customer[]) ?? [];
@@ -238,6 +249,18 @@ export async function getRestaurantAnalytics(
     (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 
+  // Build Bookings by Source attribution breakdown
+  const sourceCounts = new Map<string, number>();
+  for (const row of (bookingSourceRows as { booking_source?: string; status?: string }[] | null) ?? []) {
+    if (row.status === 'cancelled') continue;
+    const rawKey = row.booking_source?.trim() || 'direct';
+    const displayName = BOOKING_SOURCE_META[rawKey]?.label ?? rawKey;
+    sourceCounts.set(displayName, (sourceCounts.get(displayName) ?? 0) + 1);
+  }
+  const bookingSources: BookingSourcePoint[] = Array.from(sourceCounts.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+
   return {
     metrics: {
       totalScans: totalScans ?? 0,
@@ -253,6 +276,7 @@ export async function getRestaurantAnalytics(
     dailyChart,
     hourlyScans,
     offerBreakdown,
+    bookingSources,
     recentActivity: activityItems.slice(0, 12),
     customers: crmCustomers,
     negativeFeedbackAlerts,

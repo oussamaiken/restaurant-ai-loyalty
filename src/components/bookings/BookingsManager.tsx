@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  BellRing,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -11,6 +12,7 @@ import {
   Copy,
   Crown,
   ExternalLink,
+  FileText,
   Globe,
   LayoutGrid,
   ListFilter,
@@ -19,6 +21,7 @@ import {
   Phone,
   Plus,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   UserCheck,
@@ -28,26 +31,52 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
+import { PacingSettingsModal, WaitlistQueueModal } from '@/components/bookings/PacingAndWaitlistModals';
+import { PreShiftReportModal } from '@/components/bookings/PreShiftReportModal';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
+import {
+  BOOKING_SOURCE_META,
+  getRestaurantPacingConfig,
+  type RestaurantPacingConfig,
+} from '@/lib/booking-engine';
 import {
   BOOKING_STATUS_META,
   formatBookingShortDate,
   getSampleBookingsForCategory,
   getTodayIsoDate,
 } from '@/lib/bookings';
-import type { Booking, BookingStatus, Restaurant, VenueTable } from '@/types/database';
+import type {
+  Booking,
+  BookingStatus,
+  Customer,
+  Restaurant,
+  SlotAlert,
+  VenueTable,
+} from '@/types/database';
 
 type FilterTab = 'today' | 'upcoming' | 'all' | 'seated' | 'completed' | 'no_show';
 
 interface BookingsManagerProps {
   restaurant: Pick<
     Restaurant,
-    'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
+    | 'id'
+    | 'name'
+    | 'slug'
+    | 'business_category'
+    | 'brand_primary_color'
+    | 'brand_accent_color'
+    | 'logo_url'
+    | 'booking_max_guests_per_slot'
+    | 'booking_min_party_size'
+    | 'booking_max_party_size'
+    | 'booking_auto_assign_table'
   >;
   initialBookings: Booking[];
   tableAvailable?: boolean;
   initialVenueTables?: VenueTable[];
   floorTableAvailable?: boolean;
+  initialSlotAlerts?: SlotAlert[];
+  customers?: Pick<Customer, 'full_name' | 'email' | 'phone' | 'birth_month' | 'birth_day'>[];
   appUrl?: string;
   mode: 'admin' | 'staff';
   onBookingsChange?: (bookings: Booking[]) => void;
@@ -69,6 +98,8 @@ export function BookingsManager({
   tableAvailable = true,
   initialVenueTables = [],
   floorTableAvailable = true,
+  initialSlotAlerts = [],
+  customers = [],
   appUrl,
   mode,
   onBookingsChange,
@@ -76,13 +107,20 @@ export function BookingsManager({
 }: BookingsManagerProps) {
   const [viewMode, setViewMode] = useState<'list' | 'floor'>('list');
   const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
+  const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
+  const [pacing, setPacing] = useState<RestaurantPacingConfig>(() =>
+    getRestaurantPacingConfig(restaurant)
+  );
+  const [showPreShiftModal, setShowPreShiftModal] = useState(false);
+  const [showPacingModal, setShowPacingModal] = useState(false);
+  const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [dataSource, setDataSource] = useState<'live' | 'sample'>(
     initialBookings.length > 0 ? 'live' : 'sample'
   );
   const [sampleBookings, setSampleBookings] = useState<Booking[]>(() =>
     getSampleBookingsForCategory(restaurant.id, restaurant.business_category)
   );
-  const [copiedBookingUrl, setCopiedBookingUrl] = useState(false);
+  const [copiedBookingUrl, setCopiedBookingUrl] = useState<string | null>(null);
 
   const shareOrigin = (
     appUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(appUrl)
@@ -91,11 +129,11 @@ export function BookingsManager({
   ).replace(/\/+$/, '');
   const shareableBookingUrl = `${shareOrigin}/book/${restaurant.slug}`;
 
-  async function handleCopyBookingLink() {
+  async function handleCopyChannelLink(channelKey: string, urlToCopy: string) {
     try {
-      await navigator.clipboard.writeText(shareableBookingUrl);
-      setCopiedBookingUrl(true);
-      setTimeout(() => setCopiedBookingUrl(false), 2000);
+      await navigator.clipboard.writeText(urlToCopy);
+      setCopiedBookingUrl(channelKey);
+      setTimeout(() => setCopiedBookingUrl(null), 2000);
     } catch {
       // Clipboard API may be restricted in non-HTTPS contexts
     }
@@ -470,10 +508,10 @@ export function BookingsManager({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleCopyBookingLink()}
+                  onClick={() => void handleCopyChannelLink('direct', shareableBookingUrl)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition whitespace-nowrap"
                 >
-                  {copiedBookingUrl ? (
+                  {copiedBookingUrl === 'direct' ? (
                     <>
                       <Check className="h-3.5 w-3.5" />
                       Copied!
@@ -495,6 +533,43 @@ export function BookingsManager({
                 </Link>
               </div>
             </div>
+          </div>
+
+          {/* Quick Channel Source Links */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 mr-1">
+              Tracked Channel Links:
+            </span>
+            {[
+              { id: 'google-maps', label: 'Google Maps Link', query: '?src=google-maps' },
+              { id: 'instagram', label: 'Instagram Bio Link', query: '?src=instagram' },
+              { id: 'website', label: 'Website Link', query: '?src=website' },
+              { id: 'ads', label: 'Ad Campaign Link', query: '?src=ads' },
+            ].map((ch) => {
+              const isCopied = copiedBookingUrl === ch.id;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() =>
+                    void handleCopyChannelLink(ch.id, `${shareableBookingUrl}${ch.query}`)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-stone-200 hover:border-[#F59E0B] hover:bg-white/10 hover:text-white transition"
+                >
+                  {isCopied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span className="text-emerald-300">Copied {ch.label}!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3 text-[#F59E0B]" />
+                      {ch.label}
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -637,6 +712,37 @@ export function BookingsManager({
             <LayoutGrid className="h-3.5 w-3.5" />
             Floor Plan
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreShiftModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#18181B]/15 bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition"
+          >
+            <FileText className="h-3.5 w-3.5 text-[#EA580C]" />
+            Pre-Shift Report
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowWaitlistModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#92400E] shadow-xs hover:bg-[#F59E0B]/20 transition"
+          >
+            <BellRing className="h-3.5 w-3.5 text-[#EA580C]" />
+            Notify Me Queue ({slotAlerts.filter((a) => a.status === 'waiting').length})
+          </button>
+
+          {mode === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setShowPacingModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 shadow-xs hover:border-[#EA580C] hover:text-[#18181B] transition"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#EA580C]" />
+              Pacing &amp; Rules
+            </button>
+          )}
         </div>
       </div>
 
@@ -819,6 +925,20 @@ export function BookingsManager({
                           <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
                           {statusMeta.label}
                         </span>
+                        {(() => {
+                          const srcKey = booking.booking_source || 'direct';
+                          const srcMeta = BOOKING_SOURCE_META[srcKey] ?? {
+                            label: srcKey,
+                            badgeClass: 'bg-stone-100 text-stone-600 border border-stone-200',
+                          };
+                          return (
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${srcMeta.badgeClass}`}
+                            >
+                              {srcMeta.label}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       {/* Contact & Party / Service */}
@@ -879,15 +999,25 @@ export function BookingsManager({
                     )}
 
                     {booking.status === 'confirmed' && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleStatusUpdate(booking, 'no_show')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        No-Show
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleStatusUpdate(booking, 'no_show')}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          No-Show
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleStatusUpdate(booking, 'cancelled')}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-500 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
+                        >
+                          Cancel
+                        </button>
+                      </>
                     )}
 
                     {mode === 'admin' && (
@@ -1091,6 +1221,41 @@ export function BookingsManager({
             </form>
           </div>
         </div>
+      )}
+
+      {showPreShiftModal && (
+        <PreShiftReportModal
+          restaurant={restaurant}
+          bookings={activeList}
+          customers={customers}
+          onClose={() => setShowPreShiftModal(false)}
+        />
+      )}
+
+      {showPacingModal && mode === 'admin' && (
+        <PacingSettingsModal
+          initialPacing={pacing}
+          onSaved={(nextPacing) => {
+            setPacing(nextPacing);
+            setFeedbackBanner({
+              type: 'success',
+              text: `Updated pacing (${nextPacing.maxGuestsPerSlot} guests/slot, ${nextPacing.minPartySize}–${nextPacing.maxPartySize} party, auto-assign ${nextPacing.autoAssignTable ? 'ON' : 'OFF'}).`,
+            });
+          }}
+          onClose={() => setShowPacingModal(false)}
+        />
+      )}
+
+      {showWaitlistModal && (
+        <WaitlistQueueModal
+          alerts={slotAlerts}
+          restaurantSlug={restaurant.slug}
+          mode={mode}
+          onAlertUpdated={(updated) =>
+            setSlotAlerts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+          }
+          onClose={() => setShowWaitlistModal(false)}
+        />
       )}
     </div>
   );

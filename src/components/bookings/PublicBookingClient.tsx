@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  BellRing,
   CalendarCheck,
   Check,
   CheckCircle2,
@@ -16,21 +17,22 @@ import {
   User,
   Users,
   Utensils,
+  XCircle,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import type {
+  RestaurantPacingConfig,
+  SlotAvailabilityItem,
+} from '@/lib/booking-engine';
 import { addDaysIsoDate, formatBookingShortDate, getTodayIsoDate } from '@/lib/bookings';
 import { normalizeBusinessCategory } from '@/lib/industryPresets';
 import type { PublicRestaurant } from '@/types/database';
 
-interface PublicBookingClientProps {
-  restaurant: PublicRestaurant;
-}
-
-interface ConfirmedBooking {
+interface PublicBookingSummary {
   id: string;
   reference_code: string;
   guest_name: string;
@@ -41,6 +43,18 @@ interface ConfirmedBooking {
   notes: string;
   is_vip: boolean;
   status: string;
+  booking_source?: string;
+}
+
+interface PublicBookingClientProps {
+  restaurant: PublicRestaurant;
+  initialSource?: string;
+  initialDate?: string;
+  initialTime?: string | null;
+  initialPartySize?: number | null;
+  initialPacing?: RestaurantPacingConfig;
+  initialSlots?: SlotAvailabilityItem[];
+  initialManagedBooking?: PublicBookingSummary | null;
 }
 
 const DEFAULT_TIME_SLOTS = ['12:00', '13:30', '17:30', '18:30', '19:30', '20:30', '21:15'];
@@ -86,27 +100,117 @@ function getSuggestedSeatingOptions(category?: string | null): {
   };
 }
 
-export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
+export function PublicBookingClient({
+  restaurant,
+  initialSource = 'direct',
+  initialDate,
+  initialTime,
+  initialPartySize,
+  initialPacing = {
+    maxGuestsPerSlot: 24,
+    minPartySize: 1,
+    maxPartySize: 12,
+    autoAssignTable: true,
+  },
+  initialSlots = [],
+  initialManagedBooking = null,
+}: PublicBookingClientProps) {
   const today = getTodayIsoDate();
   const tomorrow = addDaysIsoDate(1);
   const cat = normalizeBusinessCategory(restaurant.business_category);
   const isAppointmentMode = cat === 'barber' || cat === 'salon' || cat === 'gym' || cat === 'clothing';
   const seatingMeta = getSuggestedSeatingOptions(restaurant.business_category);
 
-  const [bookingDate, setBookingDate] = useState(today);
-  const [bookingTime, setBookingTime] = useState('19:30');
-  const [customTimeMode, setCustomTimeMode] = useState(false);
-  const [partySize, setPartySize] = useState(isAppointmentMode ? 1 : 2);
+  const clampedInitialParty = Math.min(
+    initialPacing.maxPartySize,
+    Math.max(
+      initialPacing.minPartySize,
+      initialPartySize && Number.isFinite(initialPartySize)
+        ? initialPartySize
+        : isAppointmentMode
+          ? 1
+          : Math.max(2, initialPacing.minPartySize)
+    )
+  );
+
+  const [bookingDate, setBookingDate] = useState(initialDate || today);
+  const [bookingTime, setBookingTime] = useState(initialTime || '19:30');
+  const [customTimeMode, setCustomTimeMode] = useState(
+    Boolean(initialTime && !DEFAULT_TIME_SLOTS.includes(initialTime))
+  );
+  const [partySize, setPartySize] = useState(clampedInitialParty);
   const [serviceOrTable, setServiceOrTable] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
 
+  const [slots, setSlots] = useState<SlotAvailabilityItem[]>(initialSlots);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [confirmed, setConfirmed] = useState<ConfirmedBooking | null>(null);
+  const [confirmed, setConfirmed] = useState<PublicBookingSummary | null>(initialManagedBooking);
+  const [cancellingBooking, setCancellingBooking] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  // Notify Me state when a slot is full
+  const [showNotifyForm, setShowNotifyForm] = useState(false);
+  const [notifyName, setNotifyName] = useState('');
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [notifyPhone, setNotifyPhone] = useState('');
+  const [notifySubmitting, setNotifySubmitting] = useState(false);
+  const [notifySuccess, setNotifySuccess] = useState('');
+  const [notifyError, setNotifyError] = useState('');
+
+  // Refresh slot availability whenever date changes
+  useEffect(() => {
+    let ignore = false;
+    async function loadAvailability() {
+      setLoadingSlots(true);
+      try {
+        const res = await fetch(
+          `/api/bookings/availability?restaurantSlug=${encodeURIComponent(
+            restaurant.slug
+          )}&date=${encodeURIComponent(bookingDate)}`
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          slots?: SlotAvailabilityItem[];
+        };
+        if (!ignore && res.ok && Array.isArray(data.slots)) {
+          setSlots(data.slots);
+        }
+      } catch {
+        // Keep previously loaded slots on network hiccup
+      } finally {
+        if (!ignore) setLoadingSlots(false);
+      }
+    }
+    void loadAvailability();
+    return () => {
+      ignore = true;
+    };
+  }, [bookingDate, restaurant.slug]);
+
+  const slotMap = useMemo(() => {
+    const map = new Map<string, SlotAvailabilityItem>();
+    for (const item of slots) {
+      map.set(item.timeSlot, item);
+    }
+    return map;
+  }, [slots]);
+
+  const selectedSlotInfo = slotMap.get(bookingTime);
+  const isSelectedSlotFull = Boolean(
+    selectedSlotInfo && (selectedSlotInfo.isFull || selectedSlotInfo.remainingSeats < partySize)
+  );
+
+  const quickPartyChoices = useMemo(() => {
+    const base = [1, 2, 3, 4, 6].filter(
+      (n) => n >= initialPacing.minPartySize && n <= initialPacing.maxPartySize
+    );
+    return base.length > 0 ? base : [initialPacing.minPartySize];
+  }, [initialPacing.minPartySize, initialPacing.maxPartySize]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -136,15 +240,20 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
           partySize,
           serviceOrTable: serviceOrTable.trim(),
           notes: notes.trim(),
+          bookingSource: initialSource,
         }),
       });
 
       const data = (await res.json().catch(() => ({}))) as {
-        booking?: ConfirmedBooking;
+        booking?: PublicBookingSummary;
+        slotFull?: boolean;
         error?: string;
       };
 
       if (!res.ok || !data.booking) {
+        if (data.slotFull) {
+          setShowNotifyForm(true);
+        }
         setErrorMessage(data.error || 'Could not confirm your reservation. Please try again.');
         return;
       }
@@ -154,6 +263,80 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
       setErrorMessage('Network error submitting reservation. Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleNotifySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setNotifyError('');
+    setNotifySuccess('');
+
+    const cleanName = (notifyName || customerName).trim();
+    const cleanEmail = (notifyEmail || customerEmail).trim();
+    const cleanPhone = (notifyPhone || customerPhone).trim();
+
+    if (!cleanName || !cleanEmail) {
+      setNotifyError('Please enter your name and email address so we can notify you.');
+      return;
+    }
+
+    setNotifySubmitting(true);
+    try {
+      const res = await fetch('/api/bookings/slot-alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          bookingDate,
+          timeSlot: bookingTime,
+          partySize,
+          guestName: cleanName,
+          guestEmail: cleanEmail,
+          guestPhone: cleanPhone,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        alreadySubscribed?: boolean;
+      };
+      if (!res.ok) {
+        setNotifyError(data.error || 'Could not save your alert request.');
+        return;
+      }
+      setNotifySuccess(
+        data.alreadySubscribed
+          ? `You're already on the Notify Me list for ${formatBookingShortDate(bookingDate)} at ${bookingTime}.`
+          : `Alert saved! We will email ${cleanEmail} immediately if ${bookingTime} opens up on ${formatBookingShortDate(bookingDate)}.`
+      );
+      setShowNotifyForm(false);
+    } catch {
+      setNotifyError('Network error saving your alert.');
+    } finally {
+      setNotifySubmitting(false);
+    }
+  }
+
+  async function handleCancelManagedBooking() {
+    if (!confirmed) return;
+    setCancellingBooking(true);
+    try {
+      const res = await fetch('/api/bookings/manage', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: restaurant.slug,
+          ref: confirmed.reference_code,
+          action: 'cancel',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        booking?: PublicBookingSummary;
+      };
+      if (res.ok && data.booking) {
+        setConfirmed(data.booking);
+      }
+    } finally {
+      setCancellingBooking(false);
     }
   }
 
@@ -171,6 +354,7 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
     setConfirmed(null);
     setErrorMessage('');
     setNotes('');
+    setNotifySuccess('');
   }
 
   return (
@@ -217,25 +401,50 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
               <div className="mb-3 flex items-center justify-center gap-2">
                 <BrushBadge
                   variant="eyebrow"
-                  brushClassName="text-emerald-600/15"
+                  brushClassName={
+                    confirmed.status === 'cancelled' ? 'text-red-600/15' : 'text-emerald-600/15'
+                  }
                   className="shrink-0 px-5 py-1.5"
-                  contentClassName="gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] text-emerald-700"
+                  contentClassName={`gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] ${
+                    confirmed.status === 'cancelled' ? 'text-red-700' : 'text-emerald-700'
+                  }`}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  RESERVATION CONFIRMED
+                  {confirmed.status === 'cancelled' ? (
+                    <>
+                      <XCircle className="h-3.5 w-3.5 shrink-0" />
+                      RESERVATION CANCELLED
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      RESERVATION CONFIRMED
+                    </>
+                  )}
                 </BrushBadge>
                 <SparkleDoodleBurst color="#F59E0B" className="h-7 w-7 shrink-0" />
               </div>
 
               <h2 className="font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
-                You&apos;re{' '}
-                <DoubleUnderline color="#EA580C" className="pb-1">
-                  Booked!
-                </DoubleUnderline>
+                {confirmed.status === 'cancelled' ? (
+                  'Booking Cancelled'
+                ) : (
+                  <>
+                    You&apos;re{' '}
+                    <DoubleUnderline color="#EA580C" className="pb-1">
+                      Booked!
+                    </DoubleUnderline>
+                  </>
+                )}
               </h2>
               <p className="mt-2 text-sm text-stone-600">
-                Show your confirmation code at <strong className="text-[#18181B]">{restaurant.name}</strong>{' '}
-                when you arrive.
+                {confirmed.status === 'cancelled'
+                  ? 'This reservation has been cancelled and the spot has been released.'
+                  : (
+                    <>
+                      Show your confirmation code at <strong className="text-[#18181B]">{restaurant.name}</strong>{' '}
+                      when you arrive.
+                    </>
+                    )}
               </p>
             </div>
 
@@ -304,7 +513,7 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
 
                 <div className="rounded-2xl bg-[#FAF8F5] p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                    Party / Guests
+                    Party &amp; Assigned Table
                   </p>
                   <p className="mt-1 text-sm font-bold text-[#18181B]">
                     {confirmed.party_size} {confirmed.party_size === 1 ? 'Guest' : 'Guests'}
@@ -322,7 +531,7 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 border-t border-stone-200 bg-[#FAF8F5] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-stone-200 bg-[#FAF8F5] px-6 py-4">
                 <Link
                   href={`/r/${restaurant.slug}`}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-5 py-3 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
@@ -330,13 +539,25 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                   <Sparkles className="h-4 w-4" />
                   View Menu &amp; Spin Rewards
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="rounded-xl border border-stone-300 bg-white px-4 py-3 text-xs font-bold text-stone-700 hover:bg-stone-100 transition"
-                >
-                  Book Another Time
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {confirmed.status === 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={cancellingBooking}
+                      onClick={() => void handleCancelManagedBooking()}
+                      className="rounded-xl border border-red-200 bg-white px-4 py-3 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 transition"
+                    >
+                      {cancellingBooking ? 'Cancelling...' : 'Cancel Booking'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="rounded-xl border border-stone-300 bg-white px-4 py-3 text-xs font-bold text-stone-700 hover:bg-stone-100 transition"
+                  >
+                    Book Another Time
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -368,6 +589,12 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                 seconds — instant confirmation code, zero booking fees.
               </p>
             </div>
+
+            {notifySuccess && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                {notifySuccess}
+              </div>
+            )}
 
             {/* Mobile-First Reservation Form */}
             <form
@@ -415,12 +642,17 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-stone-700">
-                    <Users className="h-3.5 w-3.5 text-[#EA580C]" />
-                    <span>2. Guests / Party Size *</span>
+                  <label className="mb-1.5 flex items-center justify-between text-xs font-black uppercase tracking-wide text-stone-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-[#EA580C]" />
+                      2. Guests *
+                    </span>
+                    <span className="text-[10px] font-semibold text-stone-400">
+                      {initialPacing.minPartySize}–{initialPacing.maxPartySize} guests
+                    </span>
                   </label>
                   <div className="flex items-center gap-1.5">
-                    {[1, 2, 3, 4, 6].map((num) => (
+                    {quickPartyChoices.map((num) => (
                       <button
                         key={num}
                         type="button"
@@ -436,11 +668,21 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                     ))}
                     <input
                       type="number"
-                      min={1}
-                      max={50}
+                      min={initialPacing.minPartySize}
+                      max={initialPacing.maxPartySize}
                       value={partySize}
                       aria-label="Custom party size"
-                      onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) =>
+                        setPartySize(
+                          Math.min(
+                            initialPacing.maxPartySize,
+                            Math.max(
+                              initialPacing.minPartySize,
+                              Number(e.target.value) || initialPacing.minPartySize
+                            )
+                          )
+                        )
+                      }
                       className="w-16 rounded-xl border border-stone-300 bg-[#FAF8F5] px-2 py-2.5 text-center text-sm font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -453,6 +695,9 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                   <label className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-stone-700">
                     <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
                     <span>3. Pick a Time Slot *</span>
+                    {loadingSlots && (
+                      <span className="text-[10px] font-medium text-stone-400">(checking...)</span>
+                    )}
                   </label>
                   <button
                     type="button"
@@ -468,31 +713,121 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                     type="time"
                     required
                     value={bookingTime}
-                    onChange={(e) => setBookingTime(e.target.value)}
+                    onChange={(e) => {
+                      setBookingTime(e.target.value);
+                      setShowNotifyForm(false);
+                    }}
                     className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
                   />
                 ) : (
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {DEFAULT_TIME_SLOTS.map((slot) => {
                       const active = bookingTime === slot;
+                      const info = slotMap.get(slot);
+                      const isFull = Boolean(info && (info.isFull || info.remainingSeats < partySize));
+
                       return (
                         <button
                           key={slot}
                           type="button"
-                          onClick={() => setBookingTime(slot)}
-                          className={`rounded-xl border py-2.5 font-mono text-xs font-black transition ${
+                          onClick={() => {
+                            setBookingTime(slot);
+                            setShowNotifyForm(isFull);
+                          }}
+                          className={`relative rounded-xl border py-2.5 font-mono text-xs font-black transition ${
                             active
-                              ? 'border-[#18181B] bg-[#18181B] text-[#F59E0B] shadow-xs'
-                              : 'border-stone-200 bg-[#FAF8F5] text-stone-700 hover:border-[#EA580C]/40 hover:text-[#18181B]'
+                              ? isFull
+                                ? 'border-[#18181B] bg-[#18181B] text-amber-300 shadow-xs'
+                                : 'border-[#18181B] bg-[#18181B] text-[#F59E0B] shadow-xs'
+                              : isFull
+                                ? 'border-amber-300 bg-amber-50/70 text-stone-600 hover:border-[#EA580C]'
+                                : 'border-stone-200 bg-[#FAF8F5] text-stone-700 hover:border-[#EA580C]/40 hover:text-[#18181B]'
                           }`}
                         >
-                          {slot}
+                          <span className="block">{slot}</span>
+                          {isFull ? (
+                            <span className="block font-sans text-[9px] font-extrabold uppercase tracking-wider text-[#EA580C]">
+                              Full
+                            </span>
+                          ) : info && info.remainingSeats <= 4 ? (
+                            <span className="block font-sans text-[9px] font-bold text-amber-600">
+                              {info.remainingSeats} left
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
+
+              {/* Slot Full — "Notify Me If It Opens" Callout */}
+              {isSelectedSlotFull && (
+                <div className="rounded-2xl border-2 border-[#F59E0B] bg-[#F59E0B]/10 p-4 space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#92400E]">
+                        <BellRing className="h-4 w-4 text-[#EA580C]" />
+                        {bookingTime} Has Zero Remaining Capacity
+                      </p>
+                      <p className="mt-0.5 text-xs text-stone-700">
+                        Join the instant waitlist to get an automatic email the moment another guest cancels.
+                      </p>
+                    </div>
+                    {!showNotifyForm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNotifyForm(true)}
+                        className="shrink-0 rounded-xl bg-[#18181B] px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 transition"
+                      >
+                        Slot Full — Notify Me If It Opens
+                      </button>
+                    )}
+                  </div>
+
+                  {showNotifyForm && (
+                    <div className="space-y-2.5 border-t border-[#F59E0B]/30 pt-3">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={notifyName || customerName}
+                          onChange={(e) => setNotifyName(e.target.value)}
+                          placeholder="Your Name *"
+                          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                        />
+                        <input
+                          type="email"
+                          value={notifyEmail || customerEmail}
+                          onChange={(e) => setNotifyEmail(e.target.value)}
+                          placeholder="Email for Instant Alert *"
+                          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                        />
+                      </div>
+                      <input
+                        type="tel"
+                        value={notifyPhone || customerPhone}
+                        onChange={(e) => setNotifyPhone(e.target.value)}
+                        placeholder="Phone (Optional)"
+                        className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                      />
+                      {notifyError && (
+                        <p className="text-xs font-semibold text-red-700">{notifyError}</p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={notifySubmitting}
+                        onClick={(e) => void handleNotifySubmit(e)}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#18181B] py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50 transition"
+                      >
+                        <BellRing className="h-3.5 w-3.5" />
+                        {notifySubmitting
+                          ? 'Saving Alert...'
+                          : `Notify Me If ${bookingTime} Opens`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Step 3: Seating / Service Preference */}
               <div>
@@ -565,7 +900,7 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
                   <div>
                     <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-stone-700">
                       <Mail className="h-3.5 w-3.5 text-stone-400" />
-                      Email (VIP Recognition)
+                      Email (Confirmation &amp; VIP)
                     </label>
                     <input
                       type="email"
@@ -600,10 +935,14 @@ export function PublicBookingClient({ restaurant }: PublicBookingClientProps) {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || isSelectedSlotFull}
                 className="w-full rounded-2xl bg-[#EA580C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
               >
-                {submitting ? 'Confirming Reservation...' : 'Confirm Booking'}
+                {submitting
+                  ? 'Confirming Reservation...'
+                  : isSelectedSlotFull
+                    ? 'Slot Full — Pick Another Time or Join Notify Me'
+                    : 'Confirm Booking'}
               </button>
             </form>
           </div>

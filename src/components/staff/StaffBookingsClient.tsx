@@ -9,7 +9,7 @@ import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccen
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
-import type { Booking, Restaurant, VenueTable } from '@/types/database';
+import type { Booking, Restaurant, SlotAlert, VenueTable } from '@/types/database';
 
 type StaffBookingRestaurant = Pick<
   Restaurant,
@@ -23,6 +23,7 @@ interface StaffBookingsClientProps {
   initialTableAvailable: boolean;
   initialVenueTables?: VenueTable[];
   initialFloorTableAvailable?: boolean;
+  initialSlotAlerts?: SlotAlert[];
 }
 
 export function StaffBookingsClient({
@@ -32,6 +33,7 @@ export function StaffBookingsClient({
   initialTableAvailable,
   initialVenueTables = [],
   initialFloorTableAvailable = true,
+  initialSlotAlerts = [],
 }: StaffBookingsClientProps) {
   const [restaurant, setRestaurant] = useState<StaffBookingRestaurant | null>(initialRestaurant);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
@@ -39,6 +41,7 @@ export function StaffBookingsClient({
   const [tableAvailable, setTableAvailable] = useState(initialTableAvailable);
   const [venueTables, setVenueTables] = useState<VenueTable[]>(initialVenueTables);
   const [floorTableAvailable, setFloorTableAvailable] = useState(initialFloorTableAvailable);
+  const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
 
   const [slugInput, setSlugInput] = useState(initialRestaurant?.slug ?? '');
   const [pin, setPin] = useState('');
@@ -72,9 +75,10 @@ export function StaffBookingsClient({
         return;
       }
 
-      const [bookingsRes, floorRes] = await Promise.all([
+      const [bookingsRes, floorRes, alertsRes] = await Promise.all([
         fetch(`/api/staff/bookings?restaurantSlug=${encodeURIComponent(targetSlug)}`),
         fetch(`/api/staff/floor-plan?restaurantSlug=${encodeURIComponent(targetSlug)}`),
+        fetch(`/api/staff/slot-alerts?restaurantSlug=${encodeURIComponent(targetSlug)}`),
       ]);
       const bookingsData = (await bookingsRes.json().catch(() => ({}))) as {
         restaurant?: StaffBookingRestaurant;
@@ -85,6 +89,9 @@ export function StaffBookingsClient({
       const floorData = (await floorRes.json().catch(() => ({}))) as {
         tables?: VenueTable[];
         floorTableAvailable?: boolean;
+      };
+      const alertsData = (await alertsRes.json().catch(() => ({}))) as {
+        alerts?: SlotAlert[];
       };
 
       if (!bookingsRes.ok) {
@@ -101,6 +108,9 @@ export function StaffBookingsClient({
       if (floorRes.ok && floorData.tables) {
         setVenueTables(floorData.tables);
         setFloorTableAvailable(floorData.floorTableAvailable ?? true);
+      }
+      if (alertsRes.ok && alertsData.alerts) {
+        setSlotAlerts(alertsData.alerts);
       }
       setAuthenticated(true);
       setPin('');
@@ -301,6 +311,7 @@ export function StaffBookingsClient({
             tableAvailable={tableAvailable}
             initialVenueTables={venueTables}
             floorTableAvailable={floorTableAvailable}
+            initialSlotAlerts={slotAlerts}
             mode="staff"
           />
         )}

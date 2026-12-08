@@ -1,8 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import {
+  computeSlotAvailability,
+  DEFAULT_BOOKING_TIME_SLOTS,
+  getRestaurantPacingConfig,
+  normalizeBookingSource,
+} from '@/lib/booking-engine';
+import { getTodayIsoDate } from '@/lib/bookings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PublicBookingClient } from '@/components/bookings/PublicBookingClient';
-import type { PublicRestaurant } from '@/types/database';
+import type { Booking, PublicRestaurant } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,10 +38,19 @@ export async function generateMetadata({
 
 export default async function PublicRestaurantBookingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ restaurantSlug: string }>;
+  searchParams: Promise<{
+    src?: string;
+    date?: string;
+    time?: string;
+    party?: string;
+    ref?: string;
+  }>;
 }) {
   const { restaurantSlug } = await params;
+  const query = await searchParams;
   const supabase = createAdminClient();
 
   const { data: restaurant } = await supabase
@@ -47,5 +63,71 @@ export default async function PublicRestaurantBookingPage({
     notFound();
   }
 
-  return <PublicBookingClient restaurant={restaurant} />;
+  const today = getTodayIsoDate();
+  const initialDate =
+    query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date) && query.date >= today
+      ? query.date
+      : today;
+  const pacing = getRestaurantPacingConfig(restaurant);
+
+  const { data: initialDayBookings } = await supabase
+    .from('bookings')
+    .select('booking_date, time_slot, party_size, status')
+    .eq('restaurant_id', restaurant.id)
+    .eq('booking_date', initialDate);
+
+  const initialSlots = computeSlotAvailability({
+    bookings:
+      (initialDayBookings as Pick<
+        Booking,
+        'booking_date' | 'time_slot' | 'party_size' | 'status'
+      >[]) ?? [],
+    bookingDate: initialDate,
+    timeSlots: [...DEFAULT_BOOKING_TIME_SLOTS],
+    maxGuestsPerSlot: pacing.maxGuestsPerSlot,
+  });
+
+  // Load existing reservation if ?ref=VL-XXXX came from confirmation/reminder email
+  type ManagedBookingSummary = Pick<
+    Booking,
+    | 'id'
+    | 'reference_code'
+    | 'guest_name'
+    | 'booking_date'
+    | 'time_slot'
+    | 'party_size'
+    | 'service_or_table'
+    | 'notes'
+    | 'is_vip'
+    | 'status'
+  >;
+  let initialManagedBooking: ManagedBookingSummary | null = null;
+
+  if (query.ref?.trim()) {
+    const { data: managed } = await supabase
+      .from('bookings')
+      .select(
+        'id, reference_code, guest_name, booking_date, time_slot, party_size, service_or_table, notes, is_vip, status'
+      )
+      .eq('restaurant_id', restaurant.id)
+      .eq('reference_code', query.ref.trim().toUpperCase())
+      .maybeSingle<ManagedBookingSummary>();
+
+    if (managed) {
+      initialManagedBooking = managed;
+    }
+  }
+
+  return (
+    <PublicBookingClient
+      restaurant={restaurant}
+      initialSource={normalizeBookingSource(query.src)}
+      initialDate={initialDate}
+      initialTime={query.time?.trim() || null}
+      initialPartySize={query.party ? Number(query.party) : null}
+      initialPacing={pacing}
+      initialSlots={initialSlots}
+      initialManagedBooking={initialManagedBooking}
+    />
+  );
 }

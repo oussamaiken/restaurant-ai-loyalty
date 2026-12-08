@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { fetchRestaurantSlotAlerts } from '@/lib/booking-engine';
 import { fetchRestaurantBookings, fetchRestaurantVenueTables } from '@/lib/bookings';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { StaffBookingsClient } from '@/components/staff/StaffBookingsClient';
-import type { Booking, Restaurant, VenueTable } from '@/types/database';
+import type { Booking, Restaurant, SlotAlert, VenueTable } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,20 +79,23 @@ export default async function StaffBookingsPage({
   let initialTableAvailable = true;
   let initialVenueTables: VenueTable[] = [];
   let initialFloorTableAvailable = true;
+  let initialSlotAlerts: SlotAlert[] = [];
 
   if (restaurant) {
     const token = cookieStore.get(getStaffCookieName(restaurant.slug))?.value;
     initialAuthenticated = verifyStaffSession(token, restaurant.id);
 
     if (initialAuthenticated) {
-      const [bookingsRes, floorRes] = await Promise.all([
+      const [bookingsRes, floorRes, alertsRes] = await Promise.all([
         fetchRestaurantBookings(admin, restaurant.id),
         fetchRestaurantVenueTables(admin, restaurant.id),
+        fetchRestaurantSlotAlerts(admin, restaurant.id),
       ]);
       initialBookings = bookingsRes.bookings;
       initialTableAvailable = bookingsRes.tableAvailable;
       initialVenueTables = floorRes.tables;
       initialFloorTableAvailable = floorRes.floorTableAvailable;
+      initialSlotAlerts = alertsRes.alerts;
     }
   }
 
@@ -115,6 +119,7 @@ export default async function StaffBookingsPage({
       initialTableAvailable={initialTableAvailable}
       initialVenueTables={initialVenueTables}
       initialFloorTableAvailable={initialFloorTableAvailable}
+      initialSlotAlerts={initialSlotAlerts}
     />
   );
 }

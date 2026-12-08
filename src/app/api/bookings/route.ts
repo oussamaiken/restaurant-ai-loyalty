@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  computeSlotAvailability,
+  findSmallestAvailableTableForBooking,
+  getRestaurantPacingConfig,
+  normalizeBookingSource,
+} from '@/lib/booking-engine';
 import { generateBookingRefCode, getTodayIsoDate } from '@/lib/bookings';
-import type { Booking } from '@/types/database';
+import { sendBookingConfirmationEmail } from '@/lib/emailService';
+import { env } from '@/lib/env';
+import { createAdminClient } from '@/lib/supabase/admin';
+import type { Booking, Restaurant } from '@/types/database';
 
 const publicCreateBookingSchema = z
   .object({
@@ -24,6 +32,7 @@ const publicCreateBookingSchema = z
     partySize: z.coerce.number().int().min(1).max(50).default(2),
     serviceOrTable: z.string().trim().max(120).optional().default(''),
     notes: z.string().trim().max(500).optional().default(''),
+    bookingSource: z.string().trim().max(60).optional().default('direct'),
   })
   .refine((data) => Boolean(data.customerPhone || data.customerEmail), {
     message: 'Please provide a phone number or email address for confirmation.',
@@ -58,12 +67,54 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: restaurant } = await admin
     .from('restaurants')
-    .select('id, name, slug')
+    .select('*')
     .eq('slug', input.restaurantSlug)
-    .maybeSingle<{ id: string; name: string; slug: string }>();
+    .maybeSingle<Restaurant>();
 
   if (!restaurant) {
     return NextResponse.json({ error: 'Business not found' }, { status: 404 });
+  }
+
+  const pacing = getRestaurantPacingConfig(restaurant);
+  if (input.partySize < pacing.minPartySize || input.partySize > pacing.maxPartySize) {
+    return NextResponse.json(
+      {
+        error: `Online bookings support ${pacing.minPartySize} to ${pacing.maxPartySize} guests. Please contact ${restaurant.name} for larger groups.`,
+      },
+      { status: 400 }
+    );
+  }
+
+  // Enforce max guests per interval pacing capacity
+  const { data: sameDayBookings } = await admin
+    .from('bookings')
+    .select('booking_date, time_slot, party_size, status')
+    .eq('restaurant_id', restaurant.id)
+    .eq('booking_date', bookingDate);
+
+  const [slotStatus] = computeSlotAvailability({
+    bookings:
+      (sameDayBookings as Pick<
+        Booking,
+        'booking_date' | 'time_slot' | 'party_size' | 'status'
+      >[]) ?? [],
+    bookingDate,
+    timeSlots: [input.bookingTime],
+    maxGuestsPerSlot: pacing.maxGuestsPerSlot,
+  }).filter((s) => s.timeSlot === input.bookingTime);
+
+  if (slotStatus && slotStatus.remainingSeats < input.partySize) {
+    return NextResponse.json(
+      {
+        error:
+          slotStatus.remainingSeats <= 0
+            ? `${input.bookingTime} is currently full. Use "Notify Me" to get alerted if a spot opens.`
+            : `Only ${slotStatus.remainingSeats} seat${slotStatus.remainingSeats === 1 ? '' : 's'} left at ${input.bookingTime}.`,
+        slotFull: true,
+        remainingSeats: slotStatus.remainingSeats,
+      },
+      { status: 409 }
+    );
   }
 
   const normalizedEmail = input.customerEmail.toLowerCase();
@@ -123,6 +174,25 @@ export async function POST(request: NextRequest) {
     if ((count ?? 0) >= 1) isVip = true;
   }
 
+  // Smart Auto-Assign smallest matching floor table when enabled
+  const matchedTable = pacing.autoAssignTable
+    ? await findSmallestAvailableTableForBooking({
+        admin,
+        restaurantId: restaurant.id,
+        bookingDate,
+        timeSlot: input.bookingTime,
+        partySize: input.partySize,
+      })
+    : null;
+
+  const resolvedServiceOrTable = matchedTable
+    ? input.serviceOrTable
+      ? `${matchedTable.label} · ${input.serviceOrTable}`
+      : matchedTable.label
+    : input.serviceOrTable;
+
+  const bookingSource = normalizeBookingSource(input.bookingSource);
+
   const { data: booking, error } = await admin
     .from('bookings')
     .insert({
@@ -135,10 +205,11 @@ export async function POST(request: NextRequest) {
       booking_date: bookingDate,
       time_slot: input.bookingTime,
       party_size: input.partySize,
-      service_or_table: input.serviceOrTable,
+      service_or_table: resolvedServiceOrTable,
       notes: input.notes,
       is_vip: isVip,
       status: 'confirmed',
+      booking_source: bookingSource,
       checked_in_at: null,
     })
     .select('*')
@@ -156,9 +227,44 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (matchedTable && bookingDate === minAllowedDate) {
+    await admin
+      .from('venue_tables')
+      .update({
+        status: 'reserved',
+        booking_id: booking.id,
+        active_guest_name: booking.guest_name,
+        reserved_time: booking.time_slot,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', matchedTable.id)
+      .eq('restaurant_id', restaurant.id);
+  }
+
+  if (normalizedEmail) {
+    await admin
+      .from('slot_alerts')
+      .update({ status: 'booked' })
+      .eq('restaurant_id', restaurant.id)
+      .eq('booking_date', bookingDate)
+      .eq('time_slot', input.bookingTime)
+      .eq('guest_email', normalizedEmail)
+      .in('status', ['waiting', 'notified']);
+  }
+
+  const origin = request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com';
+  const emailResult = await sendBookingConfirmationEmail({
+    restaurant,
+    booking,
+    manageUrl: `${origin}/book/${restaurant.slug}?ref=${encodeURIComponent(booking.reference_code)}`,
+    menuUrl: `${origin}/r/${restaurant.slug}`,
+  });
+
   return NextResponse.json(
     {
       restaurantName: restaurant.name,
+      emailSent: emailResult.sent,
+      autoAssignedTable: matchedTable?.label ?? null,
       booking: {
         id: booking.id,
         reference_code: booking.reference_code,
@@ -170,6 +276,7 @@ export async function POST(request: NextRequest) {
         notes: booking.notes,
         is_vip: booking.is_vip,
         status: booking.status,
+        booking_source: booking.booking_source ?? bookingSource,
       },
     },
     { status: 201 }

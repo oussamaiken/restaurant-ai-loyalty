@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { getRestaurantAnalytics } from '@/lib/analytics';
+import { fetchRestaurantSlotAlerts } from '@/lib/booking-engine';
 import { fetchRestaurantBookings, fetchRestaurantVenueTables } from '@/lib/bookings';
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { MenuItem } from '@/types/database';
@@ -44,7 +45,7 @@ export default async function AdminPage() {
   const admin = createAdminClient();
   const restaurantId = ctx.restaurant.id;
 
-  const [{ data: menuItems }, wheelPrizes, analytics, bookingsResult, floorResult] =
+  const [{ data: menuItems }, wheelPrizes, analytics, bookingsResult, floorResult, alertsResult] =
     await Promise.all([
       admin
         .from('menu_items')
@@ -56,6 +57,7 @@ export default async function AdminPage() {
       getRestaurantAnalytics(admin, restaurantId),
       fetchRestaurantBookings(admin, restaurantId),
       fetchRestaurantVenueTables(admin, restaurantId),
+      fetchRestaurantSlotAlerts(admin, restaurantId),
     ]);
 
   return (
@@ -68,6 +70,7 @@ export default async function AdminPage() {
       initialDailyChart={analytics.dailyChart}
       initialHourlyScans={analytics.hourlyScans}
       initialOfferBreakdown={analytics.offerBreakdown}
+      initialBookingSources={analytics.bookingSources}
       initialRecentActivity={analytics.recentActivity}
       initialCustomers={analytics.customers}
       initialNegativeAlerts={analytics.negativeFeedbackAlerts}
@@ -75,6 +78,7 @@ export default async function AdminPage() {
       bookingsTableAvailable={bookingsResult.tableAvailable}
       initialVenueTables={floorResult.tables}
       floorTableAvailable={floorResult.floorTableAvailable}
+      initialSlotAlerts={alertsResult.alerts}
       appUrl={env.appUrl()}
       suggestedNetworkUrl={getLanNetworkUrl()}
       isSuperAdmin={ctx.isSuperAdmin}

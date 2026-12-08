@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/client';
 import {
   AnalyticsOverview,
   type AnalyticsMetrics,
+  type BookingSourcePoint,
   type DailyChartPoint,
   type GuestActivityItem,
   type HourlyScanPoint,
@@ -32,7 +33,7 @@ import { SettingsForm } from './SettingsForm';
 import { WheelManager } from './WheelManager';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import type { Booking, MenuItem, Restaurant, VenueTable, WheelPrize } from '@/types/database';
+import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
 type AdminTab = 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
 
@@ -45,6 +46,7 @@ interface AdminDashboardClientProps {
   initialDailyChart: DailyChartPoint[];
   initialHourlyScans?: HourlyScanPoint[];
   initialOfferBreakdown?: OfferBreakdownPoint[];
+  initialBookingSources?: BookingSourcePoint[];
   initialRecentActivity: GuestActivityItem[];
   initialCustomers: CrmCustomerRow[];
   initialNegativeAlerts: NegativeFeedbackAlert[];
@@ -52,6 +54,7 @@ interface AdminDashboardClientProps {
   bookingsTableAvailable?: boolean;
   initialVenueTables?: VenueTable[];
   floorTableAvailable?: boolean;
+  initialSlotAlerts?: SlotAlert[];
   appUrl: string;
   suggestedNetworkUrl?: string | null;
   isSuperAdmin?: boolean;
@@ -68,6 +71,7 @@ export function AdminDashboardClient({
   initialDailyChart,
   initialHourlyScans = [],
   initialOfferBreakdown = [],
+  initialBookingSources = [],
   initialRecentActivity,
   initialCustomers,
   initialNegativeAlerts,
@@ -75,6 +79,7 @@ export function AdminDashboardClient({
   bookingsTableAvailable = true,
   initialVenueTables = [],
   floorTableAvailable = true,
+  initialSlotAlerts = [],
   appUrl,
   suggestedNetworkUrl,
   isSuperAdmin = false,
@@ -279,6 +284,7 @@ export function AdminDashboardClient({
             dailyChart={initialDailyChart}
             hourlyScans={initialHourlyScans}
             offerBreakdown={initialOfferBreakdown}
+            bookingSources={initialBookingSources}
             recentActivity={initialRecentActivity}
             negativeAlerts={negativeAlerts}
             onSwitchTab={setActiveTab}
@@ -291,6 +297,8 @@ export function AdminDashboardClient({
             tableAvailable={bookingsTableAvailable}
             initialVenueTables={initialVenueTables}
             floorTableAvailable={floorTableAvailable}
+            initialSlotAlerts={initialSlotAlerts}
+            customers={customers}
             appUrl={appUrl}
             mode="admin"
             onBookingsChange={setBookings}

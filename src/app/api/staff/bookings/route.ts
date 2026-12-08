@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  releaseTableForBooking,
+  triggerSlotAlertsForFreedSlot,
+} from '@/lib/booking-engine';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { fetchRestaurantBookings, generateBookingRefCode, getTodayIsoDate } from '@/lib/bookings';
-import type { Booking, Database } from '@/types/database';
+import { sendPostVisitThankYouEmail } from '@/lib/emailService';
+import { env } from '@/lib/env';
+import type { Booking, Database, Restaurant } from '@/types/database';
 
 const staffCreateBookingSchema = z.object({
   restaurantSlug: z.string().min(1).max(120),
@@ -132,6 +138,13 @@ export async function PATCH(request: NextRequest) {
   const auth = await authorizeStaff(request, parsed.data.restaurantSlug);
   if ('error' in auth) return auth.error;
 
+  const { data: previous } = await auth.supabase
+    .from('bookings')
+    .select('status, thank_you_sent')
+    .eq('id', parsed.data.id)
+    .eq('restaurant_id', auth.restaurant.id)
+    .maybeSingle<{ status: string; thank_you_sent?: boolean }>();
+
   const payload: Database['public']['Tables']['bookings']['Update'] = {
     status: parsed.data.status,
     updated_at: new Date().toISOString(),
@@ -150,6 +163,44 @@ export async function PATCH(request: NextRequest) {
 
   if (error || !booking) {
     return NextResponse.json({ error: 'Failed to update booking status' }, { status: 500 });
+  }
+
+  const fullRest = auth.restaurant as Restaurant;
+  const origin = request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com';
+
+  if (
+    (parsed.data.status === 'cancelled' || parsed.data.status === 'no_show') &&
+    previous?.status !== parsed.data.status
+  ) {
+    await releaseTableForBooking({
+      admin: auth.supabase,
+      restaurantId: auth.restaurant.id,
+      bookingId: booking.id,
+    });
+    await triggerSlotAlertsForFreedSlot({
+      admin: auth.supabase,
+      restaurant: fullRest,
+      bookingDate: booking.booking_date,
+      timeSlot: booking.time_slot,
+      baseUrl: origin,
+    });
+  } else if (
+    parsed.data.status === 'completed' &&
+    booking.guest_email &&
+    !previous?.thank_you_sent
+  ) {
+    const emailRes = await sendPostVisitThankYouEmail({
+      restaurant: fullRest,
+      booking,
+      rewardsUrl: `${origin}/r/${fullRest.slug}`,
+      reviewUrl: fullRest.google_review_url || undefined,
+    });
+    if (emailRes.sent) {
+      await auth.supabase
+        .from('bookings')
+        .update({ thank_you_sent: true })
+        .eq('id', booking.id);
+    }
   }
 
   return NextResponse.json({ booking });

@@ -30,6 +30,7 @@ import {
 import { formatDateTimeUtc } from '@/lib/date';
 import type {
   AnalyticsMetrics,
+  BookingSourcePoint,
   DailyChartPoint,
   GuestActivityItem,
   HourlyScanPoint,
@@ -40,6 +41,7 @@ import type { Restaurant } from '@/types/database';
 
 export type {
   AnalyticsMetrics,
+  BookingSourcePoint,
   DailyChartPoint,
   GuestActivityItem,
   HourlyScanPoint,
@@ -74,6 +76,13 @@ const SAMPLE_OFFERS: OfferBreakdownPoint[] = [
   { name: 'Free Drink / Add-On', claims: 92 },
   { name: 'VIP Birthday Gift', claims: 58 },
   { name: 'Express Upgrade', claims: 38 },
+];
+
+const SAMPLE_BOOKING_SOURCES: BookingSourcePoint[] = [
+  { name: 'Google Maps', value: 44 },
+  { name: 'Instagram', value: 28 },
+  { name: 'Website', value: 19 },
+  { name: 'QR Stand', value: 14 },
 ];
 
 const SAMPLE_HOURLY_SCANS: HourlyScanPoint[] = [
@@ -131,9 +140,10 @@ interface AnalyticsOverviewProps {
   dailyChart: DailyChartPoint[];
   hourlyScans?: HourlyScanPoint[];
   offerBreakdown?: OfferBreakdownPoint[];
+  bookingSources?: BookingSourcePoint[];
   recentActivity: GuestActivityItem[];
   negativeAlerts: NegativeFeedbackAlert[];
-  onSwitchTab: (tab: 'overview' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings') => void;
+  onSwitchTab: (tab: 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings') => void;
 }
 
 export function AnalyticsOverview({
@@ -142,6 +152,7 @@ export function AnalyticsOverview({
   dailyChart,
   hourlyScans = [],
   offerBreakdown = [],
+  bookingSources = [],
   recentActivity,
   negativeAlerts,
   onSwitchTab,
@@ -179,6 +190,12 @@ export function AnalyticsOverview({
     : hourlyScans.length > 0
       ? hourlyScans
       : SAMPLE_HOURLY_SCANS.map((h) => ({ ...h, 'QR Scans': 0 }));
+
+  const bookingSourceData = isSample
+    ? SAMPLE_BOOKING_SOURCES
+    : bookingSources.length > 0
+      ? bookingSources
+      : [{ name: 'No tracked bookings yet', value: 0 }];
 
   const cards = [
     {
@@ -641,6 +658,44 @@ export function AnalyticsOverview({
           </div>
         </section>
       </div>
+
+      {/* Bookings by Channel Source Breakdown */}
+      <section className="rounded-3xl border border-[#18181B]/10 bg-white p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <BrushBadge
+              variant="tag"
+              brushClassName="text-[#EA580C]/15"
+              className="px-4 py-1"
+              contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+            >
+              Channel Attribution
+            </BrushBadge>
+            <h3 className="text-base font-black text-[#18181B]">Bookings by Source</h3>
+            <p className="text-xs text-stone-500">
+              Reservations attributed via Google Maps, Instagram bio, Website, and QR stands
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onSwitchTab('bookings')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+          >
+            Open Bookings &amp; Links
+            <ExternalLink className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-[#18181B]/10 bg-[#FAF8F5] p-4">
+          <BarList
+            data={bookingSourceData}
+            color="amber"
+            showAnimation={true}
+            valueFormatter={(v: number) => `${v} bookings`}
+          />
+        </div>
+      </section>
 
       {/* Negative Feedback Alert Banner */}
       {negativeAlerts.length > 0 && (

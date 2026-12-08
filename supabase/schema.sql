@@ -479,6 +479,45 @@ CREATE POLICY "owners_manage_venue_tables"
   );
 
 -- ------------------------------------------------------------------------------
+-- SLOT AVAILABILITY ALERTS ("NOTIFY ME" WAITLIST)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.slot_alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  booking_date DATE NOT NULL,
+  time_slot TEXT NOT NULL,
+  party_size INTEGER NOT NULL DEFAULT 2 CHECK (party_size > 0),
+  guest_name TEXT NOT NULL,
+  guest_email TEXT NOT NULL,
+  guest_phone TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting'
+    CHECK (status IN ('waiting', 'notified', 'booked', 'cancelled')),
+  notified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_slot_alerts_lookup
+  ON public.slot_alerts(restaurant_id, booking_date, time_slot, status);
+
+ALTER TABLE public.slot_alerts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "owners_manage_slot_alerts" ON public.slot_alerts;
+CREATE POLICY "owners_manage_slot_alerts"
+  ON public.slot_alerts FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = slot_alerts.restaurant_id AND r.owner_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.restaurants r
+      WHERE r.id = slot_alerts.restaurant_id AND r.owner_id = auth.uid()
+    )
+  );
+
+-- ------------------------------------------------------------------------------
 -- PUBLIC SAFE VIEW (Excludes staff_pin and private owner fields for anon reads)
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW public.public_restaurants AS
@@ -498,7 +537,11 @@ SELECT
   facebook_url,
   tiktok_url,
   cover_image_url,
-  business_category
+  business_category,
+  booking_max_guests_per_slot,
+  booking_min_party_size,
+  booking_max_party_size,
+  booking_auto_assign_table
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
