@@ -47,6 +47,7 @@ import type {
   Booking,
   BookingStatus,
   Customer,
+  PaymentTiming,
   Restaurant,
   SlotAlert,
   VenueTable,
@@ -68,7 +69,7 @@ interface BookingsManagerProps {
     | 'booking_min_party_size'
     | 'booking_max_party_size'
     | 'booking_auto_assign_table'
-  >;
+  > & { currency?: string; payment_timing?: PaymentTiming };
   initialBookings: Booking[];
   tableAvailable?: boolean;
   initialVenueTables?: VenueTable[];
@@ -77,6 +78,7 @@ interface BookingsManagerProps {
   customers?: Pick<Customer, 'full_name' | 'email' | 'phone' | 'birth_month' | 'birth_day'>[];
   appUrl?: string;
   mode: 'admin' | 'staff';
+  openTakeawaySignal?: number;
   onBookingsChange?: (bookings: Booking[]) => void;
   onStatusChanged?: () => void;
 }
@@ -100,10 +102,14 @@ export function BookingsManager({
   customers = [],
   appUrl,
   mode,
+  openTakeawaySignal = 0,
   onBookingsChange,
   onStatusChanged,
 }: BookingsManagerProps) {
-  const [viewMode, setViewMode] = useState<'list' | 'floor'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'floor'>(
+    openTakeawaySignal > 0 ? 'floor' : 'list'
+  );
+  const effectiveViewMode = openTakeawaySignal > 0 ? 'floor' : viewMode;
   const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
   const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
   const [pacing, setPacing] = useState<RestaurantPacingConfig>(() =>
@@ -744,7 +750,7 @@ export function BookingsManager({
         </div>
       </div>
 
-      {viewMode === 'floor' ? (
+      {effectiveViewMode === 'floor' ? (
         <FloorPlanWorkspace
           restaurant={restaurant}
           initialTables={initialVenueTables}
@@ -752,6 +758,7 @@ export function BookingsManager({
           bookings={activeList}
           appUrl={appUrl}
           mode={mode}
+          openTakeawaySignal={openTakeawaySignal}
           onBookingSynced={(bookingId, tableLabel) => {
             if (dataSource === 'sample') {
               setSampleBookings((prev) =>

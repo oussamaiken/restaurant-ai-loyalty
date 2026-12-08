@@ -12,14 +12,13 @@ import {
   ExternalLink,
   Flame,
   KeyRound,
-  LayoutGrid,
-  Lock,
   RefreshCw,
   ShieldCheck,
   UtensilsCrossed,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type { KitchenStage, Restaurant, TableOrderWithItems } from '@/types/database';
@@ -362,35 +361,20 @@ export function KitchenDisplayClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
-      {/* Top KDS Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-800 bg-[#18181B] text-white shadow-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EA580C] text-white shadow">
-              <ChefHat className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-tight sm:text-lg">
-                  {restaurant?.name || 'Kitchen Display'} • KDS
-                </h1>
-                <BrushBadge
-                  variant="tag"
-                  brushClassName="text-[#F59E0B]/25"
-                  className="px-3 py-0.5"
-                  contentClassName="text-[10px] font-black uppercase tracking-wider text-[#F59E0B]"
-                >
-                  LIVE 4s SYNC
-                </BrushBadge>
-              </div>
-              <p className="text-[11px] text-stone-400">
-                Last updated {lastSyncedAt} • Tap stage buttons to notify floor &amp; guest QR buzzers
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#FAF8F5] text-[#18181B]">
+      {/* Persistent Staff Switcher Bar */}
+      <StaffNavBar
+        restaurant={{
+          name: restaurant?.name || 'Kitchen Display',
+          slug: restaurant?.slug || slugInput || 'demo',
+          logo_url: restaurant?.logo_url,
+          brand_primary_color: restaurant?.brand_primary_color,
+        }}
+        activeSection="kitchen"
+        subtitle={`KDS Live • Synced ${lastSyncedAt}`}
+        onLock={handleLockKds}
+        extraControls={
+          <>
             <button
               type="button"
               onClick={() => {
@@ -416,28 +400,11 @@ export function KitchenDisplayClient({
               <RefreshCw className="h-3.5 w-3.5" />
               Sync
             </button>
+          </>
+        }
+      />
 
-            <Link
-              href={restaurant?.slug ? `/staff/bookings?slug=${encodeURIComponent(restaurant.slug)}` : '/staff/bookings'}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-bold text-white hover:bg-[#DC4A05]"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Floor &amp; Host Stand
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleLockKds}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-bold text-stone-300 hover:bg-stone-800"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Lock
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="w-full max-w-full overflow-x-hidden space-y-5 px-4 py-6 sm:px-6">
         {!posTablesAvailable && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900">
             POS &amp; KDS database tables (`table_orders`, `table_order_items`) have not been migrated

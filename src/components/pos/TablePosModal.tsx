@@ -596,11 +596,11 @@ export function TablePosModal({
         </div>
       )}
 
-      {/* Main Touchscreen POS Modal */}
-      <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-stone-950/75 p-2 backdrop-blur-sm sm:p-4">
-        <div className="flex h-[min(92vh,880px)] w-full max-w-7xl flex-col overflow-hidden rounded-[28px] border border-stone-200 bg-[#FAF8F5] shadow-2xl">
+      {/* Main Touchscreen POS Modal (Full-Screen Edge-to-Edge Cashier Terminal) */}
+      <div className="fixed inset-0 z-[90] flex h-screen w-screen overflow-hidden bg-[#FAF8F5]">
+        <div className="flex h-full w-full flex-col overflow-hidden bg-[#FAF8F5]">
           {/* Top Bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-3.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#18181B] text-[#F59E0B] shadow-sm">
                 <Receipt className="h-5 w-5" />
@@ -666,19 +666,29 @@ export function TablePosModal({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
                 >
                   <Printer className="h-4 w-4 text-[#EA580C]" />
                   80mm Print
                 </button>
               )}
+              <a
+                href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800"
+              >
+                <ChefHat className="h-4 w-4" />
+                KDS
+              </a>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-600 transition hover:bg-stone-100"
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-xs font-black text-stone-700 transition hover:bg-stone-100"
                 aria-label="Close POS"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
+                Back to Floor
               </button>
             </div>
           </div>
@@ -702,7 +712,7 @@ export function TablePosModal({
             <div className="flex min-h-0 flex-col border-b border-stone-200 bg-white lg:col-span-5 lg:border-b-0 lg:border-r">
               {/* Red Allergy / Dietary Guardrail Banner */}
               {hasAllergy && (
-                <div className="flex items-center gap-2.5 border-b border-red-300 bg-red-600 px-4 py-2.5 text-white">
+                <div className="flex shrink-0 items-center gap-2.5 border-b border-red-300 bg-red-600 px-4 py-2.5 text-white">
                   <AlertTriangle className="h-5 w-5 shrink-0 text-amber-200" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[10px] font-black uppercase tracking-wider text-red-100">
@@ -714,7 +724,7 @@ export function TablePosModal({
               )}
 
               {/* Guest & VIP Phone Lookup */}
-              <div className="space-y-2.5 border-b border-stone-200 bg-[#FAF8F5]/80 p-3.5">
+              <div className="shrink-0 space-y-2.5 border-b border-stone-200 bg-[#FAF8F5]/80 p-3.5">
                 <div className="grid grid-cols-12 gap-2">
                   <input
                     type="text"
@@ -865,38 +875,38 @@ export function TablePosModal({
 
                           {!isCompletedPaid && (
                             <div className="mt-2.5 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
                                   onClick={() => handleUpdateItemQuantity(item, item.quantity - 1)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition hover:bg-stone-100"
+                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-[#18181B] shadow-xs transition active:scale-95 hover:bg-stone-100"
                                   aria-label={`Decrease ${item.name}`}
                                 >
-                                  <Minus className="h-3.5 w-3.5" />
+                                  <Minus className="h-4 w-4" />
                                 </button>
-                                <span className="min-w-[26px] text-center text-sm font-black text-[#18181B]">
+                                <span className="min-w-[30px] text-center text-base font-black text-[#18181B]">
                                   {item.quantity}
                                 </span>
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
                                   onClick={() => handleUpdateItemQuantity(item, item.quantity + 1)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition hover:bg-stone-100"
+                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-[#18181B] shadow-xs transition active:scale-95 hover:bg-stone-100"
                                   aria-label={`Increase ${item.name}`}
                                 >
-                                  <Plus className="h-3.5 w-3.5" />
+                                  <Plus className="h-4 w-4" />
                                 </button>
                               </div>
 
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setEditingNoteItemId(isEditingNote ? null : item.id);
                                     setItemNoteDraft(item.notes ?? '');
                                   }}
-                                  className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-600 hover:bg-stone-100"
+                                  className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-bold text-stone-700 hover:bg-stone-100"
                                 >
                                   {item.notes ? 'Edit Note' : '+ Note'}
                                 </button>
@@ -904,10 +914,10 @@ export function TablePosModal({
                                   type="button"
                                   disabled={busyAction !== null}
                                   onClick={() => handleUpdateItemQuantity(item, 0)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
+                                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
                                   aria-label={`Remove ${item.name}`}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>
                             </div>
@@ -919,8 +929,8 @@ export function TablePosModal({
                 )}
               </div>
 
-              {/* Check Totals & Action Buttons */}
-              <div className="border-t border-stone-200 bg-[#FAF8F5] p-4">
+              {/* Check Totals & Action Buttons (Locked Permanently at Bottom) */}
+              <div className="shrink-0 border-t border-stone-200 bg-[#FAF8F5] p-4 shadow-[0_-6px_18px_rgba(24,24,27,0.05)]">
                 <div className="space-y-1.5 text-xs">
                   <div className="flex items-center justify-between text-stone-600">
                     <span>Subtotal</span>
@@ -1076,7 +1086,7 @@ export function TablePosModal({
                         type="button"
                         disabled={!order || order.items.length === 0 || busyAction !== null}
                         onClick={handleSendToKitchen}
-                        className="flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-3 py-3 text-xs font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
+                        className="flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
                       >
                         <ChefHat className="h-4 w-4" />
                         {busyAction === 'send-kitchen' ? 'Sending...' : 'Send to Kitchen'}
@@ -1086,7 +1096,7 @@ export function TablePosModal({
                         type="button"
                         disabled={!order}
                         onClick={() => setShowQrSheet(true)}
-                        className="flex items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-3 py-3 text-xs font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
+                        className="flex items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-4 text-sm font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
                       >
                         <QrCode className="h-4 w-4 text-[#EA580C]" />
                         Show Order QR
@@ -1101,10 +1111,10 @@ export function TablePosModal({
                           setCashTenderedStr('');
                           setShowCheckoutDrawer(true);
                         }}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-4 text-base font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
                       >
-                        <CreditCard className="h-4 w-4 text-[#F59E0B]" />
-                        Pay & Checkout ({formatPrice(orderTotal, currency)})
+                        <CreditCard className="h-5 w-5 text-[#F59E0B]" />
+                        Pay &amp; Checkout ({formatPrice(orderTotal, currency)})
                       </button>
                       {order && (
                         <button
@@ -1137,16 +1147,16 @@ export function TablePosModal({
                       className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
                     />
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {MENU_CATEGORIES.map((category) => (
                       <button
                         key={category}
                         type="button"
                         onClick={() => setActiveCategory(category)}
-                        className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                        className={`rounded-xl px-4 py-2.5 text-sm font-black transition ${
                           activeCategory === category
                             ? 'bg-[#18181B] text-white shadow-sm'
-                            : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                            : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
                         }`}
                       >
                         {category}
@@ -1196,7 +1206,7 @@ export function TablePosModal({
                     No dishes match that category or search term.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4">
                     {filteredMenuItems.map((item) => {
                       const onCheckQty = itemQuantityByMenuId.get(item.id) ?? 0;
                       const unavailable = !item.is_available;
@@ -1206,7 +1216,7 @@ export function TablePosModal({
                           type="button"
                           disabled={unavailable || isCompletedPaid || busyAction !== null}
                           onClick={() => handleAddMenuItem(item)}
-                          className={`group relative flex flex-col justify-between rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                          className={`group relative flex min-h-[126px] flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
                             unavailable
                               ? 'cursor-not-allowed border-stone-200 bg-stone-100/70 opacity-55'
                               : onCheckQty > 0
@@ -1220,18 +1230,18 @@ export function TablePosModal({
                             </span>
                           )}
 
-                          <div className="flex items-start gap-2.5">
+                          <div className="flex items-start gap-3">
                             <DishThumbnail
                               name={item.name}
                               imageUrl={item.image_url}
-                              sizeClass="h-14 w-14"
+                              sizeClass="h-16 w-16"
                               roundedClass="rounded-xl"
                             />
                             <div className="min-w-0 flex-1">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                                 {item.category || 'Dish'}
                               </span>
-                              <p className="line-clamp-2 text-sm font-black leading-tight text-[#18181B]">
+                              <p className="line-clamp-2 text-sm font-black leading-snug text-[#18181B]">
                                 {item.name}
                               </p>
                             </div>

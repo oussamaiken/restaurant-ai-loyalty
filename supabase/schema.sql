@@ -454,6 +454,7 @@ CREATE TABLE IF NOT EXISTS public.venue_tables (
   rotation INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'available'
     CHECK (status IN ('available', 'occupied', 'reserved', 'cleaning')),
+  seated_count INTEGER NOT NULL DEFAULT 0 CHECK (seated_count >= 0),
   active_guest_name TEXT,
   booking_id UUID REFERENCES public.bookings(id) ON DELETE SET NULL,
   reserved_time TEXT,

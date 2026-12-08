@@ -77,6 +77,7 @@ export type VenueTable = {
   y_pct: number;
   rotation: number;
   status: TableStatus;
+  seated_count?: number;
   active_guest_name: string | null;
   booking_id: string | null;
   reserved_time: string | null;
@@ -689,6 +690,7 @@ export type Database = {
           y_pct?: number;
           rotation?: number;
           status?: TableStatus;
+          seated_count?: number;
           active_guest_name?: string | null;
           booking_id?: string | null;
           reserved_time?: string | null;
@@ -705,6 +707,7 @@ export type Database = {
           y_pct: number;
           rotation: number;
           status: TableStatus;
+          seated_count: number;
           active_guest_name: string | null;
           booking_id: string | null;
           reserved_time: string | null;

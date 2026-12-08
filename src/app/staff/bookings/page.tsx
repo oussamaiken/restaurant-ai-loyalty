@@ -5,14 +5,21 @@ import { fetchRestaurantBookings, fetchRestaurantVenueTables } from '@/lib/booki
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { StaffBookingsClient } from '@/components/staff/StaffBookingsClient';
-import type { Booking, Restaurant, SlotAlert, VenueTable } from '@/types/database';
+import type { Booking, PaymentTiming, Restaurant, SlotAlert, VenueTable } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
 type StaffBookingRestaurant = Pick<
   Restaurant,
-  'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
->;
+  | 'id'
+  | 'name'
+  | 'slug'
+  | 'business_category'
+  | 'brand_primary_color'
+  | 'brand_accent_color'
+  | 'logo_url'
+  | 'currency'
+> & { payment_timing?: PaymentTiming };
 
 export default async function StaffBookingsPage({
   searchParams,
@@ -108,6 +115,8 @@ export default async function StaffBookingsPage({
         brand_primary_color: restaurant.brand_primary_color,
         brand_accent_color: restaurant.brand_accent_color,
         logo_url: restaurant.logo_url,
+        currency: restaurant.currency,
+        payment_timing: restaurant.payment_timing,
       }
     : null;
 

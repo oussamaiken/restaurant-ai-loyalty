@@ -2,19 +2,27 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck, Gift, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { CalendarCheck, Gift, KeyRound, ShieldCheck } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
-import type { Booking, Restaurant, SlotAlert, VenueTable } from '@/types/database';
+import type { Booking, PaymentTiming, Restaurant, SlotAlert, VenueTable } from '@/types/database';
 
 type StaffBookingRestaurant = Pick<
   Restaurant,
-  'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
->;
+  | 'id'
+  | 'name'
+  | 'slug'
+  | 'business_category'
+  | 'brand_primary_color'
+  | 'brand_accent_color'
+  | 'logo_url'
+  | 'currency'
+> & { payment_timing?: PaymentTiming };
 
 interface StaffBookingsClientProps {
   initialRestaurant: StaffBookingRestaurant | null;
@@ -42,6 +50,7 @@ export function StaffBookingsClient({
   const [venueTables, setVenueTables] = useState<VenueTable[]>(initialVenueTables);
   const [floorTableAvailable, setFloorTableAvailable] = useState(initialFloorTableAvailable);
   const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
+  const [takeawaySignal, setTakeawaySignal] = useState(0);
 
   const [slugInput, setSlugInput] = useState(initialRestaurant?.slug ?? '');
   const [pin, setPin] = useState('');
@@ -132,71 +141,78 @@ export function StaffBookingsClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
-      {/* Editorial Charcoal Brand Header */}
-      <header className="bg-[#18181B] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3.5">
-            <Link href="/" className="shrink-0">
-              <VisitLoopLogo tone="on-dark" subtitle="Host Check-In" />
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#FAF8F5] text-[#18181B]">
+      {authenticated && restaurant ? (
+        <StaffNavBar
+          restaurant={restaurant}
+          activeSection="bookings"
+          subtitle="Host Stand & Bookings"
+          onNewTakeaway={() => setTakeawaySignal((s) => s + 1)}
+          onLock={() => void handleLockStand()}
+          extraControls={
+            <Link
+              href={`/staff/${restaurant.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
+            >
+              <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
+              Redemption
             </Link>
+          }
+        />
+      ) : (
+        <>
+          <header className="bg-[#18181B] text-white">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+              <div className="flex items-center gap-3.5">
+                <Link href="/" className="shrink-0">
+                  <VisitLoopLogo tone="on-dark" subtitle="Host Check-In" />
+                </Link>
 
-            {restaurant && (
-              <>
-                <span className="hidden h-7 w-px bg-white/15 sm:block" aria-hidden="true" />
-                <div className="flex items-center gap-2.5">
-                  <RestaurantAvatar
-                    name={restaurant.name}
-                    logoUrl={restaurant.logo_url}
-                    primaryColor={restaurant.brand_primary_color}
-                    sizeClass="h-9 w-9"
-                  />
-                  <div>
-                    <p className="text-sm font-black leading-tight text-white">{restaurant.name}</p>
-                    <p className="text-[11px] font-medium text-stone-400">
-                      /{restaurant.slug} · Host Stand
-                    </p>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+                {restaurant && (
+                  <>
+                    <span className="hidden h-7 w-px bg-white/15 sm:block" aria-hidden="true" />
+                    <div className="flex items-center gap-2.5">
+                      <RestaurantAvatar
+                        name={restaurant.name}
+                        logoUrl={restaurant.logo_url}
+                        primaryColor={restaurant.brand_primary_color}
+                        sizeClass="h-9 w-9"
+                      />
+                      <div>
+                        <p className="text-sm font-black leading-tight text-white">{restaurant.name}</p>
+                        <p className="text-[11px] font-medium text-stone-400">
+                          /{restaurant.slug} · Host Stand
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {restaurant && (
-              <Link
-                href={`/staff/${restaurant.slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
-              >
-                <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Redemption Terminal
-              </Link>
-            )}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {restaurant && (
+                  <Link
+                    href={`/staff/${restaurant.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
+                  >
+                    <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    Redemption Terminal
+                  </Link>
+                )}
+              </div>
+            </div>
+          </header>
+          <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
+        </>
+      )}
 
-            {authenticated && (
-              <button
-                type="button"
-                onClick={handleLockStand}
-                className="group transition-transform hover:-translate-y-0.5"
-              >
-                <BrushBadge
-                  variant="tag"
-                  brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
-                  className="px-4 py-2"
-                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white"
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  Lock Stand
-                </BrushBadge>
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
-
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-2 sm:px-6">
+      <main
+        className={
+          authenticated && restaurant
+            ? 'w-full max-w-full overflow-x-hidden px-3 pb-14 pt-4 sm:px-6'
+            : 'mx-auto max-w-6xl px-4 pb-16 pt-2 sm:px-6'
+        }
+      >
         {!authenticated || !restaurant ? (
           <div className="mx-auto max-w-md pt-2">
             <div className="mb-4 flex items-center justify-center gap-2">
@@ -312,6 +328,7 @@ export function StaffBookingsClient({
             initialVenueTables={venueTables}
             floorTableAvailable={floorTableAvailable}
             initialSlotAlerts={slotAlerts}
+            openTakeawaySignal={takeawaySignal}
             mode="staff"
           />
         )}

@@ -374,17 +374,42 @@ export async function POST(request: NextRequest) {
 
     orderId = created.id;
 
-    // Auto-seat table if opening a dine-in order
+    // Auto-seat table if opening a dine-in order (preserving existing party seated_count if > 0)
     if (input.tableId && input.orderType === 'dine_in') {
-      await admin
+      const { data: currentTable } = await admin
+        .from('venue_tables')
+        .select('status, seated_count')
+        .eq('id', input.tableId)
+        .eq('restaurant_id', restaurant.id)
+        .maybeSingle<{ status: string; seated_count?: number }>();
+
+      const nextSeatedCount =
+        currentTable?.status === 'occupied' && (currentTable.seated_count ?? 0) > 0
+          ? currentTable.seated_count!
+          : 1;
+
+      const { error: seatErr } = await admin
         .from('venue_tables')
         .update({
           status: 'occupied',
+          seated_count: nextSeatedCount,
           active_guest_name: created.guest_name || label,
           updated_at: new Date().toISOString(),
         })
         .eq('id', input.tableId)
         .eq('restaurant_id', restaurant.id);
+
+      if (seatErr && (seatErr.code === '42703' || seatErr.code === 'PGRST204' || seatErr.message?.includes('seated_count'))) {
+        await admin
+          .from('venue_tables')
+          .update({
+            status: 'occupied',
+            active_guest_name: created.guest_name || label,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', input.tableId)
+          .eq('restaurant_id', restaurant.id);
+      }
     }
   } else {
     // Update guest/allergy metadata if supplied
@@ -639,10 +664,11 @@ export async function PATCH(request: NextRequest) {
           .eq('id', existing.table_id)
           .eq('restaurant_id', restaurant.id);
       } else {
-        await admin
+        const { error: cleanErr } = await admin
           .from('venue_tables')
           .update({
             status: 'cleaning',
+            seated_count: 0,
             active_guest_name: null,
             booking_id: null,
             reserved_time: null,
@@ -650,6 +676,20 @@ export async function PATCH(request: NextRequest) {
           })
           .eq('id', existing.table_id)
           .eq('restaurant_id', restaurant.id);
+
+        if (cleanErr && (cleanErr.code === '42703' || cleanErr.code === 'PGRST204' || cleanErr.message?.includes('seated_count'))) {
+          await admin
+            .from('venue_tables')
+            .update({
+              status: 'cleaning',
+              active_guest_name: null,
+              booking_id: null,
+              reserved_time: null,
+              updated_at: nowIso,
+            })
+            .eq('id', existing.table_id)
+            .eq('restaurant_id', restaurant.id);
+        }
       }
     }
 
@@ -673,10 +713,11 @@ export async function PATCH(request: NextRequest) {
       .eq('restaurant_id', restaurant.id);
 
     if (existing.table_id) {
-      await admin
+      const { error: voidTableErr } = await admin
         .from('venue_tables')
         .update({
           status: 'available',
+          seated_count: 0,
           active_guest_name: null,
           booking_id: null,
           reserved_time: null,
@@ -684,6 +725,20 @@ export async function PATCH(request: NextRequest) {
         })
         .eq('id', existing.table_id)
         .eq('restaurant_id', restaurant.id);
+
+      if (voidTableErr && (voidTableErr.code === '42703' || voidTableErr.code === 'PGRST204' || voidTableErr.message?.includes('seated_count'))) {
+        await admin
+          .from('venue_tables')
+          .update({
+            status: 'available',
+            active_guest_name: null,
+            booking_id: null,
+            reserved_time: null,
+            updated_at: nowIso,
+          })
+          .eq('id', existing.table_id)
+          .eq('restaurant_id', restaurant.id);
+      }
     }
 
     return NextResponse.json({ ok: true });

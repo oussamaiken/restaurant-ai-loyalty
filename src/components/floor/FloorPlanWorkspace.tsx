@@ -11,6 +11,9 @@ import {
   ExternalLink,
   Grid,
   LayoutTemplate,
+  Maximize2,
+  Minimize2,
+  Minus,
   Pencil,
   Plus,
   QrCode,
@@ -57,6 +60,8 @@ interface FloorPlanWorkspaceProps {
   bookings: Booking[];
   appUrl?: string;
   mode: 'admin' | 'staff';
+  openTakeawaySignal?: number;
+  fullViewport?: boolean;
   onBookingSynced?: (bookingId: string, tableLabel: string) => void;
 }
 
@@ -76,10 +81,13 @@ export function FloorPlanWorkspace({
   bookings,
   appUrl,
   mode,
+  openTakeawaySignal = 0,
+  fullViewport = false,
   onBookingSynced,
 }: FloorPlanWorkspaceProps) {
   const storageKey = `vl_floor_plan_${restaurant.id}`;
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [fullScreenPos, setFullScreenPos] = useState(fullViewport);
 
   function normalizeZoneName(z: string): string {
     if (z === 'Outdoor') return 'Outdoor Terrace';
@@ -125,6 +133,16 @@ export function FloorPlanWorkspace({
     initialOrder: TableOrderWithItems | null;
   } | null>(null);
   const [, setTimerTick] = useState(0);
+
+  useEffect(() => {
+    if (openTakeawaySignal > 0) {
+      setPosModalTarget({
+        table: null,
+        orderType: 'takeaway',
+        initialOrder: null,
+      });
+    }
+  }, [openTakeawaySignal]);
 
   useEffect(() => {
     let active = true;
@@ -490,24 +508,43 @@ export function FloorPlanWorkspace({
       guestName?: string | null;
       bookingId?: string | null;
       reservedTime?: string | null;
+      seatedCount?: number;
     }
   ) {
     setToast(null);
+    const nextSeatedCount =
+      nextStatus === 'available' || nextStatus === 'cleaning'
+        ? 0
+        : options?.seatedCount !== undefined
+          ? options.seatedCount
+          : nextStatus === 'occupied'
+            ? table.seated_count && table.seated_count > 0
+              ? table.seated_count
+              : 1
+            : table.seated_count ?? 0;
+
     const optimistic: VenueTable = {
       ...table,
       status: nextStatus,
+      seated_count: nextSeatedCount,
       active_guest_name:
         nextStatus === 'available' || nextStatus === 'cleaning'
           ? null
-          : options?.guestName ?? null,
+          : options?.guestName !== undefined
+            ? options.guestName
+            : table.active_guest_name ?? null,
       booking_id:
         nextStatus === 'available' || nextStatus === 'cleaning'
           ? null
-          : options?.bookingId ?? null,
+          : options?.bookingId !== undefined
+            ? options.bookingId
+            : table.booking_id ?? null,
       reserved_time:
         nextStatus === 'available' || nextStatus === 'cleaning'
           ? null
-          : options?.reservedTime ?? null,
+          : options?.reservedTime !== undefined
+            ? options.reservedTime
+            : table.reserved_time ?? null,
       updated_at: new Date().toISOString(),
     };
 
@@ -540,6 +577,7 @@ export function FloorPlanWorkspace({
           restaurantSlug: restaurant.slug,
           id: table.id,
           status: nextStatus,
+          seated_count: nextSeatedCount,
           active_guest_name: optimistic.active_guest_name,
           booking_id: optimistic.booking_id,
           reserved_time: optimistic.reserved_time,
@@ -604,8 +642,99 @@ export function FloorPlanWorkspace({
     }
   }
 
+  function handleDoubleClickTable(table: VenueTable) {
+    if (designMode) return;
+    setSelectedTableId(table.id);
+
+    const existingOrder = openOrderByTableId.get(table.id) ?? null;
+
+    if (table.status === 'available' || table.status === 'cleaning') {
+      const seededTable: VenueTable = {
+        ...table,
+        status: 'occupied',
+        seated_count: 1,
+        active_guest_name: 'Walk-In (1)',
+      };
+      void handleLiveStatusUpdate(table, 'occupied', {
+        guestName: 'Walk-In (1)',
+        seatedCount: 1,
+      });
+      setPosModalTarget({
+        table: seededTable,
+        orderType: 'dine_in',
+        initialOrder: existingOrder,
+      });
+      return;
+    }
+
+    if (table.status === 'reserved') {
+      const nextCount =
+        table.seated_count && table.seated_count > 0 ? table.seated_count : 1;
+      const seatedReserved: VenueTable = {
+        ...table,
+        status: 'occupied',
+        seated_count: nextCount,
+      };
+      void handleLiveStatusUpdate(table, 'occupied', {
+        guestName: table.active_guest_name ?? 'Reserved Guest',
+        bookingId: table.booking_id,
+        reservedTime: table.reserved_time,
+        seatedCount: nextCount,
+      });
+      setPosModalTarget({
+        table: seatedReserved,
+        orderType: 'dine_in',
+        initialOrder: existingOrder,
+      });
+      return;
+    }
+
+    setPosModalTarget({
+      table,
+      orderType: 'dine_in',
+      initialOrder: existingOrder,
+    });
+  }
+
+  function handleSeatAndOpenPos(table: VenueTable, preferredSize?: number) {
+    const existingOrder = openOrderByTableId.get(table.id) ?? null;
+    if (table.status === 'available' || table.status === 'cleaning') {
+      const nextCount = Math.max(1, preferredSize ?? 1);
+      const guestLabel = walkInName.trim() || `Walk-In (${nextCount})`;
+      const seatedTable: VenueTable = {
+        ...table,
+        status: 'occupied',
+        seated_count: nextCount,
+        active_guest_name: guestLabel,
+      };
+      void handleLiveStatusUpdate(table, 'occupied', {
+        guestName: guestLabel,
+        seatedCount: nextCount,
+      });
+      setWalkInName('');
+      setPosModalTarget({
+        table: seatedTable,
+        orderType: 'dine_in',
+        initialOrder: existingOrder,
+      });
+      return;
+    }
+
+    setPosModalTarget({
+      table,
+      orderType: 'dine_in',
+      initialOrder: existingOrder,
+    });
+  }
+
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        fullScreenPos
+          ? 'fixed inset-0 z-[70] min-h-screen w-screen overflow-x-hidden overflow-y-auto bg-[#FAF8F5] p-3 sm:p-5 space-y-4'
+          : 'w-full max-w-full overflow-x-hidden space-y-4'
+      }
+    >
       {/* Top Bar: Zone Tabs + Mode Toggle + Template / Save Actions */}
       <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -675,6 +804,24 @@ export function FloorPlanWorkspace({
                   <ChefHat className="h-3.5 w-3.5" />
                   Kitchen Display
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setFullScreenPos((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                >
+                  {fullScreenPos ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                      Exit Full Screen
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
+                      Full Screen POS Mode
+                    </>
+                  )}
+                </button>
               </>
             )}
 
@@ -731,10 +878,10 @@ export function FloorPlanWorkspace({
               );
             })}
           </div>
-          <span className="text-stone-500">
+          <span className="font-semibold text-stone-500">
             {designMode
               ? 'Drag tables on the dot grid (10px snap) or click from palette to add'
-              : 'Click any table to seat walk-ins, assign reservations, or copy QR URL'}
+              : 'Single-click to inspect • Double-click any table to open or continue order'}
           </span>
         </div>
       </div>
@@ -761,10 +908,10 @@ export function FloorPlanWorkspace({
       )}
 
       {/* Main Split Workspace: Palette (Design Mode) + Floor Canvas + Inspector/Action Drawer */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-12">
         {/* Left Palette in Design Mode */}
         {designMode && mode === 'admin' && (
-          <div className="lg:col-span-3 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3">
+          <div className="min-w-0 lg:col-span-3 rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3">
             <div className="flex items-center gap-2 border-b border-stone-100 pb-2.5">
               <Grid className="h-4 w-4 text-[#EA580C]" />
               <h3 className="text-xs font-black uppercase tracking-wider text-[#18181B]">
@@ -807,11 +954,11 @@ export function FloorPlanWorkspace({
 
         {/* Center Architectural Canvas */}
         <div
-          className={
+          className={`min-w-0 ${
             designMode && mode === 'admin'
               ? 'lg:col-span-6'
               : 'lg:col-span-8'
-          }
+          }`}
         >
           <div
             ref={canvasRef}
@@ -828,7 +975,7 @@ export function FloorPlanWorkspace({
                   }
                 : undefined
             }
-            className={`relative h-[460px] sm:h-[520px] w-full overflow-hidden rounded-3xl border-2 bg-[#FAF8F5] shadow-inner select-none ${
+            className={`relative h-[500px] sm:h-[600px] lg:h-[640px] w-full overflow-hidden rounded-3xl border-2 bg-[#FAF8F5] shadow-inner select-none ${
               designMode ? 'border-[#EA580C]/50' : 'border-stone-200'
             }`}
           >
@@ -895,6 +1042,10 @@ export function FloorPlanWorkspace({
                     key={table.id}
                     role="button"
                     tabIndex={0}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleDoubleClickTable(table);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
@@ -927,6 +1078,8 @@ export function FloorPlanWorkspace({
                       status={table.status}
                       rotation={table.rotation}
                       selected={isSelected}
+                      seatedCount={table.seated_count}
+                      capacity={table.capacity}
                     />
 
                     {/* Live Running POS Bill & Seated Timer Pill */}
@@ -963,16 +1116,26 @@ export function FloorPlanWorkspace({
                       </span>
                     )}
 
-                    {/* Upright Center Label Pill */}
-                    <span
-                      style={{
-                        backgroundColor: statusMeta.labelBg,
-                        color: statusMeta.labelText,
-                      }}
-                      className="pointer-events-none absolute rounded-lg px-2 py-0.5 text-[11px] font-black tracking-tight shadow-xs border border-black/10"
-                    >
-                      {table.label}
-                    </span>
+                    {/* Upright Center Label & Occupancy Pill */}
+                    <div className="pointer-events-none absolute flex flex-col items-center gap-0.5">
+                      <span
+                        style={{
+                          backgroundColor: statusMeta.labelBg,
+                          color: statusMeta.labelText,
+                        }}
+                        className="rounded-lg px-2.5 py-0.5 text-xs font-black tracking-tight shadow-xs border border-black/10"
+                      >
+                        {table.label}
+                      </span>
+                      {table.status === 'occupied' && (
+                        <span className="rounded-full bg-white/95 px-1.5 py-0 text-[9px] font-black text-[#EA580C] border border-[#EA580C]/40 shadow-xs">
+                          {table.seated_count && table.seated_count > 0
+                            ? Math.min(table.seated_count, table.capacity)
+                            : table.capacity}
+                          /{table.capacity}
+                        </span>
+                      )}
+                    </div>
 
                     {/* Active Guest or Reserved Time Badge */}
                     {table.status === 'occupied' && table.active_guest_name && (
@@ -1000,13 +1163,13 @@ export function FloorPlanWorkspace({
 
         {/* Right Panel: Design Inspector (Design Mode) OR Live Host Action Drawer (Host Mode) */}
         <div
-          className={
+          className={`min-w-0 ${
             designMode && mode === 'admin'
               ? 'lg:col-span-3'
               : 'lg:col-span-4'
-          }
+          }`}
         >
-          <div className="rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="w-full min-w-0 rounded-3xl border border-stone-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-4">
             {!selectedTable ? (
               <div className="py-10 text-center space-y-2">
                 <Users className="mx-auto h-8 w-8 text-stone-300" />
@@ -1178,9 +1341,16 @@ export function FloorPlanWorkspace({
                     ? KITCHEN_STAGE_META[activePosOrder.kitchen_stage]
                     : null;
                   const isPaidTicket = activePosOrder?.status === 'paid';
+                  const currentSeated =
+                    selectedTable.status === 'occupied'
+                      ? selectedTable.seated_count && selectedTable.seated_count > 0
+                        ? selectedTable.seated_count
+                        : 1
+                      : selectedTable.seated_count ?? 0;
+
                   return (
                     <div
-                      className={`space-y-2 rounded-2xl border p-3 ${
+                      className={`space-y-3 rounded-2xl border p-3.5 ${
                         isPaidTicket
                           ? 'border-emerald-300 bg-emerald-50/80'
                           : 'border-[#EA580C]/25 bg-gradient-to-br from-orange-50/90 to-amber-50/70'
@@ -1188,26 +1358,67 @@ export function FloorPlanWorkspace({
                     >
                       <button
                         type="button"
-                        onClick={() =>
-                          setPosModalTarget({
-                            table: selectedTable,
-                            orderType: 'dine_in',
-                            initialOrder: activePosOrder,
-                          })
-                        }
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition ${
+                        onClick={() => handleSeatAndOpenPos(selectedTable, 1)}
+                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-sm transition ${
                           isPaidTicket
                             ? 'bg-emerald-600 hover:bg-emerald-700'
                             : 'bg-[#EA580C] hover:bg-[#C2410C]'
                         }`}
                       >
-                        <Receipt className="h-4 w-4" />
-                        {activePosOrder
-                          ? isPaidTicket
-                            ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                            : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                          : 'Open POS / Order'}
+                        <Receipt className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          {selectedTable.status === 'available' || selectedTable.status === 'cleaning'
+                            ? 'Seat & Open POS'
+                            : activePosOrder
+                              ? isPaidTicket
+                                ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                              : 'Open POS / Order'}
+                        </span>
                       </button>
+
+                      {/* Per-Chair Seated Guest +/- Stepper */}
+                      {selectedTable.status === 'occupied' && (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
+                              Seated Chairs
+                            </p>
+                            <p className="text-xs font-black text-[#18181B]">
+                              {currentSeated} / {selectedTable.capacity} Occupied
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyAction || currentSeated <= 1}
+                              onClick={() =>
+                                void handleLiveStatusUpdate(selectedTable, 'occupied', {
+                                  seatedCount: Math.max(1, currentSeated - 1),
+                                })
+                              }
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-[#FAF8F5] text-[#18181B] hover:border-[#EA580C] disabled:opacity-40"
+                              aria-label="Decrease seated chairs"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction || currentSeated >= 40}
+                              onClick={() =>
+                                void handleLiveStatusUpdate(selectedTable, 'occupied', {
+                                  seatedCount: Math.min(40, currentSeated + 1),
+                                })
+                              }
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-[#FAF8F5] text-[#18181B] hover:border-[#EA580C] disabled:opacity-40"
+                              aria-label="Increase seated chairs"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       {activePosOrder && activeStage && (
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-mono font-bold text-[#18181B]">
@@ -1232,15 +1443,15 @@ export function FloorPlanWorkspace({
                 })()}
 
                 {/* Quick Status Buttons */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   {selectedTable.status !== 'available' && (
                     <button
                       type="button"
                       disabled={busyAction}
                       onClick={() => void handleLiveStatusUpdate(selectedTable, 'available')}
-                      className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase tracking-wide text-white hover:bg-emerald-700 disabled:opacity-50 transition"
                     >
-                      <Check className="h-4 w-4" />
+                      <Check className="h-4 w-4 shrink-0" />
                       {selectedTable.status === 'occupied'
                         ? 'Guest Left / Mark Clean'
                         : 'Mark Clean (Available)'}
@@ -1251,7 +1462,7 @@ export function FloorPlanWorkspace({
                       type="button"
                       disabled={busyAction}
                       onClick={() => void handleLiveStatusUpdate(selectedTable, 'cleaning')}
-                      className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-[#18181B] px-3.5 py-2 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-[#18181B] px-4 py-3 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
                     >
                       Mark Needs Cleaning
                     </button>
@@ -1265,6 +1476,7 @@ export function FloorPlanWorkspace({
                     const label = walkInName.trim() || `Walk-In (${walkInSize})`;
                     void handleLiveStatusUpdate(selectedTable, 'occupied', {
                       guestName: label,
+                      seatedCount: walkInSize,
                     });
                     setWalkInName('');
                   }}
@@ -1280,7 +1492,7 @@ export function FloorPlanWorkspace({
                       value={walkInName}
                       onChange={(e) => setWalkInName(e.target.value)}
                       placeholder="Guest name (e.g. Elena)"
-                      className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-medium text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                     />
                     <input
                       type="number"
@@ -1289,15 +1501,15 @@ export function FloorPlanWorkspace({
                       value={walkInSize}
                       onChange={(e) => setWalkInSize(Math.max(1, Number(e.target.value) || 1))}
                       aria-label="Walk-in party size"
-                      className="w-14 rounded-xl border border-stone-300 bg-white px-2 py-2 text-center text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:outline-none"
+                      className="w-16 rounded-xl border border-stone-300 bg-white px-2 py-2.5 text-center text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busyAction}
-                    className="w-full rounded-xl bg-[#EA580C] py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50 transition"
+                    className="w-full rounded-xl bg-[#EA580C] py-3 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50 transition"
                   >
-                    Seat at {selectedTable.label}
+                    Seat {walkInSize} {walkInSize === 1 ? 'Guest' : 'Guests'} at {selectedTable.label}
                   </button>
                 </form>
 
@@ -1347,6 +1559,7 @@ export function FloorPlanWorkspace({
                                   guestName: bk.guest_name,
                                   bookingId: bk.id,
                                   reservedTime: bk.time_slot,
+                                  seatedCount: bk.party_size,
                                 })
                               }
                               className="rounded-lg bg-[#EA580C] px-2 py-1 text-[10px] font-black text-white hover:bg-[#C2410C]"
@@ -1529,7 +1742,20 @@ export function FloorPlanWorkspace({
           }}
           onTableStatusChanged={(tableId, nextStatus) => {
             setTables((prev) =>
-              prev.map((t) => (t.id === tableId ? { ...t, status: nextStatus } : t))
+              prev.map((t) =>
+                t.id === tableId
+                  ? {
+                      ...t,
+                      status: nextStatus,
+                      seated_count:
+                        nextStatus === 'available' || nextStatus === 'cleaning'
+                          ? 0
+                          : t.seated_count && t.seated_count > 0
+                            ? t.seated_count
+                            : 1,
+                    }
+                  : t
+              )
             );
           }}
           onClose={() => setPosModalTarget(null)}

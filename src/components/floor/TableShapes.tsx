@@ -16,36 +16,36 @@ export const TABLE_SHAPE_META: Record<
     name: '2-Seat Booth',
     shortLabel: '2-Seat',
     defaultCapacity: 2,
-    widthPx: 74,
-    heightPx: 88,
+    widthPx: 86,
+    heightPx: 102,
   },
   '4-seat': {
     name: '4-Seat Square',
     shortLabel: '4-Seat',
     defaultCapacity: 4,
-    widthPx: 92,
-    heightPx: 92,
+    widthPx: 106,
+    heightPx: 106,
   },
   '6-seat': {
     name: '6-Seat Long',
     shortLabel: '6-Seat Long',
     defaultCapacity: 6,
-    widthPx: 128,
-    heightPx: 92,
+    widthPx: 144,
+    heightPx: 106,
   },
   'round-vip': {
     name: 'Round VIP',
     shortLabel: 'Round VIP',
     defaultCapacity: 5,
-    widthPx: 104,
-    heightPx: 104,
+    widthPx: 118,
+    heightPx: 118,
   },
   station: {
     name: 'Counter Seat',
     shortLabel: 'Counter Seat',
     defaultCapacity: 1,
-    widthPx: 74,
-    heightPx: 74,
+    widthPx: 86,
+    heightPx: 86,
   },
 };
 
@@ -190,6 +190,8 @@ interface TableShapeSvgProps {
   status: TableStatus;
   rotation?: number;
   selected?: boolean;
+  seatedCount?: number;
+  capacity?: number;
   className?: string;
 }
 
@@ -198,11 +200,38 @@ export function TableShapeSvg({
   status,
   rotation = 0,
   selected = false,
+  seatedCount,
+  capacity,
   className = '',
 }: TableShapeSvgProps) {
   const palette = TABLE_STATUS_META[status] ?? TABLE_STATUS_META.available;
-  const strokeColor = selected ? '#EA580C' : palette.tableStroke;
+  const defaultCap = TABLE_SHAPE_META[shape]?.defaultCapacity ?? 2;
+  const totalSeats = capacity && capacity > 0 ? capacity : defaultCap;
+  const isOccupied = status === 'occupied';
+  const occupiedCount = isOccupied
+    ? seatedCount !== undefined && seatedCount > 0
+      ? Math.min(seatedCount, totalSeats)
+      : totalSeats
+    : 0;
+  const isPartialOccupied = isOccupied && occupiedCount > 0 && occupiedCount < totalSeats;
+
+  const tableFill = isPartialOccupied ? '#FFEDD5' : palette.tableFill;
+  const strokeColor = selected
+    ? '#EA580C'
+    : isPartialOccupied
+      ? '#EA580C'
+      : palette.tableStroke;
   const strokeW = selected ? 3 : 2.2;
+
+  const chairStyle = (chairIndex: number) => {
+    if (!isOccupied) {
+      return { fill: palette.chairFill, stroke: palette.chairStroke };
+    }
+    if (chairIndex < occupiedCount) {
+      return { fill: '#EA580C', stroke: '#9A3412' };
+    }
+    return { fill: '#E7E5E4', stroke: '#78716C' };
+  };
 
   const wrapperStyle = {
     transform: `rotate(${rotation}deg)`,
@@ -210,6 +239,8 @@ export function TableShapeSvg({
   };
 
   if (shape === '2-seat') {
+    const c0 = chairStyle(0);
+    const c1 = chairStyle(1);
     return (
       <svg
         viewBox="0 0 88 104"
@@ -217,15 +248,15 @@ export function TableShapeSvg({
         className={`h-full w-full overflow-visible drop-shadow-xs ${className}`}
         aria-hidden="true"
       >
-        <ChairTop x={44} y={14} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairBottom x={44} y={90} fill={palette.chairFill} stroke={palette.chairStroke} />
+        <ChairTop x={44} y={14} fill={c0.fill} stroke={c0.stroke} />
+        <ChairBottom x={44} y={90} fill={c1.fill} stroke={c1.stroke} />
         <rect
           x="16"
           y="28"
           width="56"
           height="48"
           rx="12"
-          fill={palette.tableFill}
+          fill={tableFill}
           stroke={strokeColor}
           strokeWidth={strokeW}
         />
@@ -234,6 +265,10 @@ export function TableShapeSvg({
   }
 
   if (shape === '4-seat') {
+    const c0 = chairStyle(0);
+    const c1 = chairStyle(1);
+    const c2 = chairStyle(2);
+    const c3 = chairStyle(3);
     return (
       <svg
         viewBox="0 0 110 110"
@@ -241,17 +276,17 @@ export function TableShapeSvg({
         className={`h-full w-full overflow-visible drop-shadow-xs ${className}`}
         aria-hidden="true"
       >
-        <ChairTop x={55} y={14} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairBottom x={55} y={96} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairLeft x={14} y={55} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairRight x={96} y={55} fill={palette.chairFill} stroke={palette.chairStroke} />
+        <ChairTop x={55} y={14} fill={c0.fill} stroke={c0.stroke} />
+        <ChairBottom x={55} y={96} fill={c1.fill} stroke={c1.stroke} />
+        <ChairLeft x={14} y={55} fill={c2.fill} stroke={c2.stroke} />
+        <ChairRight x={96} y={55} fill={c3.fill} stroke={c3.stroke} />
         <rect
           x="27"
           y="27"
           width="56"
           height="56"
           rx="11"
-          fill={palette.tableFill}
+          fill={tableFill}
           stroke={strokeColor}
           strokeWidth={strokeW}
         />
@@ -260,6 +295,12 @@ export function TableShapeSvg({
   }
 
   if (shape === '6-seat') {
+    const c0 = chairStyle(0);
+    const c1 = chairStyle(1);
+    const c2 = chairStyle(2);
+    const c3 = chairStyle(3);
+    const c4 = chairStyle(4);
+    const c5 = chairStyle(5);
     return (
       <svg
         viewBox="0 0 148 110"
@@ -267,19 +308,19 @@ export function TableShapeSvg({
         className={`h-full w-full overflow-visible drop-shadow-xs ${className}`}
         aria-hidden="true"
       >
-        <ChairTop x={52} y={14} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairTop x={96} y={14} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairBottom x={52} y={96} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairBottom x={96} y={96} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairLeft x={14} y={55} fill={palette.chairFill} stroke={palette.chairStroke} />
-        <ChairRight x={134} y={55} fill={palette.chairFill} stroke={palette.chairStroke} />
+        <ChairTop x={52} y={14} fill={c0.fill} stroke={c0.stroke} />
+        <ChairTop x={96} y={14} fill={c1.fill} stroke={c1.stroke} />
+        <ChairBottom x={52} y={96} fill={c2.fill} stroke={c2.stroke} />
+        <ChairBottom x={96} y={96} fill={c3.fill} stroke={c3.stroke} />
+        <ChairLeft x={14} y={55} fill={c4.fill} stroke={c4.stroke} />
+        <ChairRight x={134} y={55} fill={c5.fill} stroke={c5.stroke} />
         <rect
           x="27"
           y="27"
           width="94"
           height="56"
           rx="18"
-          fill={palette.tableFill}
+          fill={tableFill}
           stroke={strokeColor}
           strokeWidth={strokeW}
         />
@@ -296,16 +337,19 @@ export function TableShapeSvg({
         className={`h-full w-full overflow-visible drop-shadow-xs ${className}`}
         aria-hidden="true"
       >
-        {radialAngles.map((deg) => (
-          <g key={deg} transform={`rotate(${deg} 62 62)`}>
-            <ChairTop x={62} y={14} fill={palette.chairFill} stroke={palette.chairStroke} />
-          </g>
-        ))}
+        {radialAngles.map((deg, idx) => {
+          const ci = chairStyle(idx);
+          return (
+            <g key={deg} transform={`rotate(${deg} 62 62)`}>
+              <ChairTop x={62} y={14} fill={ci.fill} stroke={ci.stroke} />
+            </g>
+          );
+        })}
         <circle
           cx="62"
           cy="62"
           r="34"
-          fill={palette.tableFill}
+          fill={tableFill}
           stroke={strokeColor}
           strokeWidth={strokeW}
         />
@@ -314,7 +358,7 @@ export function TableShapeSvg({
           cy="62"
           r="27"
           fill="none"
-          stroke={status === 'occupied' ? '#FDE68A' : '#F59E0B'}
+          stroke={isOccupied && !isPartialOccupied ? '#FDE68A' : '#F59E0B'}
           strokeWidth="1.5"
           strokeDasharray="4 3"
         />
@@ -322,7 +366,8 @@ export function TableShapeSvg({
     );
   }
 
-  // 'station': Bar stool / Barber chair / Salon station
+  // 'station': Counter seat / solo booth
+  const cs = chairStyle(0);
   return (
     <svg
       viewBox="0 0 92 92"
@@ -346,8 +391,8 @@ export function TableShapeSvg({
         cx="46"
         cy="54"
         r="24"
-        fill={palette.chairFill}
-        stroke={palette.chairStroke}
+        fill={cs.fill}
+        stroke={cs.stroke}
         strokeWidth="1.5"
         strokeDasharray="3 3"
       />
@@ -356,7 +401,7 @@ export function TableShapeSvg({
         cx="46"
         cy="52"
         r="18"
-        fill={palette.tableFill}
+        fill={tableFill}
         stroke={strokeColor}
         strokeWidth={strokeW}
       />

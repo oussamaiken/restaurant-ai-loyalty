@@ -15,6 +15,7 @@ const floorTableItemSchema = z.object({
   y_pct: z.coerce.number().min(6).max(94),
   rotation: z.coerce.number().int().min(0).max(359).default(0),
   status: z.enum(['available', 'occupied', 'reserved', 'cleaning']).default('available'),
+  seated_count: z.coerce.number().int().min(0).max(40).optional().default(0),
   active_guest_name: z.string().trim().max(120).nullable().optional().default(null),
   booking_id: z.string().uuid().nullable().optional().default(null),
   reserved_time: z.string().trim().max(24).nullable().optional().default(null),
@@ -27,6 +28,8 @@ const putFloorPlanSchema = z.object({
 const patchTableStatusSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(['available', 'occupied', 'reserved', 'cleaning']),
+  seated_count: z.coerce.number().int().min(0).max(40).optional(),
+  partySize: z.coerce.number().int().min(1).max(40).optional(),
   active_guest_name: z.string().trim().max(120).nullable().optional(),
   booking_id: z.string().uuid().nullable().optional(),
   reserved_time: z.string().trim().max(24).nullable().optional(),
@@ -157,24 +160,49 @@ export async function PATCH(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { id, status, active_guest_name, booking_id, reserved_time } = parsed.data;
+  const { id, status, seated_count, partySize, active_guest_name, booking_id, reserved_time } =
+    parsed.data;
   const nowIso = new Date().toISOString();
+
+  const resolvedSeatedCount =
+    status === 'available' || status === 'cleaning'
+      ? 0
+      : seated_count !== undefined
+        ? seated_count
+        : status === 'occupied'
+          ? partySize ?? 1
+          : partySize ?? 0;
 
   const updatePayload: Database['public']['Tables']['venue_tables']['Update'] = {
     status,
+    seated_count: resolvedSeatedCount,
     updated_at: nowIso,
     active_guest_name: status === 'available' || status === 'cleaning' ? null : active_guest_name ?? null,
     booking_id: status === 'available' || status === 'cleaning' ? null : booking_id ?? null,
     reserved_time: status === 'available' || status === 'cleaning' ? null : reserved_time ?? null,
   };
 
-  const { data: table, error } = await admin
+  let { data: table, error } = await admin
     .from('venue_tables')
     .update(updatePayload)
     .eq('id', id)
     .eq('restaurant_id', ctx.restaurant.id)
     .select('*')
     .single<VenueTable>();
+
+  if (error && (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('seated_count'))) {
+    const fallbackPayload = { ...updatePayload };
+    delete fallbackPayload.seated_count;
+    const retry = await admin
+      .from('venue_tables')
+      .update(fallbackPayload)
+      .eq('id', id)
+      .eq('restaurant_id', ctx.restaurant.id)
+      .select('*')
+      .single<VenueTable>();
+    table = retry.data;
+    error = retry.error;
+  }
 
   if (error || !table) {
     return NextResponse.json({ error: 'Failed to update table status' }, { status: 500 });
