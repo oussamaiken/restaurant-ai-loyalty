@@ -12,6 +12,7 @@ import {
   Disc,
   CalendarCheck,
   LayoutGrid,
+  Wallet,
 } from 'lucide-react';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushBadge } from '@/components/BrushBadge';
@@ -34,10 +35,11 @@ import { SettingsForm } from './SettingsForm';
 import { WheelManager } from './WheelManager';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
+import { StaffPayrollManager } from '@/components/admin/StaffPayrollManager';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'bookings' | 'floor' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 interface AdminDashboardClientProps {
   userEmail: string;
@@ -173,6 +175,7 @@ export function AdminDashboardClient({
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
     { id: 'floor', label: 'Floor Plan', icon: LayoutGrid },
     { id: 'menu', label: 'Menu & POS', icon: UtensilsCrossed },
+    { id: 'payroll', label: 'Staff & Payroll', icon: Wallet },
     { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
     { id: 'crm', label: 'CRM & Feedback', icon: Users },
     { id: 'qr', label: 'QR Generator', icon: QrCode },
@@ -351,6 +354,13 @@ export function AdminDashboardClient({
             onPaymentTimingChange={(nextTiming) =>
               setRestaurant((prev) => (prev ? { ...prev, payment_timing: nextTiming } : prev))
             }
+          />
+        )}
+        {activeTab === 'payroll' && (
+          <StaffPayrollManager
+            currency={restaurant.currency || 'USD'}
+            restaurantName={restaurant.name}
+            restaurantSlug={restaurant.slug}
           />
         )}
         {activeTab === 'wheel' && (

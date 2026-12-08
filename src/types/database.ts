@@ -11,6 +11,47 @@ export type KitchenStage = 'received' | 'preparing' | 'ready' | 'picked_up';
 export type PaymentMethod = 'cash' | 'card' | 'split';
 export type PaymentTiming = 'pay_after' | 'pay_before';
 export type OrderItemKitchenStatus = 'new' | 'preparing' | 'served';
+export type StaffPayType = 'hourly' | 'daily' | 'monthly';
+export type StaffPaymentType = 'salary' | 'advance' | 'bonus';
+export type StaffPaymentMethod = 'cash' | 'bank_transfer';
+
+export type StaffMember = {
+  id: string;
+  restaurant_id: string;
+  full_name: string;
+  role: string;
+  phone: string;
+  pay_type: StaffPayType;
+  base_rate: number;
+  is_active: boolean;
+  notes: string;
+  created_at: string;
+};
+
+export type StaffWorkLog = {
+  id: string;
+  restaurant_id: string;
+  staff_id: string;
+  work_date: string;
+  hours_worked: number;
+  shifts_count: number;
+  tips_or_bonus: number;
+  notes: string;
+  created_at: string;
+};
+
+export type StaffPayment = {
+  id: string;
+  restaurant_id: string;
+  staff_id: string;
+  payment_date: string;
+  period_month: string;
+  payment_type: StaffPaymentType;
+  amount: number;
+  payment_method: StaffPaymentMethod;
+  notes: string;
+  created_at: string;
+};
 
 export type TableOrderItem = {
   id: string;
@@ -849,6 +890,112 @@ export type Database = {
             columns: ['order_id'];
             isOneToOne: false;
             referencedRelation: 'table_orders';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      staff_members: {
+        Row: StaffMember;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          full_name: string;
+          role?: string;
+          phone?: string;
+          pay_type?: StaffPayType;
+          base_rate?: number;
+          is_active?: boolean;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          full_name: string;
+          role: string;
+          phone: string;
+          pay_type: StaffPayType;
+          base_rate: number;
+          is_active: boolean;
+          notes: string;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'staff_members_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      staff_work_logs: {
+        Row: StaffWorkLog;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          staff_id: string;
+          work_date?: string;
+          hours_worked?: number;
+          shifts_count?: number;
+          tips_or_bonus?: number;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          staff_id: string;
+          work_date: string;
+          hours_worked: number;
+          shifts_count: number;
+          tips_or_bonus: number;
+          notes: string;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'staff_work_logs_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      staff_payments: {
+        Row: StaffPayment;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          staff_id: string;
+          payment_date?: string;
+          period_month: string;
+          payment_type?: StaffPaymentType;
+          amount?: number;
+          payment_method?: StaffPaymentMethod;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          staff_id: string;
+          payment_date: string;
+          period_month: string;
+          payment_type: StaffPaymentType;
+          amount: number;
+          payment_method: StaffPaymentMethod;
+          notes: string;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'staff_payments_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
             referencedColumns: ['id'];
           }
         ];
