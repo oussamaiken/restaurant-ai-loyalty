@@ -15,7 +15,6 @@ import {
   FileText,
   Globe,
   LayoutGrid,
-  ListFilter,
   Mail,
   MessageSquareText,
   Phone,
@@ -33,7 +32,6 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { PacingSettingsModal, WaitlistQueueModal } from '@/components/bookings/PacingAndWaitlistModals';
 import { PreShiftReportModal } from '@/components/bookings/PreShiftReportModal';
-import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import {
   BOOKING_SOURCE_META,
   BOOKING_STATUS_META,
@@ -78,9 +76,9 @@ interface BookingsManagerProps {
   customers?: Pick<Customer, 'full_name' | 'email' | 'phone' | 'birth_month' | 'birth_day'>[];
   appUrl?: string;
   mode: 'admin' | 'staff';
-  openTakeawaySignal?: number;
   onBookingsChange?: (bookings: Booking[]) => void;
   onStatusChanged?: () => void;
+  onOpenFloorPlan?: () => void;
 }
 
 const FILTER_OPTIONS: { id: FilterTab; label: string }[] = [
@@ -102,14 +100,10 @@ export function BookingsManager({
   customers = [],
   appUrl,
   mode,
-  openTakeawaySignal = 0,
   onBookingsChange,
   onStatusChanged,
+  onOpenFloorPlan,
 }: BookingsManagerProps) {
-  const [viewMode, setViewMode] = useState<'list' | 'floor'>(
-    openTakeawaySignal > 0 ? 'floor' : 'list'
-  );
-  const effectiveViewMode = openTakeawaySignal > 0 ? 'floor' : viewMode;
   const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
   const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
   const [pacing, setPacing] = useState<RestaurantPacingConfig>(() =>
@@ -685,38 +679,26 @@ export function BookingsManager({
         </div>
       </div>
 
-      {/* View Switcher: List View vs Interactive Floor Plan */}
+      {/* Reservations Tools & Quick Floor Plan Shortcut */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Bookings display view"
-          className="inline-flex items-center rounded-2xl border border-stone-200 bg-white p-1 shadow-xs"
-        >
+        {onOpenFloorPlan ? (
           <button
             type="button"
-            onClick={() => setViewMode('list')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
-              viewMode === 'list'
-                ? 'bg-[#18181B] text-white shadow-xs'
-                : 'text-stone-600 hover:text-[#18181B]'
-            }`}
+            onClick={onOpenFloorPlan}
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
           >
-            <ListFilter className="h-3.5 w-3.5" />
-            List View
+            <LayoutGrid className="h-4 w-4" />
+            View Floor Plan &amp; Tables
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('floor')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
-              viewMode === 'floor'
-                ? 'bg-[#EA580C] text-white shadow-xs'
-                : 'text-stone-600 hover:text-[#EA580C]'
-            }`}
+        ) : (
+          <Link
+            href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
           >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            Floor Plan
-          </button>
-        </div>
+            <LayoutGrid className="h-4 w-4" />
+            View Floor Plan &amp; POS
+          </Link>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -750,45 +732,7 @@ export function BookingsManager({
         </div>
       </div>
 
-      {effectiveViewMode === 'floor' ? (
-        <FloorPlanWorkspace
-          restaurant={restaurant}
-          initialTables={initialVenueTables}
-          floorTableAvailable={floorTableAvailable}
-          bookings={activeList}
-          appUrl={appUrl}
-          mode={mode}
-          openTakeawaySignal={openTakeawaySignal}
-          onBookingSynced={(bookingId, tableLabel) => {
-            if (dataSource === 'sample') {
-              setSampleBookings((prev) =>
-                prev.map((row) =>
-                  row.id === bookingId
-                    ? { ...row, status: 'checked_in', service_or_table: tableLabel }
-                    : row
-                )
-              );
-              return;
-            }
-            setLiveBookings((prev) => {
-              const next = prev.map((row) =>
-                row.id === bookingId
-                  ? {
-                      ...row,
-                      status: 'checked_in' as BookingStatus,
-                      service_or_table: tableLabel,
-                      checked_in_at: new Date().toISOString(),
-                    }
-                  : row
-              );
-              onBookingsChange?.(next);
-              return next;
-            });
-          }}
-        />
-      ) : (
-        <>
-          {/* Smart Filter Bar & Search */}
+      {/* Smart Filter Bar & Search */}
       <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Status / View Filter Pills */}
@@ -980,15 +924,35 @@ export function BookingsManager({
                   {/* Right: 1-Click Host / Owner Status Actions */}
                   <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3 lg:border-t-0 lg:pt-0">
                     {(booking.status === 'confirmed' || booking.status === 'no_show') && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleStatusUpdate(booking, 'checked_in')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" />
-                        Check-In / Seat
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleStatusUpdate(booking, 'checked_in')}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Check-In / Seat
+                        </button>
+                        {onOpenFloorPlan ? (
+                          <button
+                            type="button"
+                            onClick={onOpenFloorPlan}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
+                            Assign Table
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
+                            Assign Table
+                          </Link>
+                        )}
+                      </>
                     )}
 
                     {(booking.status === 'checked_in' || booking.status === 'confirmed') && (
@@ -1043,8 +1007,6 @@ export function BookingsManager({
             );
           })}
         </div>
-      )}
-        </>
       )}
 
       {/* Add Manual Booking / Walk-In Modal */}

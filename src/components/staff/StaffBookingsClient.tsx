@@ -50,7 +50,6 @@ export function StaffBookingsClient({
   const [venueTables, setVenueTables] = useState<VenueTable[]>(initialVenueTables);
   const [floorTableAvailable, setFloorTableAvailable] = useState(initialFloorTableAvailable);
   const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
-  const [takeawaySignal, setTakeawaySignal] = useState(0);
 
   const [slugInput, setSlugInput] = useState(initialRestaurant?.slug ?? '');
   const [pin, setPin] = useState('');
@@ -147,7 +146,6 @@ export function StaffBookingsClient({
           restaurant={restaurant}
           activeSection="bookings"
           subtitle="Host Stand & Bookings"
-          onNewTakeaway={() => setTakeawaySignal((s) => s + 1)}
           onLock={() => void handleLockStand()}
           extraControls={
             <Link
@@ -328,7 +326,6 @@ export function StaffBookingsClient({
             initialVenueTables={venueTables}
             floorTableAvailable={floorTableAvailable}
             initialSlotAlerts={slotAlerts}
-            openTakeawaySignal={takeawaySignal}
             mode="staff"
           />
         )}

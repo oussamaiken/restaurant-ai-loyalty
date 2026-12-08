@@ -11,6 +11,7 @@ import {
   LogOut,
   Disc,
   CalendarCheck,
+  LayoutGrid,
 } from 'lucide-react';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushBadge } from '@/components/BrushBadge';
@@ -32,10 +33,11 @@ import { QrGenerator } from './QrGenerator';
 import { SettingsForm } from './SettingsForm';
 import { WheelManager } from './WheelManager';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
+import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'bookings' | 'floor' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 interface AdminDashboardClientProps {
   userEmail: string;
@@ -169,6 +171,7 @@ export function AdminDashboardClient({
   const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
     { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
+    { id: 'floor', label: 'Floor Plan', icon: LayoutGrid },
     { id: 'menu', label: 'Menu & POS', icon: UtensilsCrossed },
     { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
     { id: 'crm', label: 'CRM & Feedback', icon: Users },
@@ -276,7 +279,13 @@ export function AdminDashboardClient({
       <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip className="print:hidden" />
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
+      <main
+        className={
+          activeTab === 'floor'
+            ? 'w-full max-w-full overflow-x-hidden px-3 sm:px-6 pt-5'
+            : 'mx-auto max-w-7xl px-4 sm:px-6 pt-5'
+        }
+      >
         {activeTab === 'overview' && (
           <AnalyticsOverview
             restaurant={restaurant}
@@ -302,6 +311,31 @@ export function AdminDashboardClient({
             appUrl={appUrl}
             mode="admin"
             onBookingsChange={setBookings}
+            onOpenFloorPlan={() => setActiveTab('floor')}
+          />
+        )}
+        {activeTab === 'floor' && (
+          <FloorPlanWorkspace
+            restaurant={restaurant}
+            initialTables={initialVenueTables}
+            floorTableAvailable={floorTableAvailable}
+            bookings={bookings}
+            appUrl={appUrl}
+            mode="admin"
+            onBookingSynced={(bookingId, tableLabel) => {
+              setBookings((prev) =>
+                prev.map((row) =>
+                  row.id === bookingId
+                    ? {
+                        ...row,
+                        status: 'checked_in',
+                        service_or_table: tableLabel,
+                        checked_in_at: new Date().toISOString(),
+                      }
+                    : row
+                )
+              );
+            }}
           />
         )}
         {activeTab === 'menu' && (
