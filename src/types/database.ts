@@ -17,6 +17,68 @@ export type StaffSalaryCalcMode = 'fixed' | 'schedule_hours';
 export type StaffPaymentType = 'salary' | 'advance' | 'bonus';
 export type StaffPaymentMethod = 'cash' | 'bank_transfer';
 export type StaffScheduleStatus = 'scheduled' | 'completed' | 'absent' | 'day_off';
+export type InventoryUnit = 'kg' | 'g' | 'L' | 'ml' | 'pcs';
+export type ExpenseCategory =
+  | 'supplier_stock'
+  | 'utilities'
+  | 'rent'
+  | 'maintenance'
+  | 'marketing'
+  | 'other';
+export type ExpensePaymentMethod = 'cash' | 'card' | 'bank_transfer';
+
+export type InventoryItem = {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  unit: InventoryUnit;
+  current_stock: number;
+  min_stock_alert: number;
+  unit_cost: number;
+  supplier_name: string;
+  updated_at: string;
+};
+
+export type MenuItemRecipe = {
+  id: string;
+  restaurant_id: string;
+  menu_item_id: string;
+  inventory_item_id: string;
+  quantity_required: number;
+};
+
+export type BusinessExpense = {
+  id: string;
+  restaurant_id: string;
+  expense_date: string;
+  category: ExpenseCategory;
+  vendor_name: string;
+  invoice_number: string;
+  amount: number;
+  payment_method: ExpensePaymentMethod;
+  receipt_image_url: string;
+  restock_inventory_id: string | null;
+  restock_quantity: number;
+  notes: string;
+  created_at: string;
+};
+
+export type DailyZReport = {
+  id: string;
+  restaurant_id: string;
+  report_date: string;
+  closed_by: string;
+  opening_float: number;
+  expected_cash_sales: number;
+  counted_cash: number;
+  cash_difference: number;
+  card_sales_total: number;
+  split_sales_total: number;
+  total_orders_count: number;
+  total_gross_sales: number;
+  notes: string;
+  closed_at: string;
+};
 
 export type StaffMember = {
   id: string;
@@ -113,6 +175,7 @@ export type TableOrder = {
   payment_method: PaymentMethod | null;
   amount_tendered: number | null;
   change_due: number | null;
+  stock_deducted?: boolean;
   opened_at: string;
   ready_at: string | null;
   closed_at: string | null;
@@ -875,6 +938,7 @@ export type Database = {
           payment_method: PaymentMethod | null;
           amount_tendered: number | null;
           change_due: number | null;
+          stock_deducted?: boolean;
           opened_at: string;
           ready_at: string | null;
           closed_at: string | null;
@@ -1084,6 +1148,152 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'staff_payments_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      inventory_items: {
+        Row: InventoryItem;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          name: string;
+          unit?: InventoryUnit;
+          current_stock?: number;
+          min_stock_alert?: number;
+          unit_cost?: number;
+          supplier_name?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          name: string;
+          unit: InventoryUnit;
+          current_stock: number;
+          min_stock_alert: number;
+          unit_cost: number;
+          supplier_name: string;
+          updated_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'inventory_items_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      menu_item_recipes: {
+        Row: MenuItemRecipe;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          menu_item_id: string;
+          inventory_item_id: string;
+          quantity_required?: number;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          menu_item_id: string;
+          inventory_item_id: string;
+          quantity_required: number;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'menu_item_recipes_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      business_expenses: {
+        Row: BusinessExpense;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          expense_date?: string;
+          category?: ExpenseCategory;
+          vendor_name: string;
+          invoice_number?: string;
+          amount?: number;
+          payment_method?: ExpensePaymentMethod;
+          receipt_image_url?: string;
+          restock_inventory_id?: string | null;
+          restock_quantity?: number;
+          notes?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          expense_date: string;
+          category: ExpenseCategory;
+          vendor_name: string;
+          invoice_number: string;
+          amount: number;
+          payment_method: ExpensePaymentMethod;
+          receipt_image_url: string;
+          restock_inventory_id: string | null;
+          restock_quantity: number;
+          notes: string;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'business_expenses_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      daily_z_reports: {
+        Row: DailyZReport;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          report_date?: string;
+          closed_by?: string;
+          opening_float?: number;
+          expected_cash_sales?: number;
+          counted_cash?: number;
+          cash_difference?: number;
+          card_sales_total?: number;
+          split_sales_total?: number;
+          total_orders_count?: number;
+          total_gross_sales?: number;
+          notes?: string;
+          closed_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          report_date: string;
+          closed_by: string;
+          opening_float: number;
+          expected_cash_sales: number;
+          counted_cash: number;
+          cash_difference: number;
+          card_sales_total: number;
+          split_sales_total: number;
+          total_orders_count: number;
+          total_gross_sales: number;
+          notes: string;
+          closed_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'daily_z_reports_restaurant_id_fkey';
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';

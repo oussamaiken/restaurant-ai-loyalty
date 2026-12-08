@@ -36,6 +36,7 @@ import {
   TableShapeSvg,
 } from '@/components/floor/TableShapes';
 import { TablePosModal } from '@/components/pos/TablePosModal';
+import { ZReportModal } from '@/components/pos/ZReportModal';
 import { getTodayIsoDate } from '@/lib/bookings';
 import { formatPrice } from '@/lib/currency';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
@@ -136,6 +137,7 @@ export function FloorPlanWorkspace({
     orderType: OrderType;
     initialOrder: TableOrderWithItems | null;
   } | null>(null);
+  const [showZReportModal, setShowZReportModal] = useState(false);
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
@@ -820,6 +822,15 @@ export function FloorPlanWorkspace({
                   <ChefHat className="h-3.5 w-3.5" />
                   Kitchen Display
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setShowZReportModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                >
+                  <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
+                  End-of-Day Z-Report
+                </button>
 
                 {!onBackToAdmin && (
                   <button
@@ -1773,6 +1784,22 @@ export function FloorPlanWorkspace({
             setPosModalTarget((prev) =>
               prev ? { ...prev, initialOrder: updatedOrder } : null
             );
+            if (
+              updatedOrder &&
+              (updatedOrder.status === 'paid' || updatedOrder.kitchen_stage !== 'received')
+            ) {
+              void fetch(
+                `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurant.slug)}&includeMenu=true`,
+                { cache: 'no-store' }
+              )
+                .then((res) => (res.ok ? res.json() : null))
+                .then((json: { menuItems?: MenuItem[] } | null) => {
+                  if (Array.isArray(json?.menuItems)) {
+                    setMenuItems(json.menuItems);
+                  }
+                })
+                .catch(() => undefined);
+            }
           }}
           onTableStatusChanged={(tableId, nextStatus) => {
             setTables((prev) =>
@@ -1793,6 +1820,19 @@ export function FloorPlanWorkspace({
             );
           }}
           onClose={() => setPosModalTarget(null)}
+        />
+      )}
+
+      {showZReportModal && (
+        <ZReportModal
+          restaurant={restaurant}
+          onClose={() => setShowZReportModal(false)}
+          onSaved={(rep) => {
+            setToast({
+              type: 'success',
+              text: `Z-Report saved for ${rep.report_date} (Gross sales: ${formatPrice(rep.total_gross_sales, restaurant.currency || 'USD')})`,
+            });
+          }}
         />
       )}
     </div>

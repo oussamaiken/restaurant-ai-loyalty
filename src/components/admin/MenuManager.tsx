@@ -7,6 +7,7 @@ import {
   Check,
   Edit3,
   Loader2,
+  Package,
   Plus,
   Receipt,
   Sparkles,
@@ -17,6 +18,7 @@ import {
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { BrushBadge } from '@/components/BrushBadge';
+import { InventoryManager } from '@/components/admin/InventoryManager';
 import type { MenuItem, PaymentTiming } from '@/types/database';
 
 interface MenuManagerProps {
@@ -128,6 +130,7 @@ export function MenuManager({
   onPaymentTimingChange,
 }: MenuManagerProps) {
   const [items, setItems] = useState<MenuItem[]>(initialItems);
+  const [menuSubTab, setMenuSubTab] = useState<'catalog' | 'inventory'>('catalog');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [currentPaymentTiming, setCurrentPaymentTiming] = useState<PaymentTiming>(paymentTiming);
   const [savingPaymentTiming, setSavingPaymentTiming] = useState(false);
@@ -176,6 +179,18 @@ export function MenuManager({
       active = false;
     };
   }, [restaurantSlug]);
+
+  async function refreshMenuItems() {
+    try {
+      const res = await fetch('/api/admin/menu', { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as { items?: MenuItem[] };
+      if (res.ok && Array.isArray(data.items)) {
+        setItems(data.items);
+      }
+    } catch {
+      // Ignore refresh error
+    }
+  }
 
   async function handleDishPhotoUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -474,6 +489,38 @@ export function MenuManager({
         </div>
       </div>
 
+      {/* Sub-Tab Bar: Catalog & POS Settings vs Inventory & Recipes */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200/80 bg-white p-2 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setMenuSubTab('catalog')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
+            menuSubTab === 'catalog'
+              ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
+              : 'text-stone-600 hover:bg-[#FAF8F5] hover:text-[#18181B]'
+          }`}
+        >
+          <ChefHat className="h-4 w-4" />
+          Catalog &amp; POS Settings ({items.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMenuSubTab('inventory')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition ${
+            menuSubTab === 'inventory'
+              ? 'bg-[#EA580C] text-white shadow-xs'
+              : 'text-stone-600 hover:bg-[#FAF8F5] hover:text-[#18181B]'
+          }`}
+        >
+          <Package className="h-4 w-4" />
+          Inventory &amp; Recipes
+        </button>
+      </div>
+
+      {menuSubTab === 'inventory' ? (
+        <InventoryManager currency={currency} onMenuSynced={() => void refreshMenuItems()} />
+      ) : (
+        <>
       {/* Billing Workflow Mode Selector (Pay After vs Pay Before Eating) */}
       <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -973,6 +1020,8 @@ export function MenuManager({
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

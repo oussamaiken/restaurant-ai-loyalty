@@ -29,7 +29,14 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const file = formData.get('file');
     const rawKind = String(formData.get('kind') || 'logo').toLowerCase();
-    const kind = rawKind === 'cover' ? 'cover' : rawKind === 'menu' ? 'menu' : 'logo';
+    const kind =
+      rawKind === 'cover'
+        ? 'cover'
+        : rawKind === 'menu'
+          ? 'menu'
+          : rawKind === 'receipt'
+            ? 'receipt'
+            : 'logo';
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'Please choose an image file to upload' }, { status: 400 });
@@ -91,7 +98,7 @@ export async function POST(request: NextRequest) {
       data: { publicUrl },
     } = admin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
 
-    if (kind === 'menu') {
+    if (kind === 'menu' || kind === 'receipt') {
       return NextResponse.json({ image_url: publicUrl });
     }
 

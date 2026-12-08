@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { deductOrderStockIfNeeded } from '@/lib/inventory';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type {
@@ -581,8 +582,16 @@ export async function PATCH(request: NextRequest) {
         .eq('order_id', existing.id);
     }
 
+    const stockResult =
+      input.action === 'send_to_kitchen' || nextStage !== 'received'
+        ? await deductOrderStockIfNeeded(admin, restaurant.id, existing.id)
+        : { deducted: false, disabledDishNames: [] };
+
     const updated = await recalculateAndFetchOrder(admin, existing.id, existing.order_type === 'takeaway' ? 0 : 0.1);
-    return NextResponse.json({ order: updated });
+    return NextResponse.json({
+      order: updated,
+      autoSoldOutDishes: stockResult.disabledDishNames,
+    });
   }
 
   // 2. Settle & close bill -> honor restaurant payment_timing ('pay_before' vs 'pay_after')
@@ -623,6 +632,8 @@ export async function PATCH(request: NextRequest) {
         .eq('order_id', existing.id)
         .eq('kitchen_status', 'new');
     }
+
+    const stockResult = await deductOrderStockIfNeeded(admin, restaurant.id, existing.id);
 
     // Award VIP loyalty points if customer_id or guestPhone matches a customer
     let loyaltyAwarded = 0;
@@ -698,6 +709,7 @@ export async function PATCH(request: NextRequest) {
       order: updated,
       loyaltyAwarded,
       paymentTiming: isPayBefore ? 'pay_before' : 'pay_after',
+      autoSoldOutDishes: stockResult.disabledDishNames,
     });
   }
 
