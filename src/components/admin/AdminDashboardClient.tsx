@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BarChart3,
+  Check,
+  ChefHat,
+  ChevronDown,
   UtensilsCrossed,
   Users,
   QrCode,
@@ -11,6 +15,7 @@ import {
   LogOut,
   Disc,
   CalendarCheck,
+  ExternalLink,
   LayoutGrid,
   TrendingUp,
   Wallet,
@@ -102,6 +107,55 @@ export function AdminDashboardClient({
   const [metrics, setMetrics] = useState<AnalyticsMetrics>(initialMetrics);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [openDropdown, setOpenDropdown] = useState<'operations' | 'business' | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent | TouchEvent) {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  function openDropdownMenu(key: 'operations' | 'business') {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setOpenDropdown(key);
+  }
+
+  function scheduleCloseDropdown() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpenDropdown(null);
+    }, 150);
+  }
+
+  function selectNavTab(tab: AdminTab) {
+    setActiveTab(tab);
+    setOpenDropdown(null);
+  }
 
   function handleDeleteCustomer(customerId: string) {
     const removed = customers.find((c) => c.id === customerId);
@@ -172,18 +226,78 @@ export function AdminDashboardClient({
     );
   }
 
-  const tabs: { id: AdminTab; label: string; icon: typeof BarChart3 }[] = [
-    { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
-    { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
-    { id: 'floor', label: 'Floor Plan', icon: LayoutGrid },
-    { id: 'menu', label: 'Menu & POS', icon: UtensilsCrossed },
-    { id: 'payroll', label: 'Staff & Payroll', icon: Wallet },
-    { id: 'finance', label: 'Finance & Profit', icon: TrendingUp },
-    { id: 'wheel', label: 'Wheel & Offers', icon: Disc },
-    { id: 'crm', label: 'CRM & Feedback', icon: Users },
-    { id: 'qr', label: 'QR Generator', icon: QrCode },
-    { id: 'settings', label: 'Settings', icon: Settings },
+  const operationsItems: {
+    id: 'bookings' | 'menu';
+    label: string;
+    description: string;
+    icon: typeof CalendarCheck;
+  }[] = [
+    {
+      id: 'bookings',
+      label: 'Bookings & Waitlist',
+      description: 'Reservations, walk-ins & slot alerts',
+      icon: CalendarCheck,
+    },
+    {
+      id: 'menu',
+      label: 'Menu, Inventory & Recipes',
+      description: 'Dishes, stockroom & recipe margins',
+      icon: UtensilsCrossed,
+    },
   ];
+
+  const businessItems: {
+    id: 'finance' | 'payroll' | 'wheel' | 'crm' | 'qr' | 'settings';
+    label: string;
+    description: string;
+    icon: typeof TrendingUp;
+  }[] = [
+    {
+      id: 'finance',
+      label: 'Finance & Profit',
+      description: 'Net profit, expenses & Z-Reports',
+      icon: TrendingUp,
+    },
+    {
+      id: 'payroll',
+      label: 'Staff & Payroll',
+      description: 'Schedules, advances & payouts',
+      icon: Wallet,
+    },
+    {
+      id: 'wheel',
+      label: 'Wheel & Offers',
+      description: 'VIP spin prizes & promo rewards',
+      icon: Disc,
+    },
+    {
+      id: 'crm',
+      label: 'CRM & Feedback',
+      description: 'Guest profiles & dining reviews',
+      icon: Users,
+    },
+    {
+      id: 'qr',
+      label: 'QR Generator',
+      description: 'Table QR stands & print cards',
+      icon: QrCode,
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      description: 'Hours, PIN, branding & presets',
+      icon: Settings,
+    },
+  ];
+
+  const isOperationsActive = activeTab === 'bookings' || activeTab === 'menu';
+  const isBusinessActive =
+    activeTab === 'finance' ||
+    activeTab === 'payroll' ||
+    activeTab === 'wheel' ||
+    activeTab === 'crm' ||
+    activeTab === 'qr' ||
+    activeTab === 'settings';
 
   if (activeTab === 'floor') {
     return (
@@ -278,37 +392,244 @@ export function AdminDashboardClient({
           </button>
         </div>
 
-        {/* Navigation Tabs */}
-        <nav className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 sm:px-6 py-2.5">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className="shrink-0 cursor-pointer transition"
+        {/* Compact Navigation Bar with Hover/Click Dropdown Menus */}
+        <nav
+          ref={navRef}
+          aria-label="Admin Dashboard Navigation"
+          className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 sm:px-6 py-2.5"
+        >
+          {/* 1. Analytics Overview */}
+          <button
+            type="button"
+            onClick={() => selectNavTab('overview')}
+            className="shrink-0 cursor-pointer transition"
+          >
+            {activeTab === 'overview' ? (
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C]"
+                className="px-5 py-2"
+                contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
               >
-                {active ? (
-                  <BrushBadge
-                    variant="eyebrow"
-                    brushClassName="text-[#EA580C]"
-                    className="px-5 py-2"
-                    contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                <BarChart3 className="h-4 w-4 text-amber-200" />
+                Analytics Overview
+              </BrushBadge>
+            ) : (
+              <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
+                <BarChart3 className="h-4 w-4" />
+                Analytics Overview
+              </span>
+            )}
+          </button>
+
+          {/* 2. Floor Plan */}
+          <button
+            type="button"
+            onClick={() => selectNavTab('floor')}
+            className="shrink-0 cursor-pointer transition"
+          >
+            <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
+              <LayoutGrid className="h-4 w-4 text-[#F59E0B]" />
+              Floor Plan
+            </span>
+          </button>
+
+          {/* 3. Operations Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => openDropdownMenu('operations')}
+            onMouseLeave={scheduleCloseDropdown}
+          >
+            <button
+              type="button"
+              aria-expanded={openDropdown === 'operations'}
+              onClick={() =>
+                setOpenDropdown((prev) => (prev === 'operations' ? null : 'operations'))
+              }
+              className="shrink-0 cursor-pointer transition"
+            >
+              {isOperationsActive ? (
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#EA580C]"
+                  className="px-5 py-2"
+                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                >
+                  <UtensilsCrossed className="h-4 w-4 text-amber-200" />
+                  <span>Operations</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      openDropdown === 'operations' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </BrushBadge>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
+                    openDropdown === 'operations'
+                      ? 'bg-white/10 text-white'
+                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <UtensilsCrossed className="h-4 w-4" />
+                  <span>Operations</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      openDropdown === 'operations' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              )}
+            </button>
+
+            {openDropdown === 'operations' && (
+              <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
+                <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
+                  Daily Service &amp; Stock
+                </div>
+                <div className="space-y-1">
+                  {operationsItems.map((item) => {
+                    const ItemIcon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectNavTab(item.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+                          active
+                            ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
+                            : 'hover:bg-white text-stone-700'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
+                            }`}
+                          >
+                            <ItemIcon className="h-3.5 w-3.5" />
+                          </span>
+                          <div>
+                            <p className="text-xs font-black text-[#18181B]">{item.label}</p>
+                            <p className="text-[10px] text-stone-500">{item.description}</p>
+                          </div>
+                        </div>
+                        {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                      </button>
+                    );
+                  })}
+
+                  <Link
+                    href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                    onClick={() => setOpenDropdown(null)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
                   >
-                    <Icon className="h-4 w-4 text-amber-200" />
-                    {tab.label}
-                  </BrushBadge>
-                ) : (
-                  <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-400 hover:bg-white/5 hover:text-white transition whitespace-nowrap">
-                    <Icon className="h-4 w-4" />
-                    {tab.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
+                        <ChefHat className="h-3.5 w-3.5" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-black text-[#18181B]">Kitchen Display (KDS)</p>
+                        <p className="text-[10px] text-stone-500">Live kitchen ticket screen</p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Business & Growth Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => openDropdownMenu('business')}
+            onMouseLeave={scheduleCloseDropdown}
+          >
+            <button
+              type="button"
+              aria-expanded={openDropdown === 'business'}
+              onClick={() =>
+                setOpenDropdown((prev) => (prev === 'business' ? null : 'business'))
+              }
+              className="shrink-0 cursor-pointer transition"
+            >
+              {isBusinessActive ? (
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#EA580C]"
+                  className="px-5 py-2"
+                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
+                >
+                  <TrendingUp className="h-4 w-4 text-amber-200" />
+                  <span>Business &amp; Growth</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      openDropdown === 'business' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </BrushBadge>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
+                    openDropdown === 'business'
+                      ? 'bg-white/10 text-white'
+                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <TrendingUp className="h-4 w-4" />
+                  <span>Business &amp; Growth</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      openDropdown === 'business' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              )}
+            </button>
+
+            {openDropdown === 'business' && (
+              <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
+                <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
+                  Finance, Team &amp; Marketing
+                </div>
+                <div className="space-y-1">
+                  {businessItems.map((item) => {
+                    const ItemIcon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectNavTab(item.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
+                          active
+                            ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
+                            : 'hover:bg-white text-stone-700'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
+                            }`}
+                          >
+                            <ItemIcon className="h-3.5 w-3.5" />
+                          </span>
+                          <div>
+                            <p className="text-xs font-black text-[#18181B]">{item.label}</p>
+                            <p className="text-[10px] text-stone-500">{item.description}</p>
+                          </div>
+                        </div>
+                        {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
       </header>
 
