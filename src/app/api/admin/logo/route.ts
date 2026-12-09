@@ -11,6 +11,7 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
   'image/jpg': 'jpg',
   'image/webp': 'webp',
   'image/gif': 'gif',
+  'image/svg+xml': 'svg',
 };
 
 export async function POST(request: NextRequest) {
@@ -36,7 +37,9 @@ export async function POST(request: NextRequest) {
           ? 'menu'
           : rawKind === 'receipt'
             ? 'receipt'
-            : 'logo';
+            : rawKind === 'stamp_bg'
+              ? 'stamp_bg'
+              : 'logo';
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'Please choose an image file to upload' }, { status: 400 });
@@ -45,7 +48,7 @@ export async function POST(request: NextRequest) {
     const ext = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
     if (!ext) {
       return NextResponse.json(
-        { error: 'Unsupported image type. Please upload PNG, JPG, WebP, or GIF.' },
+        { error: 'Unsupported image type. Please upload PNG, JPG, WebP, GIF, or SVG.' },
         { status: 400 }
       );
     }
@@ -79,12 +82,30 @@ export async function POST(request: NextRequest) {
     const folder = ctx.restaurant ? ctx.restaurant.id : `drafts/${ctx.userId}`;
     const filePath = `${folder}/${kind}-${Date.now()}.${ext}`;
 
-    const { error: uploadError } = await admin.storage
+    let { error: uploadError } = await admin.storage
       .from(BUCKET_NAME)
       .upload(filePath, Buffer.from(arrayBuffer), {
         contentType: file.type,
         upsert: true,
       });
+
+    if (
+      uploadError &&
+      uploadError.message?.toLowerCase().includes('mime')
+    ) {
+      await admin.storage.updateBucket(BUCKET_NAME, {
+        public: true,
+        fileSizeLimit: MAX_FILE_SIZE_BYTES,
+        allowedMimeTypes: Object.keys(ALLOWED_MIME_TYPES),
+      });
+      const retry = await admin.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, Buffer.from(arrayBuffer), {
+          contentType: file.type,
+          upsert: true,
+        });
+      uploadError = retry.error;
+    }
 
     if (uploadError) {
       console.error('[API /admin/logo] Upload error:', uploadError);
@@ -98,7 +119,7 @@ export async function POST(request: NextRequest) {
       data: { publicUrl },
     } = admin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
 
-    if (kind === 'menu' || kind === 'receipt') {
+    if (kind === 'menu' || kind === 'receipt' || kind === 'stamp_bg') {
       return NextResponse.json({ image_url: publicUrl });
     }
 

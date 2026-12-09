@@ -321,6 +321,9 @@ export function RestaurantExperienceClient({
               rewardTitle={
                 restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'
               }
+              cardBg={restaurant.stamp_card_bg}
+              stampIcon={restaurant.stamp_card_icon}
+              bgOverlay={restaurant.stamp_card_bg_overlay}
             />
           </div>
         )}

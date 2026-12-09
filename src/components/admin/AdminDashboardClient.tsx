@@ -50,6 +50,7 @@ import { FinanceManager } from '@/components/admin/FinanceManager';
 import { AddBranchModal, MultiBranchOverview } from '@/components/admin/MultiBranchOverview';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
 type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
@@ -58,6 +59,8 @@ interface AdminDashboardClientProps {
   userEmail: string;
   initialRestaurant: Restaurant | null;
   initialRestaurants?: Restaurant[];
+  availableCardBackgrounds?: LoyaltyAssetOption[];
+  availableStampIcons?: LoyaltyAssetOption[];
   initialMenuItems: MenuItem[];
   initialWheelPrizes: WheelPrize[];
   initialMetrics: AnalyticsMetrics;
@@ -84,6 +87,8 @@ export function AdminDashboardClient({
   userEmail,
   initialRestaurant,
   initialRestaurants,
+  availableCardBackgrounds,
+  availableStampIcons,
   initialMenuItems,
   initialWheelPrizes,
   initialMetrics,
@@ -890,9 +895,15 @@ export function AdminDashboardClient({
           <WheelManager
             restaurant={restaurant}
             initialPrizes={wheelPrizes}
+            availableCardBackgrounds={availableCardBackgrounds}
+            availableStampIcons={availableStampIcons}
             onGamificationChange={(enabled) =>
               setRestaurant((prev) => (prev ? { ...prev, gamification_enabled: enabled } : prev))
             }
+            onRestaurantUpdated={(updated) => {
+              setRestaurant(updated);
+              setBranches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            }}
           />
         )}
         {activeTab === 'crm' && (

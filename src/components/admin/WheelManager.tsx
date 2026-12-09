@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Plus,
   Trash2,
@@ -10,16 +10,33 @@ import {
   Loader2,
   Sparkles,
   CheckCircle2,
+  Check,
+  Palette,
+  RotateCcw,
+  Smartphone,
+  Upload,
 } from 'lucide-react';
 import { SpinWheel } from '@/components/customer/SpinWheel';
+import { DigitalWalletCard } from '@/components/loyalty/DigitalWalletCard';
 import { BrushBadge } from '@/components/BrushBadge';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import {
+  DEFAULT_CARD_BACKGROUNDS,
+  DEFAULT_STAMP_ICONS,
+  clampBgOverlay,
+  resolveCardBackgroundUrl,
+  resolveStampIconUrl,
+  type LoyaltyAssetOption,
+} from '@/lib/loyalty-cards';
 import type { Restaurant, WheelPrize } from '@/types/database';
 
 interface WheelManagerProps {
   restaurant: Restaurant;
   initialPrizes: WheelPrize[];
+  availableCardBackgrounds?: LoyaltyAssetOption[];
+  availableStampIcons?: LoyaltyAssetOption[];
   onGamificationChange: (enabled: boolean) => void;
+  onRestaurantUpdated?: (updated: Restaurant) => void;
 }
 
 const PRESET_COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EC4899', '#8B5CF6', '#EF4444'];
@@ -27,7 +44,10 @@ const PRESET_COLORS = ['#10B981', '#3B82F6', '#F59E0B', '#EC4899', '#8B5CF6', '#
 export function WheelManager({
   restaurant,
   initialPrizes,
+  availableCardBackgrounds = DEFAULT_CARD_BACKGROUNDS,
+  availableStampIcons = DEFAULT_STAMP_ICONS,
   onGamificationChange,
+  onRestaurantUpdated,
 }: WheelManagerProps) {
   const [gamificationEnabled, setGamificationEnabled] = useState(
     restaurant.gamification_enabled
@@ -37,7 +57,21 @@ export function WheelManager({
   const [stampRewardTitle, setStampRewardTitle] = useState(
     restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'
   );
+  const [stampCardBg, setStampCardBg] = useState(
+    restaurant.stamp_card_bg || 'abstract-timekeeper.svg'
+  );
+  const [stampCardIcon, setStampCardIcon] = useState(
+    restaurant.stamp_card_icon || 'coffee.svg'
+  );
+  const [stampBgOverlay, setStampBgOverlay] = useState(
+    clampBgOverlay(restaurant.stamp_card_bg_overlay)
+  );
+  const [uploadingCustomBg, setUploadingCustomBg] = useState(false);
   const [savingStamp, setSavingStamp] = useState(false);
+
+  // Interactive phone preview state
+  const [previewStamps, setPreviewStamps] = useState(2);
+  const [previewFreeDishes, setPreviewFreeDishes] = useState(0);
 
   const [prizes, setPrizes] = useState<WheelPrize[]>(initialPrizes);
   const [newLabel, setNewLabel] = useState('');
@@ -92,29 +126,89 @@ export function WheelManager({
     }
   }
 
+  async function handleUploadCustomCardBg(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingCustomBg(true);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', 'stamp_bg');
+      const res = await fetch('/api/admin/logo', {
+        method: 'POST',
+        body: fd,
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        image_url?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.image_url) {
+        setError(json.error || 'Could not upload custom card background');
+        return;
+      }
+      setStampCardBg(json.image_url);
+      setStatusMsg('Custom background uploaded! Click "Save Card Design" to publish to customers.');
+    } catch {
+      setError('Network error uploading custom background');
+    } finally {
+      setUploadingCustomBg(false);
+    }
+  }
+
+  function handleSimulateVisit() {
+    const safeTarget = Math.max(1, Number(stampTarget) || 4);
+    const next = previewStamps + 1;
+    if (next >= safeTarget) {
+      setPreviewStamps(0);
+      setPreviewFreeDishes((prev) => prev + 1);
+    } else {
+      setPreviewStamps(next);
+    }
+  }
+
+  function handleResetPreview() {
+    setPreviewStamps(0);
+    setPreviewFreeDishes(0);
+  }
+
   async function handleSaveStampSettings(e: FormEvent) {
     e.preventDefault();
     setSavingStamp(true);
     setError(null);
     setStatusMsg(null);
     try {
+      const safeTarget = Math.max(1, Math.min(30, Number(stampTarget) || 4));
+      const safeOverlay = clampBgOverlay(stampBgOverlay);
       const res = await fetch('/api/admin/restaurant', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           stamp_card_enabled: stampEnabled,
-          stamp_card_target: Math.max(1, Math.min(30, Number(stampTarget) || 4)),
+          stamp_card_target: safeTarget,
           stamp_card_reward_title: stampRewardTitle.trim() || 'Free Main Dish on Your Next Visit',
+          stamp_card_bg: stampCardBg.trim() || 'abstract-timekeeper.svg',
+          stamp_card_icon: stampCardIcon.trim() || 'coffee.svg',
+          stamp_card_bg_overlay: safeOverlay,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        restaurant?: Restaurant;
+        error?: string;
+      };
       if (!res.ok) {
         setError(data.error || 'Could not save Digital Stamp Card settings');
         return;
       }
+      if (data.restaurant) {
+        onRestaurantUpdated?.(data.restaurant);
+      }
       setStatusMsg(
         stampEnabled
-          ? `Digital Stamp Card saved: Eat ${stampTarget} times -> ${stampRewardTitle}`
+          ? `Card Design saved! Eat ${safeTarget} times -> ${stampRewardTitle}`
           : 'Digital Stamp Card disabled.'
       );
     } catch {
@@ -283,27 +377,28 @@ export function WheelManager({
         </div>
       )}
 
-      {/* Digital Stamp Card ("Eat 4 Times, 5th Dish Free") Configuration */}
+      {/* Loyalty Card Design Studio & Live Customer Phone Preview */}
       <form
         onSubmit={handleSaveStampSettings}
-        className="rounded-3xl border border-[#EA580C]/20 bg-white p-5 shadow-xs space-y-4"
+        className="rounded-3xl border border-[#EA580C]/20 bg-white p-5 sm:p-6 shadow-xs space-y-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
           <div>
             <BrushBadge
               variant="tag"
               brushClassName="text-[#EA580C]/15"
               className="px-3.5 py-0.5"
-              contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+              contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
-              APPLE &amp; GOOGLE WALLET PASS
+              <Palette className="h-3 w-3" />
+              LOYALTY CARD DESIGN STUDIO
             </BrushBadge>
-            <h3 className="mt-1 text-base font-black uppercase tracking-tight text-[#18181B]">
+            <h3 className="mt-1.5 text-base sm:text-lg font-black uppercase tracking-tight text-[#18181B]">
               Digital Stamp Card (&ldquo;Eat {stampTarget} Times, Get #{stampTarget + 1} Free&rdquo;)
             </h3>
             <p className="text-xs text-stone-500">
-              Guests collect automatic visit stamps whenever a linked check is paid on POS, and
-              unlock a 1-tap Free Dish reward.
+              Customize your vector background, stamp icon, contrast tint, and reward goal — and test
+              every stamp live on the phone preview.
             </p>
           </div>
 
@@ -323,50 +418,276 @@ export function WheelManager({
           </ActionTooltip>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-4">
-            <label className="mb-1 block text-xs font-bold text-stone-600">
-              Paid Visits Required for Free Dish
-            </label>
-            <select
-              value={stampTarget}
-              onChange={(e) => setStampTarget(Number(e.target.value))}
-              className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm font-bold text-[#18181B] outline-none focus:border-[#EA580C]"
-            >
-              {[3, 4, 5, 6, 8, 9, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n} paid visits ({n + 1}th dish FREE)
-                </option>
-              ))}
-            </select>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* LEFT SIDE — OWNER CONTROLS */}
+          <div className="space-y-5 lg:col-span-7">
+            {/* 1. Choose Card Background */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-[#18181B]">
+                  1. Choose Card Background
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-[11px] font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition">
+                  {uploadingCustomBg ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EA580C]" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5 text-[#EA580C]" />
+                  )}
+                  {uploadingCustomBg ? 'Uploading...' : 'Upload Custom Background (.svg / .png)'}
+                  <input
+                    type="file"
+                    accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+                    disabled={uploadingCustomBg}
+                    onChange={(e) => void handleUploadCustomCardBg(e)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {availableCardBackgrounds.map((bg) => {
+                  const selected = stampCardBg === bg.file;
+                  return (
+                    <button
+                      key={bg.file}
+                      type="button"
+                      onClick={() => setStampCardBg(bg.file)}
+                      className={`group relative overflow-hidden rounded-2xl border-2 p-0.5 text-left transition ${
+                        selected
+                          ? 'border-[#EA580C] ring-2 ring-[#EA580C]/25 shadow-sm'
+                          : 'border-stone-200 hover:border-stone-400'
+                      }`}
+                    >
+                      <div className="relative h-14 w-full overflow-hidden rounded-[12px] bg-[#18181B]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveCardBackgroundUrl(bg.file)}
+                          alt={bg.label}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            backgroundColor: `rgba(24, 24, 27, ${stampBgOverlay})`,
+                          }}
+                        />
+                        {selected && (
+                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#EA580C] text-white shadow">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate px-1.5 py-1 text-[10px] font-bold text-[#18181B]">
+                        {bg.label}
+                      </p>
+                    </button>
+                  );
+                })}
+
+                {!availableCardBackgrounds.some((bg) => bg.file === stampCardBg) &&
+                  stampCardBg.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStampCardBg(stampCardBg)}
+                      className="relative overflow-hidden rounded-2xl border-2 border-[#EA580C] ring-2 ring-[#EA580C]/25 p-0.5 text-left shadow-sm"
+                    >
+                      <div className="relative h-14 w-full overflow-hidden rounded-[12px] bg-[#18181B]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveCardBackgroundUrl(stampCardBg)}
+                          alt="Custom Background"
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#EA580C] text-white shadow">
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      </div>
+                      <p className="truncate px-1.5 py-1 text-[10px] font-bold text-[#EA580C]">
+                        Custom Upload
+                      </p>
+                    </button>
+                  )}
+              </div>
+            </div>
+
+            {/* 2. Choose Stamp Icon */}
+            <div className="space-y-2">
+              <label className="block text-xs font-black uppercase tracking-wider text-[#18181B]">
+                2. Choose Stamp Icon
+              </label>
+              <div className="flex flex-wrap gap-2.5">
+                {availableStampIcons.map((icon) => {
+                  const selected = stampCardIcon === icon.file;
+                  return (
+                    <button
+                      key={icon.file}
+                      type="button"
+                      onClick={() => setStampCardIcon(icon.file)}
+                      className={`inline-flex items-center gap-2.5 rounded-2xl border-2 px-3.5 py-2 text-xs font-bold transition ${
+                        selected
+                          ? 'border-[#EA580C] bg-orange-50/70 text-[#18181B] shadow-xs'
+                          : 'border-stone-200 bg-[#FAF8F5] text-stone-700 hover:border-stone-400'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                          selected
+                            ? 'bg-[#EA580C] text-white'
+                            : 'bg-[#18181B] text-white'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveStampIconUrl(icon.file)}
+                          alt={icon.label}
+                          className="h-4 w-4 brightness-0 invert"
+                        />
+                      </span>
+                      <span>{icon.label}</span>
+                      {selected && <Check className="h-3.5 w-3.5 text-[#EA580C]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Text Readability Tint Slider */}
+            <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <label
+                  htmlFor="stamp-bg-overlay-slider"
+                  className="font-black uppercase tracking-wider text-[#18181B]"
+                >
+                  3. Text Readability Tint
+                </label>
+                <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 font-mono text-[11px] font-black text-[#F59E0B]">
+                  {Math.round(stampBgOverlay * 100)}% Dark Tint
+                </span>
+              </div>
+              <input
+                id="stamp-bg-overlay-slider"
+                type="range"
+                min={0.15}
+                max={0.65}
+                step={0.05}
+                value={stampBgOverlay}
+                onChange={(e) => setStampBgOverlay(clampBgOverlay(Number(e.target.value)))}
+                className="w-full cursor-pointer accent-[#EA580C]"
+              />
+              <div className="flex justify-between text-[10px] font-semibold text-stone-500">
+                <span>15% (Vibrant Vector)</span>
+                <span>35% (Balanced)</span>
+                <span>65% (High Contrast)</span>
+              </div>
+            </div>
+
+            {/* 4. Visits Target & Reward Name + Save Button */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-5">
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  4. Visits Target
+                </label>
+                <select
+                  value={stampTarget}
+                  onChange={(e) => {
+                    const nextTarget = Number(e.target.value);
+                    setStampTarget(nextTarget);
+                    setPreviewStamps((prev) => Math.min(prev, Math.max(0, nextTarget - 1)));
+                  }}
+                  className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm font-bold text-[#18181B] outline-none focus:border-[#EA580C]"
+                >
+                  {[3, 4, 5, 6, 8, 9, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n} paid visits ({n + 1}th dish FREE)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-7">
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  Unlocked Reward Label
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={stampRewardTitle}
+                  onChange={(e) => setStampRewardTitle(e.target.value)}
+                  placeholder="Free Main Dish on Your Next Visit"
+                  className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <ActionTooltip text="Saves your stamp card background, icon, readability tint, visit target, and reward text.">
+                <button
+                  type="submit"
+                  disabled={savingStamp}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-5 py-3 text-xs font-black uppercase tracking-wide text-[#F59E0B] shadow-sm hover:bg-stone-800 disabled:opacity-50 transition"
+                >
+                  {savingStamp ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  {savingStamp ? 'Saving Card Design...' : 'Save Card Design'}
+                </button>
+              </ActionTooltip>
+            </div>
           </div>
-          <div className="sm:col-span-6">
-            <label className="mb-1 block text-xs font-bold text-stone-600">
-              Unlocked Reward Label
-            </label>
-            <input
-              type="text"
-              required
-              value={stampRewardTitle}
-              onChange={(e) => setStampRewardTitle(e.target.value)}
-              placeholder="Free Main Dish on Your Next Visit"
-              className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
-            />
-          </div>
-          <div className="flex items-end sm:col-span-2">
-            <ActionTooltip
-              text="Rewards repeat guests with a free dish after they complete a set number of paid visits."
-              className="w-full"
-            >
-              <button
-                type="submit"
-                disabled={savingStamp}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50 transition"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {savingStamp ? 'Saving...' : 'Save Card'}
-              </button>
-            </ActionTooltip>
+
+          {/* RIGHT SIDE — LIVE CUSTOMER PHONE PREVIEW */}
+          <div className="lg:col-span-5 flex flex-col items-center">
+            <div className="w-full max-w-[360px] rounded-[36px] border-[7px] border-[#18181B] bg-[#FAF8F5] p-3.5 shadow-xl">
+              {/* Top Phone Speaker Notch */}
+              <div className="mb-3 flex items-center justify-between px-2">
+                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-stone-500">
+                  <Smartphone className="h-3 w-3 text-[#EA580C]" />
+                  Live Phone Preview
+                </span>
+                <div className="h-1.5 w-12 rounded-full bg-stone-300" />
+                <span className="font-mono text-[10px] font-bold text-emerald-700">
+                  {previewFreeDishes > 0 ? 'UNLOCKED' : `${previewStamps}/${stampTarget}`}
+                </span>
+              </div>
+
+              <DigitalWalletCard
+                compact
+                hideWalletButton
+                restaurantName={restaurant.name}
+                restaurantLogoUrl={restaurant.logo_url}
+                brandPrimaryColor={restaurant.brand_primary_color || '#EA580C'}
+                customerName="Sofia Rossi (VIP Preview)"
+                walletSerial="VL-PREVIEW1"
+                visitStamps={previewStamps}
+                stampTarget={stampTarget}
+                freeDishesAvailable={previewFreeDishes}
+                rewardTitle={stampRewardTitle || 'Free Main Dish on Your Next Visit'}
+                cardBg={stampCardBg}
+                stampIcon={stampCardIcon}
+                bgOverlay={stampBgOverlay}
+              />
+
+              {/* Interactive Visit Simulator Bar */}
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSimulateVisit}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#EA580C] px-3 py-2.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] active:scale-[0.98] transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Simulate Customer Visit (+1 Stamp)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetPreview}
+                  title="Reset simulator stamps"
+                  className="inline-flex items-center justify-center rounded-2xl border border-stone-200 bg-white p-2.5 text-stone-600 hover:bg-stone-100 transition"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </form>

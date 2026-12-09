@@ -144,6 +144,9 @@ export function DigitalPassClient({
             stampTarget={restaurant.stamp_card_target ?? 4}
             freeDishesAvailable={customer.free_dishes_available ?? 0}
             rewardTitle={restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'}
+            cardBg={restaurant.stamp_card_bg}
+            stampIcon={restaurant.stamp_card_icon}
+            bgOverlay={restaurant.stamp_card_bg_overlay}
           />
         )}
 

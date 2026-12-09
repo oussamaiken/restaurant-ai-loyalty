@@ -1,4 +1,6 @@
+import fs from 'fs';
 import os from 'os';
+import path from 'path';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -7,10 +9,44 @@ import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { getRestaurantAnalytics } from '@/lib/analytics';
 import { fetchRestaurantSlotAlerts } from '@/lib/booking-engine';
 import { fetchRestaurantBookings, fetchRestaurantVenueTables } from '@/lib/bookings';
+import {
+  DEFAULT_CARD_BACKGROUNDS,
+  DEFAULT_STAMP_ICONS,
+  formatAssetLabel,
+  type LoyaltyAssetOption,
+} from '@/lib/loyalty-cards';
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 import type { MenuItem } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
+
+function discoverLoyaltyAssets(
+  subDir: 'card-backgrounds' | 'stamp-icons',
+  defaults: LoyaltyAssetOption[]
+): LoyaltyAssetOption[] {
+  try {
+    const dir = path.join(process.cwd(), 'public', subDir);
+    if (!fs.existsSync(dir)) return defaults;
+    const files = fs
+      .readdirSync(dir)
+      .filter((name) => /\.(svg|png|jpe?g|webp)$/i.test(name));
+    if (files.length === 0) return defaults;
+
+    const knownMap = new Map(defaults.map((d) => [d.file, d]));
+    const ordered: LoyaltyAssetOption[] = [];
+    for (const def of defaults) {
+      if (files.includes(def.file)) ordered.push(def);
+    }
+    for (const f of files.sort()) {
+      if (!knownMap.has(f)) {
+        ordered.push({ file: f, label: formatAssetLabel(f) });
+      }
+    }
+    return ordered;
+  } catch {
+    return defaults;
+  }
+}
 
 function getLanNetworkUrl(): string | null {
   try {
@@ -60,12 +96,20 @@ export default async function AdminPage() {
       fetchRestaurantSlotAlerts(admin, restaurantId),
     ]);
 
+  const availableCardBackgrounds = discoverLoyaltyAssets(
+    'card-backgrounds',
+    DEFAULT_CARD_BACKGROUNDS
+  );
+  const availableStampIcons = discoverLoyaltyAssets('stamp-icons', DEFAULT_STAMP_ICONS);
+
   return (
     <AdminDashboardClient
       key={ctx.restaurant.id}
       userEmail={ctx.userEmail}
       initialRestaurant={ctx.restaurant}
       initialRestaurants={ctx.restaurants}
+      availableCardBackgrounds={availableCardBackgrounds}
+      availableStampIcons={availableStampIcons}
       initialMenuItems={(menuItems as MenuItem[]) ?? []}
       initialWheelPrizes={wheelPrizes}
       initialMetrics={analytics.metrics}
