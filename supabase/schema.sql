@@ -45,11 +45,15 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   stamp_card_target INTEGER NOT NULL DEFAULT 4,
   stamp_card_reward_title TEXT NOT NULL DEFAULT 'Free Main Dish on Your Next Visit',
   payment_timing TEXT NOT NULL DEFAULT 'pay_after' CHECK (payment_timing IN ('pay_after', 'pay_before')),
+  branch_label TEXT NOT NULL DEFAULT 'Main Branch',
+  is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+  group_name TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_restaurants_owner_id ON public.restaurants(owner_id);
+CREATE INDEX IF NOT EXISTS idx_restaurants_owner_primary ON public.restaurants(owner_id, is_primary DESC, created_at ASC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_restaurants_slug ON public.restaurants(slug);
 
 -- ------------------------------------------------------------------------------
@@ -255,53 +259,8 @@ CREATE TRIGGER trg_subscriptions_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
-CREATE OR REPLACE FUNCTION public.enforce_owner_restaurant_limit()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_existing_count INTEGER;
-  v_max_restaurants INTEGER := 1;
-  v_is_super_admin BOOLEAN := FALSE;
-BEGIN
-  SELECT COALESCE((u.raw_app_meta_data ->> 'role') = 'super_admin', FALSE)
-  INTO v_is_super_admin
-  FROM auth.users u
-  WHERE u.id = NEW.owner_id;
-
-  SELECT
-    COALESCE(s.max_restaurants, 1),
-    (COALESCE(v_is_super_admin, FALSE) OR COALESCE(s.is_super_admin, FALSE))
-  INTO v_max_restaurants, v_is_super_admin
-  FROM public.subscriptions s
-  WHERE s.user_id = NEW.owner_id;
-
-  IF v_is_super_admin THEN
-    RETURN NEW;
-  END IF;
-
-  SELECT COUNT(*)
-  INTO v_existing_count
-  FROM public.restaurants r
-  WHERE r.owner_id = NEW.owner_id
-    AND (TG_OP = 'INSERT' OR r.id <> NEW.id);
-
-  IF v_existing_count >= COALESCE(v_max_restaurants, 1) THEN
-    RAISE EXCEPTION 'Each TablePulse AI account may manage at most % restaurant(s) on the current plan.', COALESCE(v_max_restaurants, 1)
-      USING ERRCODE = 'check_violation';
-  END IF;
-
-  RETURN NEW;
-END;
-$$;
-
 DROP TRIGGER IF EXISTS trg_restaurants_enforce_owner_limit ON public.restaurants;
-CREATE TRIGGER trg_restaurants_enforce_owner_limit
-  BEFORE INSERT OR UPDATE OF owner_id ON public.restaurants
-  FOR EACH ROW
-  EXECUTE FUNCTION public.enforce_owner_restaurant_limit();
+DROP FUNCTION IF EXISTS public.enforce_owner_restaurant_limit();
 
 -- ------------------------------------------------------------------------------
 -- ATOMIC HELPER FUNCTIONS (SECURITY DEFINER for Server-Side Operations)
@@ -675,7 +634,10 @@ SELECT
   vat_takeaway_percent,
   stamp_card_enabled,
   stamp_card_target,
-  stamp_card_reward_title
+  stamp_card_reward_title,
+  branch_label,
+  is_primary,
+  group_name
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

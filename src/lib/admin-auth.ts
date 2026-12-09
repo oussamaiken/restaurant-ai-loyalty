@@ -1,12 +1,16 @@
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import type { Restaurant, Subscription } from '@/types/database';
 
+export const ACTIVE_BRANCH_COOKIE = 'visitloop_active_branch_id';
+
 export interface AuthenticatedOwnerContext {
   userId: string;
   userEmail: string;
   restaurant: Restaurant | null;
+  restaurants: Restaurant[];
   restaurantCount: number;
   subscription: Subscription | null;
   isSuperAdmin: boolean;
@@ -27,6 +31,8 @@ export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwner
 
   const userEmail = user.email || '';
   const admin = createAdminClient();
+  const cookieStore = await cookies();
+  const requestedBranchId = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value?.trim() || '';
 
   const [{ data: restaurants }, subscriptionRes] = await Promise.all([
     admin
@@ -42,8 +48,17 @@ export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwner
       .maybeSingle<Subscription>(),
   ]);
 
-  const ownedRestaurants = restaurants ?? [];
-  const restaurant = ownedRestaurants[0] ?? null;
+  const ownedRestaurants = [...(restaurants ?? [])].sort((a, b) => {
+    const aPrim = a.is_primary ? 1 : 0;
+    const bPrim = b.is_primary ? 1 : 0;
+    if (aPrim !== bPrim) return bPrim - aPrim;
+    return a.created_at.localeCompare(b.created_at);
+  });
+
+  const matchedBranch = requestedBranchId
+    ? ownedRestaurants.find((r) => r.id === requestedBranchId) ?? null
+    : null;
+  const restaurant = matchedBranch ?? ownedRestaurants[0] ?? null;
   const restaurantCount = ownedRestaurants.length;
 
   // Handle pre-migration state cleanly if subscriptions table isn't created yet
@@ -66,13 +81,13 @@ export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwner
   const isGrandfatheredSeedOwner = restaurant !== null;
 
   const hasActiveAccess = isSuperAdmin || hasPaidSubscription || isGrandfatheredSeedOwner;
-  const maxRestaurants = subscription?.max_restaurants ?? 1;
-  const canCreateRestaurant = isSuperAdmin || (hasPaidSubscription && restaurantCount < maxRestaurants);
+  const canCreateRestaurant = isSuperAdmin || hasActiveAccess;
 
   return {
     userId: user.id,
     userEmail,
     restaurant,
+    restaurants: ownedRestaurants,
     restaurantCount,
     subscription,
     isSuperAdmin,

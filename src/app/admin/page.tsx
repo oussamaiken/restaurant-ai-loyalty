@@ -62,8 +62,10 @@ export default async function AdminPage() {
 
   return (
     <AdminDashboardClient
+      key={ctx.restaurant.id}
       userEmail={ctx.userEmail}
       initialRestaurant={ctx.restaurant}
+      initialRestaurants={ctx.restaurants}
       initialMenuItems={(menuItems as MenuItem[]) ?? []}
       initialWheelPrizes={wheelPrizes}
       initialMetrics={analytics.metrics}

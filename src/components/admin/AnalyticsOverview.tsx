@@ -18,8 +18,10 @@ import {
   Clock,
   Filter,
   PieChart,
+  Layers,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import {
   CurvedHandArrow,
   DoubleUnderline,
@@ -143,6 +145,8 @@ interface AnalyticsOverviewProps {
   bookingSources?: BookingSourcePoint[];
   recentActivity: GuestActivityItem[];
   negativeAlerts: NegativeFeedbackAlert[];
+  branchCount?: number;
+  onOpenChainOverview?: () => void;
   onSwitchTab: (tab: 'overview' | 'bookings' | 'menu' | 'wheel' | 'crm' | 'qr' | 'settings') => void;
 }
 
@@ -155,6 +159,8 @@ export function AnalyticsOverview({
   bookingSources = [],
   recentActivity,
   negativeAlerts,
+  branchCount = 1,
+  onOpenChainOverview,
   onSwitchTab,
 }: AnalyticsOverviewProps) {
   const [dataMode, setDataMode] = useState<'sample' | 'live'>(
@@ -275,29 +281,44 @@ export function AnalyticsOverview({
           )}
         </div>
 
-        <div className="inline-flex items-center rounded-full border border-[#18181B]/15 bg-white p-1 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setDataMode('live')}
-            className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
-              dataMode === 'live'
-                ? 'bg-[#18181B] text-white shadow-xs'
-                : 'text-stone-600 hover:text-[#18181B]'
-            }`}
-          >
-            Live Data
-          </button>
-          <button
-            type="button"
-            onClick={() => setDataMode('sample')}
-            className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
-              dataMode === 'sample'
-                ? 'bg-[#EA580C] text-white shadow-xs'
-                : 'text-stone-600 hover:text-[#18181B]'
-            }`}
-          >
-            Sample Preview
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenChainOverview && (
+            <ActionTooltip text="View combined sales, net profit, bookings, and low-stock alerts across all branches.">
+              <button
+                type="button"
+                onClick={onOpenChainOverview}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#18181B]/15 bg-white px-4 py-2 text-xs font-black text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition cursor-pointer"
+              >
+                <Layers className="h-3.5 w-3.5 text-[#EA580C]" />
+                All Branches ({branchCount})
+              </button>
+            </ActionTooltip>
+          )}
+
+          <div className="inline-flex items-center rounded-full border border-[#18181B]/15 bg-white p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setDataMode('live')}
+              className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
+                dataMode === 'live'
+                  ? 'bg-[#18181B] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              Live Data
+            </button>
+            <button
+              type="button"
+              onClick={() => setDataMode('sample')}
+              className={`rounded-full px-4 py-1.5 text-xs font-black transition cursor-pointer ${
+                dataMode === 'sample'
+                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              Sample Preview
+            </button>
+          </div>
         </div>
       </div>
 

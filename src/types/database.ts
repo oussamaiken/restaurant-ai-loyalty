@@ -287,6 +287,9 @@ export type Restaurant = {
   stamp_card_target?: number;
   stamp_card_reward_title?: string;
   payment_timing?: PaymentTiming;
+  branch_label?: string;
+  is_primary?: boolean;
+  group_name?: string;
   created_at: string;
   updated_at: string;
 };
@@ -323,6 +326,9 @@ export type PublicRestaurant = Pick<
   | 'stamp_card_target'
   | 'stamp_card_reward_title'
   | 'payment_timing'
+  | 'branch_label'
+  | 'is_primary'
+  | 'group_name'
 >;
 
 export type MenuItem = {
@@ -481,6 +487,9 @@ export type Database = {
           stamp_card_target?: number;
           stamp_card_reward_title?: string;
           payment_timing?: PaymentTiming;
+          branch_label?: string;
+          is_primary?: boolean;
+          group_name?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -520,6 +529,9 @@ export type Database = {
           stamp_card_target: number;
           stamp_card_reward_title: string;
           payment_timing: PaymentTiming;
+          branch_label: string;
+          is_primary: boolean;
+          group_name: string;
           created_at: string;
           updated_at: string;
         }>;

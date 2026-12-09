@@ -5,9 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BarChart3,
+  Building2,
   Check,
   ChefHat,
   ChevronDown,
+  Layers,
+  Loader2,
+  Plus,
   UtensilsCrossed,
   Users,
   QrCode,
@@ -43,15 +47,17 @@ import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { StaffPayrollManager } from '@/components/admin/StaffPayrollManager';
 import { FinanceManager } from '@/components/admin/FinanceManager';
+import { AddBranchModal, MultiBranchOverview } from '@/components/admin/MultiBranchOverview';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 interface AdminDashboardClientProps {
   userEmail: string;
   initialRestaurant: Restaurant | null;
+  initialRestaurants?: Restaurant[];
   initialMenuItems: MenuItem[];
   initialWheelPrizes: WheelPrize[];
   initialMetrics: AnalyticsMetrics;
@@ -77,6 +83,7 @@ interface AdminDashboardClientProps {
 export function AdminDashboardClient({
   userEmail,
   initialRestaurant,
+  initialRestaurants,
   initialMenuItems,
   initialWheelPrizes,
   initialMetrics,
@@ -100,6 +107,13 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
+  const [branches, setBranches] = useState<Restaurant[]>(
+    initialRestaurants && initialRestaurants.length > 0
+      ? initialRestaurants
+      : initialRestaurant
+        ? [initialRestaurant]
+        : []
+  );
   const [menuItems, setMenuItems] = useState<MenuItem[]>(initialMenuItems);
   const [wheelPrizes, setWheelPrizes] = useState<WheelPrize[]>(initialWheelPrizes);
   const [customers, setCustomers] = useState<CrmCustomerRow[]>(initialCustomers);
@@ -109,7 +123,12 @@ export function AdminDashboardClient({
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [openDropdown, setOpenDropdown] = useState<'operations' | 'business' | null>(null);
+  const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
+  const [addBranchOpen, setAddBranchOpen] = useState(false);
+  const [switchingBranchId, setSwitchingBranchId] = useState<string | null>(null);
+  const [chainRefreshCounter, setChainRefreshCounter] = useState(0);
   const navRef = useRef<HTMLElement | null>(null);
+  const branchDropdownRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -117,10 +136,14 @@ export function AdminDashboardClient({
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
       }
+      if (branchDropdownRef.current && !branchDropdownRef.current.contains(e.target as Node)) {
+        setBranchDropdownOpen(false);
+      }
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setOpenDropdown(null);
+        setBranchDropdownOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutside);
@@ -156,6 +179,31 @@ export function AdminDashboardClient({
   function selectNavTab(tab: AdminTab) {
     setActiveTab(tab);
     setOpenDropdown(null);
+    setBranchDropdownOpen(false);
+  }
+
+  async function handleSwitchBranch(targetBranchId: string) {
+    setBranchDropdownOpen(false);
+    if (!restaurant) return;
+    if (targetBranchId === restaurant.id) {
+      setActiveTab('overview');
+      return;
+    }
+
+    setSwitchingBranchId(targetBranchId);
+    try {
+      const res = await fetch('/api/admin/branches', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeBranchId: targetBranchId }),
+      });
+      if (res.ok) {
+        setActiveTab('overview');
+        router.refresh();
+      }
+    } finally {
+      setSwitchingBranchId(null);
+    }
   }
 
   function handleDeleteCustomer(customerId: string) {
@@ -373,6 +421,121 @@ export function AdminDashboardClient({
                   {userEmail}
                 </p>
               </div>
+            </div>
+
+            {/* 1-Click Branch Switcher Dropdown */}
+            <div ref={branchDropdownRef} className="relative">
+              <ActionTooltip
+                text="Switch between your restaurant branches or view combined Chain totals across all locations."
+                placement="bottom"
+              >
+                <button
+                  type="button"
+                  onClick={() => setBranchDropdownOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-black text-white hover:border-[#EA580C] hover:bg-white/15 transition cursor-pointer"
+                >
+                  {switchingBranchId ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
+                  ) : (
+                    <Building2 className="h-3.5 w-3.5 text-[#F59E0B]" />
+                  )}
+                  <span className="max-w-[150px] truncate">
+                    {activeTab === 'chain'
+                      ? `All Branches (${branches.length})`
+                      : restaurant.branch_label?.trim() ||
+                        (restaurant.is_primary ? 'Main Branch' : restaurant.name)}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-stone-400 transition-transform ${
+                      branchDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </ActionTooltip>
+
+              {branchDropdownOpen && (
+                <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
+                  <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
+                    Multi-Branch Switcher ({branches.length})
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => selectNavTab('chain')}
+                    className={`mb-1 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+                      activeTab === 'chain'
+                        ? 'bg-[#EA580C]/15 text-[#18181B] ring-1 ring-[#EA580C]/35'
+                        : 'hover:bg-white text-stone-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
+                        <Layers className="h-3.5 w-3.5" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-black text-[#18181B]">
+                          All Branches (Chain Summary)
+                        </p>
+                        <p className="text-[10px] text-stone-500">
+                          Combined sales, profit &amp; stock alerts
+                        </p>
+                      </div>
+                    </div>
+                    {activeTab === 'chain' && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                  </button>
+
+                  <div className="my-1.5 border-t border-stone-200" />
+
+                  <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
+                    {branches.map((b) => {
+                      const isCurrent = b.id === restaurant.id && activeTab !== 'chain';
+                      const label =
+                        b.branch_label?.trim() || (b.is_primary ? 'Main Branch' : b.name);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => void handleSwitchBranch(b.id)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
+                            isCurrent
+                              ? 'bg-white shadow-xs ring-1 ring-[#EA580C]/40'
+                              : 'hover:bg-white text-stone-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                isCurrent ? 'bg-emerald-500' : 'bg-[#EA580C]'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-black text-[#18181B]">{label}</p>
+                              <p className="truncate text-[10px] text-stone-500">
+                                {b.name} · {b.currency || 'USD'}
+                              </p>
+                            </div>
+                          </div>
+                          {isCurrent && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-1.5 border-t border-stone-200 pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBranchDropdownOpen(false);
+                        setAddBranchOpen(true);
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add New Branch
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -655,6 +818,15 @@ export function AdminDashboardClient({
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
+        {activeTab === 'chain' && (
+          <MultiBranchOverview
+            activeBranchId={restaurant.id}
+            switchingBranchId={switchingBranchId}
+            refreshTrigger={chainRefreshCounter}
+            onOpenBranch={handleSwitchBranch}
+            onOpenAddBranchModal={() => setAddBranchOpen(true)}
+          />
+        )}
         {activeTab === 'overview' && (
           <AnalyticsOverview
             restaurant={restaurant}
@@ -665,6 +837,8 @@ export function AdminDashboardClient({
             bookingSources={initialBookingSources}
             recentActivity={initialRecentActivity}
             negativeAlerts={negativeAlerts}
+            branchCount={branches.length}
+            onOpenChainOverview={() => selectNavTab('chain')}
             onSwitchTab={setActiveTab}
           />
         )}
@@ -742,12 +916,16 @@ export function AdminDashboardClient({
             defaultOwnerEmail={userEmail}
             planBadgeText={
               isSuperAdmin
-                ? `Super Admin · ${restaurantCount} Location${restaurantCount === 1 ? '' : 's'} Active`
-                : `${Math.min(restaurantCount, maxRestaurants)} / ${maxRestaurants} Restaurant Active`
+                ? `Super Admin · ${Math.max(restaurantCount, branches.length)} Location${Math.max(restaurantCount, branches.length) === 1 ? '' : 's'} Active`
+                : `${Math.max(restaurantCount, branches.length)} ${Math.max(restaurantCount, branches.length) === 1 ? 'Branch' : 'Branches'} Active (Max ${Math.max(maxRestaurants, branches.length)})`
             }
-            onSaved={(updated) => setRestaurant(updated)}
+            onSaved={(updated) => {
+              setRestaurant(updated);
+              setBranches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            }}
             onPresetApplied={({ restaurant: nextRest, wheelPrizes: nextPrizes, menuItems: nextItems }) => {
               setRestaurant(nextRest);
+              setBranches((prev) => prev.map((b) => (b.id === nextRest.id ? nextRest : b)));
               if (nextPrizes.length > 0) setWheelPrizes(nextPrizes);
               if (nextItems.length > 0) setMenuItems(nextItems);
               router.refresh();
@@ -755,6 +933,21 @@ export function AdminDashboardClient({
           />
         )}
       </main>
+
+      {addBranchOpen && (
+        <AddBranchModal
+          existingBranches={branches}
+          defaultBranchId={restaurant.id}
+          onClose={() => setAddBranchOpen(false)}
+          onCreated={(createdBranch) => {
+            setBranches((prev) => [...prev, createdBranch]);
+            setAddBranchOpen(false);
+            setChainRefreshCounter((c) => c + 1);
+            setActiveTab('overview');
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
