@@ -1,11 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { PageTransition } from '@/components/PageTransition';
-import {
-  LANG_COOKIE_NAME,
-  LanguageProvider,
-  normalizeLang,
-} from '@/lib/i18n';
+import { LanguageProvider } from '@/lib/i18n';
+import { LANG_COOKIE_NAME, normalizeLang } from '@/lib/language';
 import './globals.css';
 
 export const metadata: Metadata = {

@@ -14,10 +14,14 @@ import {
   type TranslationKey,
 } from '@/lib/translations/en';
 import { huTranslations } from '@/lib/translations/hu';
+import {
+  LANG_COOKIE_NAME,
+  LANG_STORAGE_KEY,
+  normalizeLang,
+} from '@/lib/language';
 import type { AppLanguage } from '@/types/database';
 
-export const LANG_STORAGE_KEY = 'visitloop_lang';
-export const LANG_COOKIE_NAME = 'visitloop_lang';
+export { LANG_COOKIE_NAME, LANG_STORAGE_KEY, normalizeLang };
 
 interface LanguageContextValue {
   lang: AppLanguage;
@@ -28,14 +32,6 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
-
-export function normalizeLang(raw?: string | null): AppLanguage | null {
-  if (!raw) return null;
-  const clean = raw.trim().toLowerCase();
-  if (clean === 'hu') return 'hu';
-  if (clean === 'en') return 'en';
-  return null;
-}
 
 function persistLangChoice(next: AppLanguage) {
   try {
