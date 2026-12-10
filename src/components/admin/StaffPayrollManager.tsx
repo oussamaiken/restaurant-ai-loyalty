@@ -331,7 +331,13 @@ export function StaffPayrollManager({
   );
 
   useEffect(() => {
-    void loadPayroll(selectedMonth, weekStart);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadPayroll(selectedMonth, weekStart);
+    });
+    return () => {
+      active = false;
+    };
   }, [selectedMonth, weekStart, loadPayroll]);
 
   const summaryByStaffId = useMemo(() => {

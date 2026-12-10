@@ -27,6 +27,8 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type {
@@ -90,6 +92,7 @@ export function TablePosModal({
   onTableStatusChanged,
   onClose,
 }: TablePosModalProps) {
+  const { t } = useLanguage();
   const effectivePaymentTiming: PaymentTiming =
     paymentTiming ?? restaurant.payment_timing ?? 'pay_after';
   const isPayBefore = effectivePaymentTiming === 'pay_before';
@@ -224,7 +227,7 @@ export function TablePosModal({
       }
     }
     return null;
-  }, [lastAddedMenuItem, menuItems, order?.items]);
+  }, [lastAddedMenuItem, menuItems, order]);
 
   async function postOrderMutation(payload: Record<string, unknown>, actionKey: string) {
     setBusyAction(actionKey);
@@ -698,7 +701,7 @@ export function TablePosModal({
                   <h2 className="text-lg font-black tracking-tight text-[#18181B]">
                     {orderType === 'dine_in' && table
                       ? `Table ${table.label} • ${table.zone}`
-                      : 'Takeaway Counter POS'}
+                      : t('pos.counterTakeaway')}
                   </h2>
                   {order ? (
                     <span className="rounded-lg bg-[#18181B] px-2.5 py-0.5 font-mono text-xs font-bold text-[#F59E0B]">
@@ -744,6 +747,7 @@ export function TablePosModal({
             </div>
 
             <div className="flex items-center gap-2">
+              <LanguageToggle />
               {toastMessage && (
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200">
                   <Check className="h-3.5 w-3.5" />
@@ -761,7 +765,7 @@ export function TablePosModal({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
                   >
                     <Printer className="h-4 w-4 text-[#EA580C]" />
-                    80mm Print
+                    {t('pos.print80mm')}
                   </button>
                 </ActionTooltip>
               )}
@@ -790,7 +794,7 @@ export function TablePosModal({
                   aria-label="Close POS"
                 >
                   <X className="h-4 w-4" />
-                  Back to Floor
+                  {t('pos.backToFloor')}
                 </button>
               </ActionTooltip>
             </div>
@@ -834,7 +838,7 @@ export function TablePosModal({
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     disabled={isCompletedPaid}
-                    placeholder="Guest Name"
+                    placeholder={t('pos.guestNamePlaceholder')}
                     className="col-span-5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
                   />
                   <ActionTooltip
@@ -848,7 +852,7 @@ export function TablePosModal({
                         value={guestPhone}
                         onChange={(e) => setGuestPhone(e.target.value)}
                         disabled={isCompletedPaid}
-                        placeholder="Phone (VIP Lookup)"
+                        placeholder={t('pos.phoneLookupPlaceholder')}
                         className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-2.5 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
                       />
                     </div>
@@ -863,7 +867,7 @@ export function TablePosModal({
                       onClick={handleSyncGuestDetails}
                       className="w-full rounded-xl bg-[#18181B] px-2 py-2 text-[11px] font-bold text-white transition hover:bg-stone-800 disabled:opacity-50"
                     >
-                      {busyAction === 'sync-guest' ? '...' : 'Save'}
+                      {busyAction === 'sync-guest' ? '...' : t('pos.save')}
                     </button>
                   </ActionTooltip>
                 </div>
@@ -876,7 +880,7 @@ export function TablePosModal({
                         <span>VIP {vipCustomer.name}</span>
                       </div>
                       <span className="font-semibold text-amber-800">
-                        {vipCustomer.visit_stamps ?? 0}/{restaurant.stamp_card_target ?? 4} stamps
+                        {vipCustomer.visit_stamps ?? 0}/{restaurant.stamp_card_target ?? 4} {t('guest.stamps')}
                         {' · '}
                         {vipCustomer.points_balance} pts
                       </span>
@@ -895,7 +899,7 @@ export function TablePosModal({
                           <Sparkles className="h-3.5 w-3.5" />
                           {busyAction === 'redeem-free-dish'
                             ? 'Applying Free Dish...'
-                            : `Redeem Free Dish Reward (${vipCustomer.free_dishes_available} Available)`}
+                            : `${t('pos.redeemFreeDish')} (${vipCustomer.free_dishes_available})`}
                         </button>
                       </ActionTooltip>
                     )}
@@ -908,7 +912,7 @@ export function TablePosModal({
                     value={allergyNotes}
                     onChange={(e) => setAllergyNotes(e.target.value)}
                     disabled={isCompletedPaid}
-                    placeholder="Allergy or dietary guardrail (shows bright red on KDS)..."
+                    placeholder={t('pos.allergyPlaceholder')}
                     className={`w-full rounded-xl border px-3 py-1.5 text-xs font-medium outline-none transition ${
                       hasAllergy
                         ? 'border-red-300 bg-red-50 text-red-900 focus:border-red-500'
@@ -937,7 +941,7 @@ export function TablePosModal({
                 {!order || order.items.length === 0 ? (
                   <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-[#FAF8F5] p-6 text-center">
                     <UtensilsCrossed className="mb-2 h-8 w-8 text-[#EA580C]/70" />
-                    <p className="text-sm font-bold text-[#18181B]">Check is empty</p>
+                    <p className="text-sm font-bold text-[#18181B]">{t('pos.emptyCheck')}</p>
                     <p className="mt-1 max-w-xs text-xs text-stone-500">
                       Tap dishes on the menu panel to start building{' '}
                       {orderType === 'dine_in' && table ? `Table ${table.label}'s` : 'this'} order.
@@ -1002,7 +1006,7 @@ export function TablePosModal({
                                 onClick={() => handleSaveItemNote(item)}
                                 className="rounded-lg bg-[#EA580C] px-2.5 py-1 text-xs font-bold text-white"
                               >
-                                Save
+                                {t('pos.save')}
                               </button>
                             </div>
                           )}
@@ -1043,7 +1047,7 @@ export function TablePosModal({
                                     }}
                                     className="h-10 rounded-xl border border-stone-200 bg-white px-3 text-xs font-bold text-stone-700 hover:bg-stone-100"
                                   >
-                                    {item.notes ? 'Edit Note' : '+ Note'}
+                                    {item.notes ? t('pos.editNote') : t('pos.addNote')}
                                   </button>
                                 </ActionTooltip>
                                 <ActionTooltip text="Removes this dish from the order check.">
@@ -1071,7 +1075,7 @@ export function TablePosModal({
               <div className="shrink-0 border-t border-stone-200 bg-[#FAF8F5] p-4 shadow-[0_-6px_18px_rgba(24,24,27,0.05)]">
                 <div className="space-y-1.5 text-xs">
                   <div className="flex items-center justify-between text-stone-600">
-                    <span>Subtotal</span>
+                    <span>{t('pos.subtotal')}</span>
                     <span className="font-bold text-[#18181B]">
                       {formatPrice(Number(order?.subtotal ?? 0), currency)}
                     </span>
@@ -1094,7 +1098,7 @@ export function TablePosModal({
                         }}
                         className="h-3.5 w-3.5 rounded accent-[#EA580C]"
                       />
-                      <span>Service Charge (10%)</span>
+                      <span>{t('pos.serviceCharge')} (10%)</span>
                     </label>
                     <span className="font-bold text-[#18181B]">
                       {formatPrice(Number(order?.service_charge ?? 0), currency)}
@@ -1112,12 +1116,12 @@ export function TablePosModal({
                   )}
                   {depositCredited > 0 && (
                     <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
-                      <span>- Deposit Paid</span>
+                      <span>- {t('pos.depositPaid')}</span>
                       <span>-{formatPrice(depositCredited, currency)}</span>
                     </div>
                   )}
                   <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-base font-black text-[#18181B]">
-                    <span>{depositCredited > 0 ? 'Balance Due' : 'Total Due'}</span>
+                    <span>{depositCredited > 0 ? t('pos.balanceDue') : t('pos.totalDue')}</span>
                     <span className="text-xl text-[#EA580C]">
                       {formatPrice(remainingBalanceDue, currency)}
                     </span>
@@ -1174,7 +1178,7 @@ export function TablePosModal({
                           className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#18181B] border border-emerald-200 hover:bg-emerald-100/50"
                         >
                           <Printer className="h-4 w-4 text-[#EA580C]" />
-                          Print Receipt
+                          {t('pos.printReceipt')}
                         </button>
                       </ActionTooltip>
                       <ActionTooltip text="Displays a QR code the guest can scan on their phone to get an alert when food is ready.">
@@ -1192,7 +1196,7 @@ export function TablePosModal({
                         onClick={onClose}
                         className="flex-1 rounded-xl bg-[#18181B] px-3 py-2 text-xs font-bold text-white hover:bg-stone-800"
                       >
-                        Done
+                        {t('pos.done')}
                       </button>
                     </div>
                   </div>
@@ -1212,7 +1216,7 @@ export function TablePosModal({
                         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
                       >
                         <CreditCard className="h-4 w-4 text-[#FDE68A]" />
-                        Pay &amp; Send to Kitchen ({formatPrice(orderTotal, currency)})
+                        {t('pos.payAndSendKitchen')} ({formatPrice(orderTotal, currency)})
                       </button>
                     </ActionTooltip>
 
@@ -1228,7 +1232,7 @@ export function TablePosModal({
                           className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
                         >
                           <ChefHat className="h-3.5 w-3.5 text-[#EA580C]" />
-                          {busyAction === 'send-kitchen' ? 'Sending...' : 'Send Unpaid'}
+                          {busyAction === 'send-kitchen' ? t('pos.sending') : t('pos.sendUnpaid')}
                         </button>
                       </ActionTooltip>
 
@@ -1240,7 +1244,7 @@ export function TablePosModal({
                           className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
                         >
                           <QrCode className="h-3.5 w-3.5 text-[#EA580C]" />
-                          Order QR
+                          {t('pos.orderQr')}
                         </button>
                       </ActionTooltip>
 
@@ -1252,7 +1256,7 @@ export function TablePosModal({
                             onClick={handleVoidOrder}
                             className="rounded-2xl border border-red-200 bg-white px-3 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
                           >
-                            Void
+                            {t('pos.void')}
                           </button>
                         </ActionTooltip>
                       )}
@@ -1272,7 +1276,7 @@ export function TablePosModal({
                           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
                         >
                           <ChefHat className="h-4 w-4" />
-                          {busyAction === 'send-kitchen' ? 'Sending...' : 'Send to Kitchen'}
+                          {busyAction === 'send-kitchen' ? t('pos.sending') : t('pos.sendToKitchen')}
                         </button>
                       </ActionTooltip>
 
@@ -1287,7 +1291,7 @@ export function TablePosModal({
                           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-stone-300 bg-white px-4 py-4 text-sm font-black text-[#18181B] transition hover:bg-stone-100 disabled:opacity-45"
                         >
                           <QrCode className="h-4 w-4 text-[#EA580C]" />
-                          Show Order QR
+                          {t('pos.showOrderQr')}
                         </button>
                       </ActionTooltip>
                     </div>
@@ -1307,7 +1311,7 @@ export function TablePosModal({
                           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-4 text-base font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
                         >
                           <CreditCard className="h-5 w-5 text-[#F59E0B]" />
-                          Pay &amp; Checkout ({formatPrice(orderTotal, currency)})
+                          {t('pos.payAndCheckout')} ({formatPrice(orderTotal, currency)})
                         </button>
                       </ActionTooltip>
                       {order && (
@@ -1318,7 +1322,7 @@ export function TablePosModal({
                             onClick={handleVoidOrder}
                             className="h-full rounded-2xl border border-red-200 bg-white px-3 py-3 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-45"
                           >
-                            Void
+                            {t('pos.void')}
                           </button>
                         </ActionTooltip>
                       )}
@@ -1339,7 +1343,7 @@ export function TablePosModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search menu items, vegan, gluten-free..."
+                      placeholder={t('pos.searchDishPlaceholder')}
                       className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C]"
                     />
                   </div>
@@ -1355,7 +1359,7 @@ export function TablePosModal({
                             : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
                         }`}
                       >
-                        {category}
+                        {category === 'All' ? t('pos.allCategories') : category}
                       </button>
                     ))}
                   </div>
@@ -1549,7 +1553,7 @@ export function TablePosModal({
                     Settle Ticket {order.tracking_code}
                   </p>
                   <h3 className="text-2xl font-black text-[#18181B]">
-                    {depositCredited > 0 ? 'Balance Due: ' : 'Total Due: '}
+                    {depositCredited > 0 ? `${t('pos.balanceDue')}: ` : `${t('pos.totalDue')}: `}
                     {formatPrice(remainingBalanceDue, currency)}
                   </h3>
                   {depositCredited > 0 && (
@@ -1571,9 +1575,9 @@ export function TablePosModal({
               <div className="mt-4 grid grid-cols-3 gap-2">
                 {(
                   [
-                    { id: 'card', label: 'Card / Tap', icon: CreditCard },
-                    { id: 'cash', label: 'Cash Numpad', icon: Banknote },
-                    { id: 'split', label: 'Split Bill', icon: Split },
+                    { id: 'card', label: t('pos.cardTap'), icon: CreditCard },
+                    { id: 'cash', label: t('pos.cashNumpad'), icon: Banknote },
+                    { id: 'split', label: t('pos.splitBill'), icon: Split },
                   ] as const
                 ).map((method) => {
                   const Icon = method.icon;

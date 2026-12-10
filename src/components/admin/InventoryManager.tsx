@@ -123,7 +123,13 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
   }, []);
 
   useEffect(() => {
-    void loadInventory();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadInventory();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadInventory]);
 
   const invById = useMemo(() => {

@@ -38,6 +38,8 @@ import {
 import { TablePosModal } from '@/components/pos/TablePosModal';
 import { ZReportModal } from '@/components/pos/ZReportModal';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import { getTodayIsoDate } from '@/lib/bookings';
 import { formatPrice } from '@/lib/currency';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
@@ -90,6 +92,7 @@ export function FloorPlanWorkspace({
   onBackToAdmin,
   onBookingSynced,
 }: FloorPlanWorkspaceProps) {
+  const { t } = useLanguage();
   const storageKey = `vl_floor_plan_${restaurant.id}`;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [fullScreenPos, setFullScreenPos] = useState(fullViewport);
@@ -100,6 +103,20 @@ export function FloorPlanWorkspace({
     if (z === 'VIP / Bar') return 'Private Dining';
     return z;
   }
+
+  const translateZone = (z: string) => {
+    if (z === 'Main Dining Room') return t('floor.zone.mainDining');
+    if (z === 'Outdoor Terrace') return t('floor.zone.terrace');
+    if (z === 'Private Dining') return t('floor.zone.privateDining');
+    return z;
+  };
+
+  const statusLabels: Record<TableStatus, string> = {
+    available: t('floor.status.available'),
+    occupied: t('floor.status.occupied'),
+    reserved: t('floor.status.reserved'),
+    cleaning: t('floor.status.cleaning'),
+  };
 
   const normalizedInitialTables = useMemo(
     () => initialTables.map((t) => ({ ...t, zone: normalizeZoneName(t.zone) })),
@@ -142,13 +159,20 @@ export function FloorPlanWorkspace({
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
-    if (openTakeawaySignal > 0) {
-      setPosModalTarget({
-        table: null,
-        orderType: 'takeaway',
-        initialOrder: null,
-      });
-    }
+    if (openTakeawaySignal <= 0) return;
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        setPosModalTarget({
+          table: null,
+          orderType: 'takeaway',
+          initialOrder: null,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [openTakeawaySignal]);
 
   useEffect(() => {
@@ -215,17 +239,24 @@ export function FloorPlanWorkspace({
   // Hydrate from localStorage fallback if Supabase returned empty (e.g. before SQL migration)
   useEffect(() => {
     if (initialTables.length > 0) return;
-    try {
-      const cached = window.localStorage.getItem(storageKey);
-      if (!cached) return;
-      const parsed = JSON.parse(cached) as VenueTable[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        setTables(parsed);
-        setSelectedTableId(parsed[0].id);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const cached = window.localStorage.getItem(storageKey);
+        if (!cached) return;
+        const parsed = JSON.parse(cached) as VenueTable[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTables(parsed);
+          setSelectedTableId(parsed[0].id);
+        }
+      } catch {
+        // Ignore invalid cached JSON
       }
-    } catch {
-      // Ignore invalid cached JSON
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [initialTables.length, storageKey]);
 
   const zoneCounts = useMemo(() => {
@@ -756,7 +787,7 @@ export function FloorPlanWorkspace({
                 className="mr-1 inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
               >
                 <ArrowLeft className="h-3.5 w-3.5 text-[#EA580C]" />
-                Back to Admin
+                {t('floor.backToAdmin')}
               </button>
             )}
             {FLOOR_ZONES.map((zone) => {
@@ -775,7 +806,7 @@ export function FloorPlanWorkspace({
                     className="px-3.5 py-1"
                     contentClassName="gap-1.5 text-[11px] font-black uppercase tracking-wide text-white whitespace-nowrap"
                   >
-                    <span>{zone}</span>
+                    <span>{translateZone(zone)}</span>
                     <span className="rounded-full bg-[#EA580C] px-1.5 py-0.5 text-[10px] text-white">
                       {count}
                     </span>
@@ -788,7 +819,7 @@ export function FloorPlanWorkspace({
                   onClick={() => setActiveZone(zone)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#FAF8F5] px-3 py-1 text-[11px] font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
                 >
-                  <span>{zone}</span>
+                  <span>{translateZone(zone)}</span>
                   <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-black text-stone-700">
                     {count}
                   </span>
@@ -817,7 +848,7 @@ export function FloorPlanWorkspace({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />
-                    New Takeaway Order
+                    {t('floor.newTakeawayOrder')}
                   </button>
                 </ActionTooltip>
 
@@ -830,7 +861,7 @@ export function FloorPlanWorkspace({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
                   >
                     <ChefHat className="h-3.5 w-3.5" />
-                    Kitchen Display
+                    {t('floor.kitchenDisplay')}
                   </Link>
                 </ActionTooltip>
 
@@ -844,7 +875,7 @@ export function FloorPlanWorkspace({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                   >
                     <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
-                    End-of-Day Z-Report
+                    {t('floor.endOfDayZReport')}
                   </button>
                 </ActionTooltip>
 
@@ -861,12 +892,12 @@ export function FloorPlanWorkspace({
                       {fullScreenPos ? (
                         <>
                           <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                          Exit Full Screen
+                          {t('floor.exitFullScreen')}
                         </>
                       ) : (
                         <>
                           <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                          Full Screen POS Mode
+                          {t('floor.fullScreenPos')}
                         </>
                       )}
                     </button>
@@ -887,7 +918,7 @@ export function FloorPlanWorkspace({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                   >
                     <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Load Default Template
+                    {t('floor.loadDefaultTemplate')}
                   </button>
                 </ActionTooltip>
 
@@ -905,7 +936,7 @@ export function FloorPlanWorkspace({
                     }`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    {designMode ? 'Exit Design Mode' : 'Edit / Design Floor'}
+                    {designMode ? t('floor.exitDesignMode') : t('floor.editDesignFloor')}
                   </button>
                 </ActionTooltip>
 
@@ -921,10 +952,12 @@ export function FloorPlanWorkspace({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
                     >
                       <Save className="h-3.5 w-3.5" />
-                      {savingLayout ? 'Saving...' : 'Save Layout'}
+                      {savingLayout ? t('floor.saving') : t('floor.saveLayout')}
                     </button>
                   </ActionTooltip>
                 )}
+
+                {onBackToAdmin && <LanguageToggle />}
               </>
             )}
           </div>
@@ -938,15 +971,13 @@ export function FloorPlanWorkspace({
               return (
                 <span key={st} className="inline-flex items-center gap-1.5 font-semibold text-stone-600">
                   <span className={`h-2.5 w-2.5 rounded-full ${meta.dotClass} border border-black/15`} />
-                  {meta.label}: <strong className="text-[#18181B]">{statusCounts[st]}</strong>
+                  {statusLabels[st]}: <strong className="text-[#18181B]">{statusCounts[st]}</strong>
                 </span>
               );
             })}
           </div>
           <span className="font-semibold text-stone-500">
-            {designMode
-              ? 'Drag tables on the dot grid (10px snap) or click from palette to add'
-              : 'Single-click to inspect • Double-click any table to open or continue order'}
+            {designMode ? t('floor.hintDesign') : t('floor.hintLive')}
           </span>
         </div>
       </div>
@@ -1388,12 +1419,12 @@ export function FloorPlanWorkspace({
                             TABLE_STATUS_META[selectedTable.status].dotClass
                           }`}
                         />
-                        {TABLE_STATUS_META[selectedTable.status].label}
+                        {statusLabels[selectedTable.status]}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-stone-500">
-                      {TABLE_SHAPE_META[selectedTable.shape].name} · {selectedTable.capacity} Seats ·{' '}
-                      {selectedTable.zone}
+                      {TABLE_SHAPE_META[selectedTable.shape].name} · {selectedTable.capacity} ·{' '}
+                      {translateZone(selectedTable.zone)}
                     </p>
                   </div>
                 </div>
@@ -1454,12 +1485,12 @@ export function FloorPlanWorkspace({
                           <Receipt className="h-4 w-4 shrink-0" />
                           <span className="truncate">
                             {selectedTable.status === 'available' || selectedTable.status === 'cleaning'
-                              ? 'Seat & Open POS'
+                              ? t('floor.seatAndOpenPos')
                               : activePosOrder
                                 ? isPaidTicket
-                                  ? `View Paid Check / QR (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                                  : `Open POS / Order (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                                : 'Open POS / Order'}
+                                  ? `${t('floor.viewPaidCheckQr')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                  : `${t('floor.openPosOrder')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                : t('floor.openPosOrder')}
                           </span>
                         </button>
                       </ActionTooltip>
@@ -1469,10 +1500,10 @@ export function FloorPlanWorkspace({
                         <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2">
                           <div className="min-w-0">
                             <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                              Seated Chairs
+                              {t('floor.seatedChairs')}
                             </p>
                             <p className="text-xs font-black text-[#18181B]">
-                              {currentSeated} / {selectedTable.capacity} Occupied
+                              {currentSeated} / {selectedTable.capacity} {t('floor.occupiedShort')}
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -1544,8 +1575,8 @@ export function FloorPlanWorkspace({
                       >
                         <Check className="h-4 w-4 shrink-0" />
                         {selectedTable.status === 'occupied'
-                          ? 'Guest Left / Mark Clean'
-                          : 'Mark Clean (Available)'}
+                          ? t('floor.guestLeftMarkClean')
+                          : t('floor.markCleanAvailable')}
                       </button>
                     </ActionTooltip>
                   )}
@@ -1560,7 +1591,7 @@ export function FloorPlanWorkspace({
                         onClick={() => void handleLiveStatusUpdate(selectedTable, 'cleaning')}
                         className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-[#18181B] px-4 py-3 text-xs font-bold text-white hover:bg-stone-800 disabled:opacity-50 transition"
                       >
-                        Mark Needs Cleaning
+                        {t('floor.markNeedsCleaning')}
                       </button>
                     </ActionTooltip>
                   )}
@@ -1581,7 +1612,7 @@ export function FloorPlanWorkspace({
                 >
                   <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#18181B]">
                     <UserCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Seat Walk-In Guest
+                    {t('floor.seatWalkIn')}
                   </p>
                   <div className="flex gap-2">
                     <input
@@ -1614,7 +1645,7 @@ export function FloorPlanWorkspace({
                 <div className="space-y-2 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#18181B]">
                     <CalendarCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Assign Upcoming Booking
+                    {t('floor.assignBooking')}
                   </p>
                   {assignableBookings.length === 0 ? (
                     <p className="text-[11px] text-stone-500">
@@ -1632,7 +1663,7 @@ export function FloorPlanWorkspace({
                               <p className="truncate font-bold text-[#18181B]">{bk.guest_name}</p>
                               {bk.deposit_status === 'paid' && Number(bk.deposit_amount ?? 0) > 0 && (
                                 <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-800">
-                                  Deposit Paid
+                                  {t('pos.depositPaid')}
                                 </span>
                               )}
                             </div>

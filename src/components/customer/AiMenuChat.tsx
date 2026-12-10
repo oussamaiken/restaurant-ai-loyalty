@@ -5,6 +5,7 @@ import { Send, Bot, User, Sparkles, Loader2 } from 'lucide-react';
 import { formatPrice } from '@/lib/currency';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { getIndustryPreset } from '@/lib/industryPresets';
+import { useLanguage } from '@/lib/i18n';
 import type { MenuItem } from '@/types/database';
 
 interface ChatMessage {
@@ -35,6 +36,7 @@ export function AiMenuChat({
   pendingPrompt,
   onPendingPromptConsumed,
 }: AiMenuChatProps) {
+  const { lang, t } = useLanguage();
   const preset = getIndustryPreset(businessCategory);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -147,8 +149,14 @@ export function AiMenuChat({
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-stone-900">{preset.conciergeTitle}</h3>
-            <p className="text-[11px] text-stone-500">Grounded in live {preset.catalogLabel.toLowerCase()}</p>
+            <h3 className="text-sm font-bold text-stone-900">
+              {lang === 'hu' ? t('guest.askAiAssistant') : preset.conciergeTitle}
+            </h3>
+            <p className="text-[11px] text-stone-500">
+              {lang === 'hu'
+                ? 'Élő étlap és itallap alapján'
+                : `Grounded in live ${preset.catalogLabel.toLowerCase()}`}
+            </p>
           </div>
         </div>
       </div>
@@ -246,7 +254,11 @@ export function AiMenuChat({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about allergies, vegan options, pairings..."
+          placeholder={
+            lang === 'hu'
+              ? 'Kérdezz allergénekről, vegán fogásokról, párosításokról...'
+              : 'Ask about allergies, vegan options, pairings...'
+          }
           className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:bg-white focus:outline-none"
         />
         <button

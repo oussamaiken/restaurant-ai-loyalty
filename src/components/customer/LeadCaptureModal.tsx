@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { useLanguage } from '@/lib/i18n';
 import { ConfettiBurst, SpinWheel } from './SpinWheel';
 import type { Customer, PublicRestaurant, Reward, WheelPrize } from '@/types/database';
 
@@ -64,6 +65,7 @@ export function LeadCaptureModal({
   onGoToMenu,
   onSuccess,
 }: LeadCaptureModalProps) {
+  const { lang, t } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [birthMonth, setBirthMonth] = useState('1');
@@ -237,7 +239,7 @@ export function LeadCaptureModal({
 
           <h2 id="lead-modal-title" className="text-2xl font-extrabold leading-tight">
             {useWheel
-              ? 'Spin the Wheel to Win an Instant Gift for Your Next Visit!'
+              ? t('guest.spinWheelHero')
               : restaurant.welcome_offer_text || 'Get a FREE Appetizer on your next visit!'}
           </h2>
           <p className="mt-1.5 text-sm text-white/90">
@@ -486,7 +488,7 @@ export function LeadCaptureModal({
                     </>
                   ) : (
                     <>
-                      {useWheel ? 'Unlock My Spin' : 'Claim My Free Offer'}
+                      {useWheel ? t('guest.spinToWin') : t('guest.claimFreeOffer')}
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -497,7 +499,9 @@ export function LeadCaptureModal({
                   onClick={() => onGoToMenu(null)}
                   className="w-full py-1.5 text-center text-xs font-medium text-stone-500 hover:text-stone-700"
                 >
-                  No thanks, just show me the menu
+                  {lang === 'hu'
+                    ? 'Köszönöm nem, csak az étlapot szeretném látni'
+                    : 'No thanks, just show me the menu'}
                 </button>
               </form>
             </div>

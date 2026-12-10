@@ -11,6 +11,8 @@ import { getIndustryPreset } from '@/lib/industryPresets';
 import { SocialLinksBar } from './SocialLinksBar';
 import { FeedbackFunnel } from './FeedbackFunnel';
 import { DigitalWalletCard } from '@/components/loyalty/DigitalWalletCard';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { Customer, MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 interface RestaurantExperienceClientProps {
@@ -28,6 +30,7 @@ export function RestaurantExperienceClient({
   tableNumber,
   referralCode,
 }: RestaurantExperienceClientProps) {
+  const { t } = useLanguage();
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [customerProfile, setCustomerProfile] = useState<Customer | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -157,6 +160,9 @@ export function RestaurantExperienceClient({
               {preset.qrStationWord} {tableNumber}
             </span>
           )}
+          <div className="absolute right-4 top-4 z-10">
+            <LanguageToggle />
+          </div>
         </div>
 
         <div className="mx-auto max-w-6xl px-4 pb-4">
@@ -190,7 +196,7 @@ export function RestaurantExperienceClient({
                   style={{ backgroundColor: accentColor }}
                 >
                   <Ticket className="h-3.5 w-3.5" />
-                  My Digital Pass
+                  {t('guest.myDigitalPass')}
                 </Link>
               ) : (
                 <button
@@ -200,7 +206,7 @@ export function RestaurantExperienceClient({
                   style={{ backgroundColor: primaryColor }}
                 >
                   <Gift className="h-3.5 w-3.5" />
-                  Claim Free Offer
+                  {t('guest.claimFreeOffer')}
                 </button>
               )}
             </div>
@@ -263,7 +269,7 @@ export function RestaurantExperienceClient({
               className="rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:opacity-95"
               style={{ backgroundColor: accentColor }}
             >
-              View Digital Pass
+              {t('guest.viewDigitalPass')}
             </Link>
           </div>
         )}
@@ -283,7 +289,7 @@ export function RestaurantExperienceClient({
               <div>
                 <p className="text-sm font-bold">
                   {restaurant.gamification_enabled && wheelPrizes.length > 0
-                    ? 'Spin the Wheel for an Instant Gift!'
+                    ? t('guest.spinWheelHero')
                     : restaurant.welcome_offer_text}
                 </p>
                 <p className="text-xs text-stone-300">
@@ -297,7 +303,7 @@ export function RestaurantExperienceClient({
               className="rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:opacity-95"
               style={{ backgroundColor: primaryColor }}
             >
-              Unlock Now
+              {t('guest.unlockNow')}
             </button>
           </div>
         )}

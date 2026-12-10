@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Check, Crown, ExternalLink, Gift, Smartphone, Sparkles } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { useLanguage } from '@/lib/i18n';
 import {
   clampBgOverlay,
   resolveCardBackgroundUrl,
@@ -47,6 +48,7 @@ export function DigitalWalletCard({
   compact = false,
   hideWalletButton = false,
 }: DigitalWalletCardProps) {
+  const { lang, t } = useLanguage();
   const [probingPkpass, setProbingPkpass] = useState(false);
   const [walletHint, setWalletHint] = useState<string | null>(null);
 
@@ -120,7 +122,7 @@ export function DigitalWalletCard({
                 className="px-2.5 py-0.5"
                 contentClassName="text-[9px] font-black uppercase tracking-wider text-white"
               >
-                VIP STAMP CARD
+                {t('guest.vipStampCard').toUpperCase()}
               </BrushBadge>
               <h3 className="mt-1 truncate text-base sm:text-lg font-black text-white drop-shadow-xs">
                 {restaurantName}
@@ -144,8 +146,7 @@ export function DigitalWalletCard({
             <div className="flex items-center gap-2 font-black text-[#FDE68A]">
               <Gift className="h-4 w-4 shrink-0 text-[#F59E0B]" />
               <span>
-                {freeDishesAvailable} Free Dish{freeDishesAvailable > 1 ? 'es' : ''} Unlocked! (
-                {rewardTitle})
+                {freeDishesAvailable} × {t('guest.freeDishUnlocked')} ({rewardTitle})
               </span>
             </div>
             <Sparkles className="h-4 w-4 shrink-0 text-[#F59E0B]" />
@@ -156,10 +157,12 @@ export function DigitalWalletCard({
         <div className="mt-4 rounded-2xl border border-white/15 bg-black/45 p-3.5 backdrop-blur-xs">
           <div className="mb-2.5 flex items-center justify-between gap-2 text-[11px]">
             <span className="font-bold uppercase tracking-wider text-stone-200">
-              Eat {safeTarget} Times · #{safeTarget + 1} Free
+              {lang === 'hu'
+                ? `${safeTarget} látogatás után · a ${safeTarget + 1}. ajándék`
+                : `Eat ${safeTarget} Times · #${safeTarget + 1} Free`}
             </span>
             <span className="font-mono font-black text-[#F59E0B]">
-              {clampedStamps} / {safeTarget} stamps
+              {clampedStamps} / {safeTarget} {t('guest.stamps')}
             </span>
           </div>
 
@@ -233,7 +236,7 @@ export function DigitalWalletCard({
                   className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-sm hover:bg-[#FAF8F5] disabled:opacity-60 transition"
                 >
                   <Smartphone className="h-4 w-4 text-[#EA580C]" />
-                  {probingPkpass ? 'Preparing Wallet Pass...' : 'Add to Apple Wallet / Google Wallet'}
+                  {probingPkpass ? t('guest.preparingWallet') : t('guest.addToWallet')}
                   <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
                 </button>
               ) : (
@@ -242,7 +245,7 @@ export function DigitalWalletCard({
                   className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-sm hover:bg-[#FAF8F5] transition"
                 >
                   <Smartphone className="h-4 w-4 text-[#EA580C]" />
-                  Open Mobile Wallet Pass
+                  {t('guest.openMobileWallet')}
                   <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
                 </Link>
               )}

@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 
 interface StaffNavBarProps {
   restaurant: {
@@ -36,6 +38,7 @@ export function StaffNavBar({
   onLock,
   extraControls,
 }: StaffNavBarProps) {
+  const { t } = useLanguage();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export function StaffNavBar({
             }`}
           >
             <LayoutGrid className="h-4 w-4" />
-            Floor &amp; Tables
+            {t('staff.floorTables')}
           </Link>
 
           {onNewTakeaway ? (
@@ -108,7 +111,7 @@ export function StaffNavBar({
               className="inline-flex items-center gap-2 rounded-2xl bg-[#F59E0B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-sm transition hover:bg-amber-400"
             >
               <ShoppingBag className="h-4 w-4" />
-              New Takeaway POS
+              {t('staff.newTakeawayPos')}
             </button>
           ) : (
             <Link
@@ -116,7 +119,7 @@ export function StaffNavBar({
               className="inline-flex items-center gap-2 rounded-2xl bg-[#F59E0B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-sm transition hover:bg-amber-400"
             >
               <ShoppingBag className="h-4 w-4" />
-              New Takeaway POS
+              {t('staff.newTakeawayPos')}
             </Link>
           )}
 
@@ -129,7 +132,7 @@ export function StaffNavBar({
             }`}
           >
             <ChefHat className="h-4 w-4" />
-            Kitchen Display (KDS)
+            {t('staff.kdsShort')}
           </Link>
 
           <Link
@@ -141,12 +144,13 @@ export function StaffNavBar({
             }`}
           >
             <CalendarCheck className="h-4 w-4" />
-            Host Stand
+            {t('nav.bookings')}
           </Link>
         </nav>
 
         {/* Right Utility Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <LanguageToggle />
           {extraControls}
 
           <button
@@ -158,12 +162,12 @@ export function StaffNavBar({
             {isFullscreen ? (
               <>
                 <Minimize2 className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Exit Full Screen
+                {t('staff.exitFullScreen')}
               </>
             ) : (
               <>
                 <Maximize2 className="h-3.5 w-3.5 text-[#F59E0B]" />
-                Full Screen
+                {t('staff.fullScreen')}
               </>
             )}
           </button>
@@ -175,7 +179,7 @@ export function StaffNavBar({
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-xs font-bold text-stone-300 transition hover:bg-stone-800"
             >
               <Lock className="h-3.5 w-3.5" />
-              Lock
+              {t('staff.lock')}
             </button>
           )}
         </div>

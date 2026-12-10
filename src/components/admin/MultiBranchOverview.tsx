@@ -474,7 +474,13 @@ export function MultiBranchOverview({
   }, []);
 
   useEffect(() => {
-    void loadChainData();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadChainData();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadChainData, refreshTrigger]);
 
   async function handleSaveBranchMeta(e: FormEvent) {

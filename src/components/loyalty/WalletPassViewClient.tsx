@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ArrowLeft, Download, Printer, Share2, Smartphone } from 'lucide-react';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import { DigitalWalletCard } from './DigitalWalletCard';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
@@ -16,6 +18,7 @@ export function WalletPassViewClient({
   restaurant,
   rewards,
 }: WalletPassViewClientProps) {
+  const { t } = useLanguage();
   const walletSerial =
     customer.wallet_pass_serial ||
     `VL-${customer.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
@@ -44,9 +47,12 @@ export function WalletPassViewClient({
             className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Full VIP Pass
+            {t('guest.fullVipPass')}
           </Link>
-          <span className="font-mono text-[11px] font-black text-stone-500">{walletSerial}</span>
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
+            <span className="font-mono text-[11px] font-black text-stone-500">{walletSerial}</span>
+          </div>
         </div>
 
         <DigitalWalletCard
@@ -71,7 +77,7 @@ export function WalletPassViewClient({
           <div className="flex items-center gap-2">
             <Smartphone className="h-4 w-4 text-[#EA580C]" />
             <h2 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-              Save to iPhone / Android Home Screen
+              {t('guest.saveToHomeScreen')}
             </h2>
           </div>
           <ol className="list-decimal space-y-1.5 pl-4 text-xs text-stone-600">
@@ -94,7 +100,7 @@ export function WalletPassViewClient({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black text-[#F59E0B] hover:bg-stone-800"
             >
               <Printer className="h-3.5 w-3.5" />
-              Save / Print Card PDF
+              {t('guest.savePrintCardPdf')}
             </button>
             <button
               type="button"
@@ -102,7 +108,7 @@ export function WalletPassViewClient({
               className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
             >
               <Share2 className="h-3.5 w-3.5 text-[#EA580C]" />
-              Share
+              {t('guest.share')}
             </button>
           </div>
         </div>

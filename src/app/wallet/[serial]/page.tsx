@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { WalletPassViewClient } from '@/components/loyalty/WalletPassViewClient';
+import { VenueLanguageScope } from '@/lib/i18n';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -50,10 +51,12 @@ export default async function WalletPassPage({
     .order('created_at', { ascending: false });
 
   return (
-    <WalletPassViewClient
-      customer={customer}
-      restaurant={restaurant}
-      rewards={(rewards as Reward[]) ?? []}
-    />
+    <VenueLanguageScope defaultLanguage={restaurant.default_language}>
+      <WalletPassViewClient
+        customer={customer}
+        restaurant={restaurant}
+        rewards={(rewards as Reward[]) ?? []}
+      />
+    </VenueLanguageScope>
   );
 }

@@ -50,6 +50,8 @@ import { FinanceManager } from '@/components/admin/FinanceManager';
 import { AddBranchModal, MultiBranchOverview } from '@/components/admin/MultiBranchOverview';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
@@ -111,6 +113,7 @@ export function AdminDashboardClient({
   maxRestaurants = 1,
 }: AdminDashboardClientProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
   const [branches, setBranches] = useState<Restaurant[]>(
     initialRestaurants && initialRestaurants.length > 0
@@ -246,21 +249,24 @@ export function AdminDashboardClient({
         <div className="bg-[#18181B] text-white">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 py-4">
             <VisitLoopLogo tone="on-dark" subtitle="Owner Setup" />
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="group cursor-pointer transition-transform hover:-translate-y-0.5"
-            >
-              <BrushBadge
-                variant="eyebrow"
-                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
-                className="px-6 py-2"
-                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white"
+            <div className="flex items-center gap-2.5">
+              <LanguageToggle />
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="group cursor-pointer transition-transform hover:-translate-y-0.5"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out
-              </BrushBadge>
-            </button>
+                <BrushBadge
+                  variant="eyebrow"
+                  brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                  className="px-6 py-2"
+                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t('nav.signOut')}
+                </BrushBadge>
+              </button>
+            </div>
           </div>
         </div>
         <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
@@ -288,14 +294,14 @@ export function AdminDashboardClient({
   }[] = [
     {
       id: 'bookings',
-      label: 'Bookings & Waitlist',
-      description: 'Reservations, walk-ins & slot alerts',
+      label: t('nav.bookingsWaitlist'),
+      description: t('nav.bookingsDesc'),
       icon: CalendarCheck,
     },
     {
       id: 'menu',
-      label: 'Menu, Inventory & Recipes',
-      description: 'Dishes, stockroom & recipe margins',
+      label: t('nav.menuInventoryFull'),
+      description: t('nav.menuInventoryDesc'),
       icon: UtensilsCrossed,
     },
   ];
@@ -308,38 +314,38 @@ export function AdminDashboardClient({
   }[] = [
     {
       id: 'finance',
-      label: 'Finance & Profit',
-      description: 'Net profit, expenses & Z-Reports',
+      label: t('nav.financeProfit'),
+      description: t('nav.financeDesc'),
       icon: TrendingUp,
     },
     {
       id: 'payroll',
-      label: 'Staff & Payroll',
-      description: 'Schedules, advances & payouts',
+      label: t('nav.staffPayroll'),
+      description: t('nav.staffDesc'),
       icon: Wallet,
     },
     {
       id: 'wheel',
-      label: 'Wheel & Offers',
-      description: 'VIP spin prizes & promo rewards',
+      label: t('nav.wheelOffers'),
+      description: t('nav.wheelDesc'),
       icon: Disc,
     },
     {
       id: 'crm',
-      label: 'CRM & Feedback',
-      description: 'Guest profiles & dining reviews',
+      label: t('nav.crmFeedback'),
+      description: t('nav.crmDesc'),
       icon: Users,
     },
     {
       id: 'qr',
-      label: 'QR Generator',
-      description: 'Table QR stands & print cards',
+      label: t('nav.qrGenerator'),
+      description: t('nav.qrDesc'),
       icon: QrCode,
     },
     {
       id: 'settings',
-      label: 'Settings',
-      description: 'Hours, PIN, branding & presets',
+      label: t('nav.settings'),
+      description: t('nav.settingsDesc'),
       icon: Settings,
     },
   ];
@@ -419,7 +425,7 @@ export function AdminDashboardClient({
                     className="hidden sm:inline-flex px-4 py-1"
                     contentClassName="text-[10px] font-black uppercase tracking-wider text-amber-300"
                   >
-                    Owner
+                    {t('nav.owner')}
                   </BrushBadge>
                 </div>
                 <p className="truncate text-[11px] font-medium text-stone-400">
@@ -446,9 +452,9 @@ export function AdminDashboardClient({
                   )}
                   <span className="max-w-[150px] truncate">
                     {activeTab === 'chain'
-                      ? `All Branches (${branches.length})`
+                      ? `${t('nav.allBranches')} (${branches.length})`
                       : restaurant.branch_label?.trim() ||
-                        (restaurant.is_primary ? 'Main Branch' : restaurant.name)}
+                        (restaurant.is_primary ? t('nav.mainBranch') : restaurant.name)}
                   </span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 text-stone-400 transition-transform ${
@@ -461,7 +467,7 @@ export function AdminDashboardClient({
               {branchDropdownOpen && (
                 <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
                   <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
-                    Multi-Branch Switcher ({branches.length})
+                    {t('nav.branchSwitcher')} ({branches.length})
                   </div>
 
                   <button
@@ -479,10 +485,10 @@ export function AdminDashboardClient({
                       </span>
                       <div>
                         <p className="text-xs font-black text-[#18181B]">
-                          All Branches (Chain Summary)
+                          {t('nav.allBranchesChainSummary')}
                         </p>
                         <p className="text-[10px] text-stone-500">
-                          Combined sales, profit &amp; stock alerts
+                          {t('nav.combinedSalesProfitStock')}
                         </p>
                       </div>
                     </div>
@@ -495,7 +501,7 @@ export function AdminDashboardClient({
                     {branches.map((b) => {
                       const isCurrent = b.id === restaurant.id && activeTab !== 'chain';
                       const label =
-                        b.branch_label?.trim() || (b.is_primary ? 'Main Branch' : b.name);
+                        b.branch_label?.trim() || (b.is_primary ? t('nav.mainBranch') : b.name);
                       return (
                         <button
                           key={b.id}
@@ -536,7 +542,7 @@ export function AdminDashboardClient({
                       className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add New Branch
+                      {t('nav.addNewBranch')}
                     </button>
                   </div>
                 </div>
@@ -544,21 +550,24 @@ export function AdminDashboardClient({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="group cursor-pointer transition-transform hover:-translate-y-0.5 shrink-0"
-          >
-            <BrushBadge
-              variant="eyebrow"
-              brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
-              className="px-6 py-2.5"
-              contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+          <div className="flex items-center gap-2.5 shrink-0">
+            <LanguageToggle />
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="group cursor-pointer transition-transform hover:-translate-y-0.5 shrink-0"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
-            </BrushBadge>
-          </button>
+              <BrushBadge
+                variant="eyebrow"
+                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
+                className="px-6 py-2.5"
+                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                {t('nav.signOut')}
+              </BrushBadge>
+            </button>
+          </div>
         </div>
 
         {/* Compact Navigation Bar with Hover/Click Dropdown Menus */}
@@ -585,12 +594,12 @@ export function AdminDashboardClient({
                   contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
                 >
                   <BarChart3 className="h-4 w-4 text-amber-200" />
-                  Analytics Overview
+                  {t('nav.analyticsOverview')}
                 </BrushBadge>
               ) : (
                 <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
                   <BarChart3 className="h-4 w-4" />
-                  Analytics Overview
+                  {t('nav.analyticsOverview')}
                 </span>
               )}
             </button>
@@ -608,7 +617,7 @@ export function AdminDashboardClient({
             >
               <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
                 <LayoutGrid className="h-4 w-4 text-[#F59E0B]" />
-                Floor Plan
+                {t('nav.floorPlan')}
               </span>
             </button>
           </ActionTooltip>
@@ -635,7 +644,7 @@ export function AdminDashboardClient({
                   contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
                 >
                   <UtensilsCrossed className="h-4 w-4 text-amber-200" />
-                  <span>Operations</span>
+                  <span>{t('nav.operations')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       openDropdown === 'operations' ? 'rotate-180' : ''
@@ -651,7 +660,7 @@ export function AdminDashboardClient({
                   }`}
                 >
                   <UtensilsCrossed className="h-4 w-4" />
-                  <span>Operations</span>
+                  <span>{t('nav.operations')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       openDropdown === 'operations' ? 'rotate-180' : ''
@@ -664,7 +673,7 @@ export function AdminDashboardClient({
             {openDropdown === 'operations' && (
               <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
                 <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
-                  Daily Service &amp; Stock
+                  {t('nav.dailyService')}
                 </div>
                 <div className="space-y-1">
                   {operationsItems.map((item) => {
@@ -714,8 +723,8 @@ export function AdminDashboardClient({
                           <ChefHat className="h-3.5 w-3.5" />
                         </span>
                         <div>
-                          <p className="text-xs font-black text-[#18181B]">Kitchen Display (KDS)</p>
-                          <p className="text-[10px] text-stone-500">Live kitchen ticket screen</p>
+                          <p className="text-xs font-black text-[#18181B]">{t('nav.kds')}</p>
+                          <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
                         </div>
                       </div>
                       <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
@@ -748,7 +757,7 @@ export function AdminDashboardClient({
                   contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
                 >
                   <TrendingUp className="h-4 w-4 text-amber-200" />
-                  <span>Business &amp; Growth</span>
+                  <span>{t('nav.businessGrowth')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       openDropdown === 'business' ? 'rotate-180' : ''
@@ -764,7 +773,7 @@ export function AdminDashboardClient({
                   }`}
                 >
                   <TrendingUp className="h-4 w-4" />
-                  <span>Business &amp; Growth</span>
+                  <span>{t('nav.businessGrowth')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       openDropdown === 'business' ? 'rotate-180' : ''
@@ -777,7 +786,7 @@ export function AdminDashboardClient({
             {openDropdown === 'business' && (
               <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
                 <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
-                  Finance, Team &amp; Marketing
+                  {t('nav.financeTeamMarketing')}
                 </div>
                 <div className="space-y-1">
                   {businessItems.map((item) => {

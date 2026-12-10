@@ -21,6 +21,7 @@ import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { useLanguage } from '@/lib/i18n';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type { KitchenStage, Restaurant, TableOrderWithItems } from '@/types/database';
 
@@ -68,6 +69,7 @@ export function KitchenDisplayClient({
   initialOrders,
   initialPosTablesAvailable,
 }: KitchenDisplayClientProps) {
+  const { t } = useLanguage();
   const [restaurant, setRestaurant] = useState<KdsRestaurant | null>(initialRestaurant);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [orders, setOrders] = useState<TableOrderWithItems[]>(initialOrders);
@@ -91,11 +93,13 @@ export function KitchenDisplayClient({
     return () => window.clearInterval(timer);
   }, []);
 
+  const restaurantSlug = restaurant?.slug;
+
   const fetchKdsOrders = useCallback(async () => {
-    if (!authenticated || !restaurant?.slug) return;
+    if (!authenticated || !restaurantSlug) return;
     try {
       const res = await fetch(
-        `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurant.slug)}&kitchen=true`,
+        `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurantSlug)}&kitchen=true`,
         { cache: 'no-store' }
       );
       if (!res.ok) return;
@@ -121,7 +125,7 @@ export function KitchenDisplayClient({
     } catch {
       // Ignore transient poll glitches
     }
-  }, [authenticated, restaurant?.slug, soundEnabled]);
+  }, [authenticated, restaurantSlug, soundEnabled]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -394,7 +398,7 @@ export function KitchenDisplayClient({
                 }`}
               >
                 {soundEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-                {soundEnabled ? 'Bell On' : 'Bell Off'}
+                {soundEnabled ? t('kds.bellOn') : t('kds.bellOff')}
               </button>
             </ActionTooltip>
 
@@ -408,7 +412,7 @@ export function KitchenDisplayClient({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-xs font-bold text-stone-200 hover:bg-stone-700"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Sync
+                {t('kds.sync')}
               </button>
             </ActionTooltip>
           </>
@@ -427,25 +431,25 @@ export function KitchenDisplayClient({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-              New / Received
+              {t('kds.newReceived')}
             </p>
             <p className="mt-1 text-3xl font-black text-[#EA580C]">{counts.received}</p>
           </div>
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-              Cooking Now
+              {t('kds.cookingNow')}
             </p>
             <p className="mt-1 text-3xl font-black text-[#F59E0B]">{counts.preparing}</p>
           </div>
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-              Ready / Buzzing
+              {t('kds.readyBuzzing')}
             </p>
             <p className="mt-1 text-3xl font-black text-emerald-600">{counts.ready}</p>
           </div>
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
             <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-              Avg Wait Time
+              {t('kds.avgWaitTime')}
             </p>
             <p className="mt-1 text-3xl font-black text-[#18181B]">{counts.avgMinutes}m</p>
           </div>
@@ -455,11 +459,11 @@ export function KitchenDisplayClient({
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { id: 'active', label: `Active Queue (${counts.active})` },
-              { id: 'received', label: `Received (${counts.received})` },
-              { id: 'preparing', label: `Preparing (${counts.preparing})` },
-              { id: 'ready', label: `Ready (${counts.ready})` },
-              { id: 'picked_up', label: 'Served / Picked Up' },
+              { id: 'active', label: `${t('kds.activeQueue')} (${counts.active})` },
+              { id: 'received', label: `${t('kds.received')} (${counts.received})` },
+              { id: 'preparing', label: `${t('kds.preparing')} (${counts.preparing})` },
+              { id: 'ready', label: `${t('kds.ready')} (${counts.ready})` },
+              { id: 'picked_up', label: t('kds.servedPickedUp') },
             ] as const
           ).map((tab) => (
             <button
@@ -481,7 +485,7 @@ export function KitchenDisplayClient({
         {visibleOrders.length === 0 ? (
           <div className="flex min-h-[300px] flex-col items-center justify-center rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center">
             <UtensilsCrossed className="mb-3 h-10 w-10 text-[#EA580C]/60" />
-            <h2 className="text-lg font-black text-[#18181B]">Kitchen Queue is Clear</h2>
+            <h2 className="text-lg font-black text-[#18181B]">{t('kds.queueClear')}</h2>
             <p className="mt-1 max-w-md text-xs text-stone-500">
               New tickets sent from any table on the Floor Plan or Takeaway POS appear here
               automatically every 4 seconds.
@@ -522,7 +526,7 @@ export function KitchenDisplayClient({
                       <span className="text-sm font-black">
                         {order.order_type === 'dine_in'
                           ? `Table ${order.table_label || '?'}`
-                          : 'Takeaway'}
+                          : t('pos.takeaway')}
                       </span>
                     </div>
 
@@ -553,7 +557,7 @@ export function KitchenDisplayClient({
                   {order.allergy_notes && (
                     <div className="flex items-center gap-2 bg-red-600 px-4 py-2 text-xs font-black text-white">
                       <AlertTriangle className="h-4 w-4 shrink-0 text-amber-200" />
-                      <span>ALLERGY: {order.allergy_notes}</span>
+                      <span>{t('kds.allergyAlert').toUpperCase()}: {order.allergy_notes}</span>
                     </div>
                   )}
 
@@ -599,7 +603,7 @@ export function KitchenDisplayClient({
                             className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-2.5 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800 disabled:opacity-50"
                           >
                             <Flame className="h-4 w-4" />
-                            Start Preparing
+                            {t('kds.startPreparing')}
                           </button>
                         </ActionTooltip>
                         <ActionTooltip
@@ -613,7 +617,7 @@ export function KitchenDisplayClient({
                             className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-black text-white transition hover:bg-emerald-700 disabled:opacity-50"
                           >
                             <Bell className="h-4 w-4" />
-                            Order Ready
+                            {t('kds.orderReady')}
                           </button>
                         </ActionTooltip>
                       </div>
@@ -631,7 +635,7 @@ export function KitchenDisplayClient({
                           className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
                         >
                           <Bell className="h-4 w-4" />
-                          {isBusy ? 'Buzzing Guest...' : 'Order Ready (Notify Guest)'}
+                          {isBusy ? t('kds.buzzingGuest') : t('kds.orderReadyNotify')}
                         </button>
                       </ActionTooltip>
                     )}
@@ -649,7 +653,7 @@ export function KitchenDisplayClient({
                             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 py-3 text-xs font-black text-white transition hover:bg-stone-800 disabled:opacity-50"
                           >
                             <Check className="h-4 w-4 text-emerald-400" />
-                            Mark Served / Picked Up
+                            {t('kds.markServed')}
                           </button>
                         </ActionTooltip>
                         <a

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import { RestaurantExperienceClient } from '@/components/customer/RestaurantExperienceClient';
+import { VenueLanguageScope } from '@/lib/i18n';
 import type { MenuItem, PublicRestaurant, WheelPrize } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -43,12 +44,14 @@ export default async function RestaurantEntryPage({
   const activeWheelPrizes = allPrizes.filter((p) => p.is_active);
 
   return (
-    <RestaurantExperienceClient
-      restaurant={restaurant}
-      menuItems={(menuItems as MenuItem[]) ?? []}
-      wheelPrizes={activeWheelPrizes}
-      tableNumber={query.table?.trim() || null}
-      referralCode={query.ref?.trim().toUpperCase() || null}
-    />
+    <VenueLanguageScope defaultLanguage={restaurant.default_language}>
+      <RestaurantExperienceClient
+        restaurant={restaurant}
+        menuItems={(menuItems as MenuItem[]) ?? []}
+        wheelPrizes={activeWheelPrizes}
+        tableNumber={query.table?.trim() || null}
+        referralCode={query.ref?.trim().toUpperCase() || null}
+      />
+    </VenueLanguageScope>
   );
 }

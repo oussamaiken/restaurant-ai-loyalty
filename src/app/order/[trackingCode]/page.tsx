@@ -1,7 +1,14 @@
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { OrderTrackerClient, type TrackedOrderData } from '@/components/pos/OrderTrackerClient';
-import type { KitchenStage, OrderItemKitchenStatus, OrderType, TableOrderStatus } from '@/types/database';
+import { VenueLanguageScope } from '@/lib/i18n';
+import type {
+  AppLanguage,
+  KitchenStage,
+  OrderItemKitchenStatus,
+  OrderType,
+  TableOrderStatus,
+} from '@/types/database';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +44,7 @@ export default async function TrackOrderPage({
   const [{ data: restaurant }, { data: items }] = await Promise.all([
     admin
       .from('restaurants')
-      .select('name, slug, google_review_url, logo_url, brand_primary_color')
+      .select('name, slug, google_review_url, logo_url, brand_primary_color, default_language')
       .eq('id', order.restaurant_id)
       .maybeSingle(),
     admin
@@ -71,5 +78,11 @@ export default async function TrackOrderPage({
     })),
   };
 
-  return <OrderTrackerClient initialOrder={initialOrder} />;
+  return (
+    <VenueLanguageScope
+      defaultLanguage={(restaurant as { default_language?: AppLanguage }).default_language}
+    >
+      <OrderTrackerClient initialOrder={initialOrder} />
+    </VenueLanguageScope>
+  );
 }

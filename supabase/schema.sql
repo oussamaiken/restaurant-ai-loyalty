@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
   stamp_card_bg TEXT NOT NULL DEFAULT 'abstract-timekeeper.svg',
   stamp_card_icon TEXT NOT NULL DEFAULT 'coffee.svg',
   stamp_card_bg_overlay NUMERIC(3, 2) NOT NULL DEFAULT 0.35 CHECK (stamp_card_bg_overlay >= 0.15 AND stamp_card_bg_overlay <= 0.65),
+  default_language TEXT NOT NULL DEFAULT 'en' CHECK (default_language IN ('en', 'hu')),
   payment_timing TEXT NOT NULL DEFAULT 'pay_after' CHECK (payment_timing IN ('pay_after', 'pay_before')),
   branch_label TEXT NOT NULL DEFAULT 'Main Branch',
   is_primary BOOLEAN NOT NULL DEFAULT FALSE,
@@ -643,7 +644,8 @@ SELECT
   group_name,
   stamp_card_bg,
   stamp_card_icon,
-  stamp_card_bg_overlay
+  stamp_card_bg_overlay,
+  default_language
 FROM public.restaurants;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

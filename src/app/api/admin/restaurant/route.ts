@@ -52,6 +52,7 @@ const restaurantUpsertSchema = z.object({
   stamp_card_bg: z.string().trim().min(1).max(1000).optional(),
   stamp_card_icon: z.string().trim().min(1).max(200).optional(),
   stamp_card_bg_overlay: z.coerce.number().min(0.15).max(0.65).optional(),
+  default_language: z.enum(['en', 'hu']).optional(),
   branch_label: z.string().trim().max(80).optional(),
   group_name: z.string().trim().max(80).optional(),
 });

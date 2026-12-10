@@ -77,6 +77,9 @@ export function SettingsForm({
   const [twilioSenderNumber, setTwilioSenderNumber] = useState(
     restaurant?.twilio_sender_number || ''
   );
+  const [defaultLanguage, setDefaultLanguage] = useState<'en' | 'hu'>(
+    restaurant?.default_language === 'hu' ? 'hu' : 'en'
+  );
 
   const [saving, setSaving] = useState(false);
   const [applyingPreset, setApplyingPreset] = useState(false);
@@ -242,6 +245,7 @@ export function SettingsForm({
           brand_accent_color: brandAccentColor,
           sender_name: senderName,
           twilio_sender_number: twilioSenderNumber,
+          default_language: defaultLanguage,
         }),
       });
       const data = await res.json();
@@ -635,6 +639,20 @@ export function SettingsForm({
                 {c.code} — {c.label}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold text-stone-700 mb-1">
+            Default Guest Language (QR Menu, Bookings &amp; Digital Pass)
+          </label>
+          <select
+            value={defaultLanguage}
+            onChange={(e) => setDefaultLanguage(e.target.value === 'hu' ? 'hu' : 'en')}
+            className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold"
+          >
+            <option value="en">English (EN)</option>
+            <option value="hu">Magyar / Hungarian (HU)</option>
           </select>
         </div>
 

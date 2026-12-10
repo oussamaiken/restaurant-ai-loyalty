@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { PageTransition } from '@/components/PageTransition';
+import {
+  LANG_COOKIE_NAME,
+  LanguageProvider,
+  normalizeLang,
+} from '@/lib/i18n';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,9 +20,14 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default async function RootLayout({ children }: LayoutProps<'/'>) {
+  const cookieStore = await cookies();
+  const cookieRaw = cookieStore.get(LANG_COOKIE_NAME)?.value;
+  const savedLang = normalizeLang(cookieRaw);
+  const initialLang = savedLang ?? 'en';
+
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang={initialLang} className="h-full antialiased" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -26,7 +37,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         />
       </head>
       <body className="min-h-full bg-[#FAF8F5] text-stone-900 font-sans antialiased">
-        <PageTransition>{children}</PageTransition>
+        <LanguageProvider initialLang={initialLang} hasExplicitCookie={Boolean(savedLang)}>
+          <PageTransition>{children}</PageTransition>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -9,6 +9,7 @@ import {
 import { getTodayIsoDate } from '@/lib/bookings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PublicBookingClient } from '@/components/bookings/PublicBookingClient';
+import { VenueLanguageScope } from '@/lib/i18n';
 import type { Booking, PublicRestaurant } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -119,15 +120,17 @@ export default async function PublicRestaurantBookingPage({
   }
 
   return (
-    <PublicBookingClient
-      restaurant={restaurant}
-      initialSource={normalizeBookingSource(query.src)}
-      initialDate={initialDate}
-      initialTime={query.time?.trim() || null}
-      initialPartySize={query.party ? Number(query.party) : null}
-      initialPacing={pacing}
-      initialSlots={initialSlots}
-      initialManagedBooking={initialManagedBooking}
-    />
+    <VenueLanguageScope defaultLanguage={restaurant.default_language}>
+      <PublicBookingClient
+        restaurant={restaurant}
+        initialSource={normalizeBookingSource(query.src)}
+        initialDate={initialDate}
+        initialTime={query.time?.trim() || null}
+        initialPartySize={query.party ? Number(query.party) : null}
+        initialPacing={pacing}
+        initialSlots={initialSlots}
+        initialManagedBooking={initialManagedBooking}
+      />
+    </VenueLanguageScope>
   );
 }

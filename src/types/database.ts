@@ -11,6 +11,7 @@ export type TableOrderStatus = 'open' | 'paid' | 'void';
 export type KitchenStage = 'received' | 'preparing' | 'ready' | 'picked_up';
 export type PaymentMethod = 'cash' | 'card' | 'split';
 export type PaymentTiming = 'pay_after' | 'pay_before';
+export type AppLanguage = 'en' | 'hu';
 export type OrderItemKitchenStatus = 'new' | 'preparing' | 'served';
 export type StaffPayType = 'hourly' | 'daily' | 'monthly';
 export type StaffPayoutFrequency = 'monthly' | 'every_10_days' | 'biweekly' | 'weekly' | 'daily';
@@ -289,6 +290,7 @@ export type Restaurant = {
   stamp_card_bg?: string;
   stamp_card_icon?: string;
   stamp_card_bg_overlay?: number;
+  default_language?: AppLanguage;
   payment_timing?: PaymentTiming;
   branch_label?: string;
   is_primary?: boolean;
@@ -335,6 +337,7 @@ export type PublicRestaurant = Pick<
   | 'stamp_card_bg'
   | 'stamp_card_icon'
   | 'stamp_card_bg_overlay'
+  | 'default_language'
 >;
 
 export type MenuItem = {
@@ -495,6 +498,7 @@ export type Database = {
           stamp_card_bg?: string;
           stamp_card_icon?: string;
           stamp_card_bg_overlay?: number;
+          default_language?: AppLanguage;
           payment_timing?: PaymentTiming;
           branch_label?: string;
           is_primary?: boolean;
@@ -540,6 +544,7 @@ export type Database = {
           stamp_card_bg: string;
           stamp_card_icon: string;
           stamp_card_bg_overlay: number;
+          default_language: AppLanguage;
           payment_timing: PaymentTiming;
           branch_label: string;
           is_primary: boolean;

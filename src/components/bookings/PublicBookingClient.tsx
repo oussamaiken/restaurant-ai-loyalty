@@ -26,6 +26,8 @@ import { BrushDivider } from '@/components/BrushDivider';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import {
   addDaysIsoDate,
   computeBookingDeposit,
@@ -104,6 +106,7 @@ export function PublicBookingClient({
   initialSlots = [],
   initialManagedBooking = null,
 }: PublicBookingClientProps) {
+  const { t } = useLanguage();
   const today = getTodayIsoDate();
   const tomorrow = addDaysIsoDate(1);
   const seatingMeta = getSuggestedSeatingOptions(restaurant.business_category);
@@ -366,7 +369,7 @@ export function PublicBookingClient({
             />
             <div className="min-w-0">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F59E0B]">
-                Direct Reservations
+                {t('guest.directReservations')}
               </p>
               <h1 className="truncate text-base sm:text-lg font-black text-white">
                 {restaurant.name}
@@ -374,14 +377,17 @@ export function PublicBookingClient({
             </div>
           </div>
 
-          <Link
-            href={`/r/${restaurant.slug}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
-          >
-            <Utensils className="h-3.5 w-3.5 text-[#F59E0B]" />
-            <span className="hidden sm:inline">Menu &amp; Rewards</span>
-            <span className="sm:hidden">Rewards</span>
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageToggle />
+            <Link
+              href={`/r/${restaurant.slug}`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
+            >
+              <Utensils className="h-3.5 w-3.5 text-[#F59E0B]" />
+              <span className="hidden sm:inline">{t('guest.menuAndRewards')}</span>
+              <span className="sm:hidden">{t('guest.rewards')}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -405,12 +411,12 @@ export function PublicBookingClient({
                   {confirmed.status === 'cancelled' ? (
                     <>
                       <XCircle className="h-3.5 w-3.5 shrink-0" />
-                      RESERVATION CANCELLED
+                      {t('guest.bookingCancelledBadge')}
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      RESERVATION CONFIRMED
+                      {t('guest.bookingConfirmedBadge')}
                     </>
                   )}
                 </BrushBadge>
@@ -497,7 +503,7 @@ export function PublicBookingClient({
 
                 <div className="rounded-2xl bg-[#FAF8F5] p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                    Date &amp; Time
+                    {t('guest.dateAndTime')}
                   </p>
                   <p className="mt-1 text-base font-black text-[#EA580C]">
                     {formatBookingShortDate(confirmed.booking_date)} · {confirmed.time_slot}
@@ -506,10 +512,11 @@ export function PublicBookingClient({
 
                 <div className="rounded-2xl bg-[#FAF8F5] p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                    Party &amp; Assigned Table
+                    {t('guest.guests')}
                   </p>
                   <p className="mt-1 text-sm font-bold text-[#18181B]">
-                    {confirmed.party_size} {confirmed.party_size === 1 ? 'Guest' : 'Guests'}
+                    {confirmed.party_size}{' '}
+                    {confirmed.party_size === 1 ? t('guest.guest') : t('guest.guests')}
                     {confirmed.service_or_table ? ` · ${confirmed.service_or_table}` : ''}
                   </p>
                 </div>
@@ -589,9 +596,8 @@ export function PublicBookingClient({
               </div>
 
               <h2 className="font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
-                Book Your{' '}
                 <DoubleUnderline color="#EA580C" className="pb-1">
-                  Visit
+                  {t('guest.bookYourVisit')}
                 </DoubleUnderline>
               </h2>
               <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm text-stone-600">
@@ -615,7 +621,7 @@ export function PublicBookingClient({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 flex items-center justify-between text-xs font-black uppercase tracking-wide text-stone-700">
-                    <span>1. Select Date *</span>
+                    <span>{t('guest.selectDate')}</span>
                     <div className="flex gap-1.5">
                       <button
                         type="button"
@@ -626,7 +632,7 @@ export function PublicBookingClient({
                             : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                         }`}
                       >
-                        Today
+                        {t('guest.today')}
                       </button>
                       <button
                         type="button"
@@ -637,7 +643,7 @@ export function PublicBookingClient({
                             : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                         }`}
                       >
-                        Tomorrow
+                        {t('guest.tomorrow')}
                       </button>
                     </div>
                   </label>
@@ -655,10 +661,10 @@ export function PublicBookingClient({
                   <label className="mb-1.5 flex items-center justify-between text-xs font-black uppercase tracking-wide text-stone-700">
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-[#EA580C]" />
-                      2. Number of Guests *
+                      {t('guest.numberOfGuests')}
                     </span>
                     <span className="text-[10px] font-semibold text-stone-400">
-                      {initialPacing.minPartySize}–{initialPacing.maxPartySize} Guests
+                      {initialPacing.minPartySize}–{initialPacing.maxPartySize} {t('guest.guests')}
                     </span>
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -704,7 +710,7 @@ export function PublicBookingClient({
                 <div className="mb-2 flex items-center justify-between">
                   <label className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-stone-700">
                     <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
-                    <span>3. Pick a Time Slot *</span>
+                    <span>{t('guest.pickTimeSlot')}</span>
                     {loadingSlots && (
                       <span className="text-[10px] font-medium text-stone-400">(checking...)</span>
                     )}
@@ -714,7 +720,7 @@ export function PublicBookingClient({
                     onClick={() => setCustomTimeMode((prev) => !prev)}
                     className="text-[11px] font-bold text-[#EA580C] hover:underline"
                   >
-                    {customTimeMode ? 'Use Quick Slots' : 'Custom Time'}
+                    {customTimeMode ? t('guest.useQuickSlots') : t('guest.customTime')}
                   </button>
                 </div>
 
@@ -985,7 +991,7 @@ export function PublicBookingClient({
                     ? 'Slot Full — Pick Another Time or Join Notify Me'
                     : depositCheck.depositRequired && depositPaid
                       ? `Pay ${formatPrice(depositCheck.depositAmount, currency)} Deposit & Confirm Table`
-                      : 'Confirm Booking'}
+                      : t('guest.confirmBooking')}
               </button>
             </form>
           </div>

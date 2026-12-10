@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useLanguage } from '@/lib/i18n';
 
 const subscribeNoop = () => () => {};
 const getIsClient = () => true;
@@ -48,6 +49,8 @@ export function ActionTooltip({
   delayMs = 3000,
   disabled = false,
 }: ActionTooltipProps) {
+  const { translateTooltip } = useLanguage();
+  const displayText = translateTooltip(text);
   const tooltipId = useId();
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -94,6 +97,7 @@ export function ActionTooltip({
   const hideNow = useCallback(() => {
     clearTimer();
     setVisible(false);
+    setCoords(null);
   }, [clearTimer]);
 
   const handlePointerDown = useCallback(() => {
@@ -190,11 +194,9 @@ export function ActionTooltip({
   }, [placement]);
 
   useLayoutEffect(() => {
-    if (!visible) {
-      setCoords(null);
-      return;
-    }
-    updatePosition();
+    if (!visible) return;
+    const raf = window.requestAnimationFrame(() => updatePosition());
+    return () => window.cancelAnimationFrame(raf);
   }, [visible, text, shortcut, updatePosition]);
 
   useEffect(() => {
@@ -247,7 +249,7 @@ export function ActionTooltip({
             className="pointer-events-none z-[9999] max-w-[260px] rounded-xl border border-[#EA580C]/70 bg-[#18181B] px-3 py-2 text-[11px] font-medium leading-snug text-white shadow-xl"
           >
             <div className="flex items-start gap-2">
-              <span>{text}</span>
+              <span>{displayText}</span>
               {shortcut && (
                 <kbd className="shrink-0 rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F59E0B]">
                   {shortcut}

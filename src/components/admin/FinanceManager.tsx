@@ -212,7 +212,13 @@ export function FinanceManager({
   }, []);
 
   useEffect(() => {
-    void loadFinance(selectedMonth);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadFinance(selectedMonth);
+    });
+    return () => {
+      active = false;
+    };
   }, [selectedMonth, loadFinance]);
 
   async function handleReceiptUpload(e: ChangeEvent<HTMLInputElement>) {

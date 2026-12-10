@@ -107,7 +107,13 @@ export function ZReportModal({
   );
 
   useEffect(() => {
-    void loadDrawer(reportDate);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadDrawer(reportDate);
+    });
+    return () => {
+      active = false;
+    };
   }, [reportDate, loadDrawer]);
 
   const numericOpening = Number(openingFloat || 0);

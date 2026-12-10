@@ -97,19 +97,26 @@ export function OnboardingWizardClient({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const savedCategory = window.localStorage.getItem('visitloop_selected_category');
-      if (savedCategory && initialCategory === 'restaurant') {
-        const nextCat = normalizeBusinessCategory(savedCategory);
-        const preset = getIndustryPreset(nextCat);
-        setBusinessType(nextCat);
-        setWelcomeOfferText(preset.welcomeOfferText);
-        setPrizes(preset.wheelPrizes);
-        setMenuItems(preset.catalogItems);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const savedCategory = window.localStorage.getItem('visitloop_selected_category');
+        if (savedCategory && initialCategory === 'restaurant') {
+          const nextCat = normalizeBusinessCategory(savedCategory);
+          const preset = getIndustryPreset(nextCat);
+          setBusinessType(nextCat);
+          setWelcomeOfferText(preset.welcomeOfferText);
+          setPrizes(preset.wheelPrizes);
+          setMenuItems(preset.catalogItems);
+        }
+      } catch {
+        // Ignore storage access errors
       }
-    } catch {
-      // Ignore storage access errors
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [initialCategory]);
 
   function handleSelectCategory(nextCategory: BusinessCategory) {
@@ -128,29 +135,35 @@ export function OnboardingWizardClient({
   // Auto-check slug availability whenever slug changes
   useEffect(() => {
     const cleaned = toSlug(slug);
-    if (cleaned.length < 2) {
-      setSlugStatus('idle');
-      setSlugMessage(null);
-      return;
-    }
+    let active = true;
 
-    setSlugStatus('checking');
     const timer = window.setTimeout(async () => {
+      if (!active) return;
+      if (cleaned.length < 2) {
+        setSlugStatus('idle');
+        setSlugMessage(null);
+        return;
+      }
+
+      setSlugStatus('checking');
       try {
         const res = await fetch(
           `/api/onboarding/check-slug?slug=${encodeURIComponent(cleaned)}`
         );
         const data = await res.json();
-        if (res.ok) {
+        if (res.ok && active) {
           setSlugStatus(data.available ? 'available' : 'taken');
           setSlugMessage(data.available ? `/r/${data.normalizedSlug} is available!` : data.reason);
         }
       } catch {
-        setSlugStatus('idle');
+        if (active) setSlugStatus('idle');
       }
     }, 320);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [slug]);
 
   async function handleDraftUpload(

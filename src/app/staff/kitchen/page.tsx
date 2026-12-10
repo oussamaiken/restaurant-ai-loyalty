@@ -12,6 +12,10 @@ type KdsRestaurant = Pick<
   'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
 >;
 
+function getSinceIso(): string {
+  return new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+}
+
 export default async function StaffKitchenPage({
   searchParams,
 }: {
@@ -81,7 +85,7 @@ export default async function StaffKitchenPage({
     initialAuthenticated = staffAuthed || ownerAuthed;
 
     if (initialAuthenticated) {
-      const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const sinceIso = getSinceIso();
       const { data: rawOrders, error } = await admin
         .from('table_orders')
         .select('*')

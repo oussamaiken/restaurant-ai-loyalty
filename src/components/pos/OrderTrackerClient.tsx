@@ -19,6 +19,8 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import { KITCHEN_STAGE_META } from '@/lib/pos';
 import type {
   KitchenStage,
@@ -88,6 +90,7 @@ function playBuzzerFanfare(audioCtxRef: React.MutableRefObject<AudioContext | nu
 }
 
 export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrderData }) {
+  const { t } = useLanguage();
   const [order, setOrder] = useState<TrackedOrderData>(initialOrder);
   const [alertArmed, setAlertArmed] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(() => new Date().toLocaleTimeString());
@@ -178,9 +181,12 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
               </p>
             </div>
           </div>
-          <span className="rounded-xl bg-[#EA580C] px-3 py-1 font-mono text-xs font-black text-white shadow">
-            {order.tracking_code}
-          </span>
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
+            <span className="rounded-xl bg-[#EA580C] px-3 py-1 font-mono text-xs font-black text-white shadow">
+              {order.tracking_code}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -196,8 +202,8 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
             </p>
             <h1 className="mt-1 text-2xl font-black tracking-tight">
               {order.order_type === 'takeaway'
-                ? 'YOUR ORDER IS READY FOR PICKUP!'
-                : 'YOUR DISHES ARE COMING OUT NOW!'}
+                ? t('guest.orderReadyPickup')
+                : t('guest.orderReadyTable')}
             </h1>
             <p className="mt-1.5 text-xs text-emerald-100">
               {order.order_type === 'takeaway'
@@ -227,19 +233,19 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
           </div>
 
           <h2 className="mt-3 text-2xl font-black tracking-tight text-[#18181B]">
-            {order.kitchen_stage === 'received' && 'Kitchen received your order'}
-            {order.kitchen_stage === 'preparing' && 'Chefs are firing your dishes'}
-            {order.kitchen_stage === 'ready' && 'Fresh & ready right now!'}
-            {order.kitchen_stage === 'picked_up' && 'Order served — enjoy your meal!'}
+            {order.kitchen_stage === 'received' && t('guest.orderReceived')}
+            {order.kitchen_stage === 'preparing' && t('guest.cookingInKitchen')}
+            {order.kitchen_stage === 'ready' && t('guest.orderReadyBanner')}
+            {order.kitchen_stage === 'picked_up' && t('kds.servedPickedUp')}
           </h2>
 
           {/* 3-Step Visual Progress Bar */}
           <div className="mt-6 grid grid-cols-3 gap-2">
             {(
               [
-                { step: 1, label: '1. Received', icon: Clock },
-                { step: 2, label: '2. Cooking', icon: Flame },
-                { step: 3, label: '3. Ready!', icon: CheckCircle2 },
+                { step: 1, label: t('guest.stepReceived'), icon: Clock },
+                { step: 2, label: t('guest.stepCooking'), icon: Flame },
+                { step: 3, label: t('guest.stepReady'), icon: CheckCircle2 },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -273,20 +279,20 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-3.5 text-sm font-black text-[#F59E0B] shadow transition hover:bg-stone-800"
                 >
                   <Bell className="h-4 w-4 text-[#EA580C]" />
-                  Tap to Enable Sound &amp; Vibration Alert
+                  {t('guest.enableSoundAlert')}
                 </button>
               ) : (
                 <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800">
                   <span className="flex items-center gap-2">
                     <Volume2 className="h-4 w-4 text-emerald-600" />
-                    Buzzer Armed — Your phone will chime &amp; vibrate when ready!
+                    {t('guest.buzzerArmed')}
                   </span>
                   <button
                     type="button"
                     onClick={() => playBuzzerFanfare(audioCtxRef, true)}
                     className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-black text-[#18181B] border border-emerald-200"
                   >
-                    Test
+                    {t('guest.test')}
                   </button>
                 </div>
               )}
@@ -299,10 +305,10 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#18181B]">
               <ChefHat className="h-4 w-4 text-[#EA580C]" />
-              Your Dishes
+              {t('guest.yourDishes')}
             </h3>
             <span className="text-xs font-semibold text-stone-500">
-              {order.items.reduce((acc, it) => acc + it.quantity, 0)} items
+              {order.items.reduce((acc, it) => acc + it.quantity, 0)} {t('guest.items')}
             </span>
           </div>
 
