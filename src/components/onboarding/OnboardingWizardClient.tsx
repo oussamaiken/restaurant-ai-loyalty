@@ -18,6 +18,8 @@ import { Gift, Reserve, Shop } from 'iconsax-reactjs';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
 import { BrushBadge } from '@/components/BrushBadge';
 import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import {
   getIndustryPreset,
   INDUSTRY_PRESETS,
@@ -64,6 +66,7 @@ export function OnboardingWizardClient({
   initialCategory = 'restaurant',
 }: OnboardingWizardClientProps) {
   const router = useRouter();
+  const { tr, lang } = useLanguage();
   const initialPreset = getIndustryPreset(initialCategory);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -153,7 +156,11 @@ export function OnboardingWizardClient({
         const data = await res.json();
         if (res.ok && active) {
           setSlugStatus(data.available ? 'available' : 'taken');
-          setSlugMessage(data.available ? `/r/${data.normalizedSlug} is available!` : data.reason);
+          setSlugMessage(
+            data.available
+              ? `/r/${data.normalizedSlug} ${tr('is available!', 'elérhető!')}`
+              : data.reason
+          );
         }
       } catch {
         if (active) setSlugStatus('idle');
@@ -164,7 +171,7 @@ export function OnboardingWizardClient({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [slug]);
+  }, [slug, tr]);
 
   async function handleDraftUpload(
     e: ChangeEvent<HTMLInputElement>,
@@ -189,7 +196,7 @@ export function OnboardingWizardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Upload failed');
+        setError(data.error || tr('Upload failed', 'A feltöltés sikertelen'));
         return;
       }
 
@@ -199,7 +206,7 @@ export function OnboardingWizardClient({
         setLogoUrl(data.logo_url);
       }
     } catch {
-      setError('Network error while uploading image');
+      setError(tr('Network error while uploading image', 'Hálózati hiba a kép feltöltése közben'));
     } finally {
       if (kind === 'cover') setUploadingCover(false);
       else setUploadingLogo(false);
@@ -228,12 +235,22 @@ export function OnboardingWizardClient({
     setError(null);
     const cleanedSlug = toSlug(slug);
     if (name.trim().length < 2 || cleanedSlug.length < 2) {
-      setError('Please enter your business name and a valid URL slug.');
+      setError(
+        tr(
+          'Please enter your business name and a valid URL slug.',
+          'Kérjük, add meg a vállalkozás nevét és egy érvényes URL-azonosítót.'
+        )
+      );
       setStep(1);
       return;
     }
     if (!/^\d{4}$/.test(staffPin)) {
-      setError('Staff PIN must be exactly 4 digits.');
+      setError(
+        tr(
+          'Staff PIN must be exactly 4 digits.',
+          'A személyzeti PIN-kódnak pontosan 4 számjegyből kell állnia.'
+        )
+      );
       setStep(3);
       return;
     }
@@ -261,42 +278,72 @@ export function OnboardingWizardClient({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not finish setup.');
+        setError(data.error || tr('Could not finish setup.', 'Nem sikerült befejezni a beállítást.'));
         return;
       }
 
       router.push('/admin');
       router.refresh();
     } catch {
-      setError('Network error while saving your restaurant.');
+      setError(
+        tr(
+          'Network error while saving your restaurant.',
+          'Hálózati hiba a vállalkozás mentése közben.'
+        )
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   const activeBusinessMeta = getIndustryPreset(businessType);
+  const businessLabel =
+    lang === 'hu'
+      ? businessType === 'cafe'
+        ? 'Kávézó és pékség'
+        : 'Étterem és bisztró'
+      : activeBusinessMeta.label;
+  const qrLocationLabel =
+    lang === 'hu'
+      ? businessType === 'cafe'
+        ? 'Asztali és pultos QR'
+        : 'Asztali QR'
+      : activeBusinessMeta.qrLocationLabel;
+  const categoryLabels: Record<string, string> = {
+    Featured: tr('Featured', 'Kiemelt'),
+    Services: tr('Services', 'Szolgáltatások'),
+    Main: tr('Main', 'Főételek'),
+    'Add-Ons': tr('Add-Ons', 'Extrák'),
+    Drinks: tr('Drinks', 'Italok'),
+    Retail: tr('Retail', 'Termékek'),
+  };
   const stepsMeta = [
-    { id: 1 as const, label: 'Business & URL', icon: Shop },
-    { id: 2 as const, label: 'Wheel & Reviews', icon: Gift },
-    { id: 3 as const, label: 'PIN & Items', icon: Reserve },
+    { id: 1 as const, label: tr('Business & URL', 'Üzlet és URL'), icon: Shop },
+    { id: 2 as const, label: tr('Wheel & Reviews', 'Kerék és értékelések'), icon: Gift },
+    { id: 3 as const, label: tr('PIN & Items', 'PIN és tételek'), icon: Reserve },
   ];
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] pb-16">
       <header className="bg-[#18181B] text-white border-b border-white/10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-4">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
             <VisitLoopMark className="h-8 w-8" />
             <div>
-              <p className="text-sm font-black tracking-tight">VisitLoop Setup</p>
+              <p className="text-sm font-black tracking-tight">
+                {tr('VisitLoop Setup', 'VisitLoop beállítás')}
+              </p>
               <p className="text-[11px] text-stone-400">
-                1 / 1 Business Slot Ready · {userEmail}
+                {tr('1 / 1 Business Slot Ready', '1 / 1 üzleti hely készen áll')} · {userEmail}
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
-            Starter Plan Active
-          </span>
+          <div className="flex items-center gap-2.5">
+            <LanguageToggle />
+            <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
+              {tr('Starter Plan Active', 'Starter csomag aktív')}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -304,7 +351,10 @@ export function OnboardingWizardClient({
         {checkoutSuccess && (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-xs font-bold text-emerald-900 flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            Payment confirmed via Stripe! Complete the 3 quick steps below to launch your VisitLoop dashboard.
+            {tr(
+              'Payment confirmed via Stripe! Complete the 3 quick steps below to launch your VisitLoop dashboard.',
+              'A Stripe-fizetés megerősítve! Teljesítsd az alábbi 3 gyors lépést a VisitLoop vezérlőpult elindításához.'
+            )}
           </div>
         )}
 
@@ -342,7 +392,7 @@ export function OnboardingWizardClient({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                    Step {s.id}
+                    {tr(`Step ${s.id}`, `${s.id}. lépés`)}
                   </p>
                   <p className="truncate text-xs font-extrabold text-stone-900 flex items-center gap-1">
                     <span className="hidden sm:inline-flex shrink-0">
@@ -375,10 +425,13 @@ export function OnboardingWizardClient({
               >
                 <div>
                   <h2 className="text-xl font-black text-stone-900">
-                    1. Name your business &amp; claim your QR URL
+                    {tr('1. Name your business & claim your QR URL', '1. Nevezd el a vállalkozásod és foglald le a QR URL-ed')}
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    Your account includes 1 dedicated VisitLoop hub for your counter, chair, or table QR codes.
+                    {tr(
+                      'Your account includes 1 dedicated VisitLoop hub for your counter, chair, or table QR codes.',
+                      'A fiókod 1 dedikált VisitLoop központot tartalmaz a pultos, székes vagy asztali QR-kódjaidhoz.'
+                    )}
                   </p>
                 </div>
 
@@ -397,10 +450,13 @@ export function OnboardingWizardClient({
                       className="px-4 py-1"
                       contentClassName="text-[10px] font-black uppercase tracking-wider text-white"
                     >
-                      Starter Kit Ready
+                      {tr('Starter Kit Ready', 'Kezdőcsomag kész')}
                     </BrushBadge>
                     <span>
-                      Auto-loaded {activeBusinessMeta.label} wheel prizes, {activeBusinessMeta.qrLocationLabel} labels &amp; catalog items!
+                      {tr(
+                        `Auto-loaded ${businessLabel} wheel prizes, ${qrLocationLabel} labels & catalog items!`,
+                        `Betöltve: ${businessLabel} nyeremények, ${qrLocationLabel} címkék és kínálati tételek!`
+                      )}
                     </span>
                   </div>
                 </div>
@@ -408,7 +464,7 @@ export function OnboardingWizardClient({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Business Name *
+                      {tr('Business Name *', 'Vállalkozás neve *')}
                     </label>
                     <input
                       type="text"
@@ -425,7 +481,7 @@ export function OnboardingWizardClient({
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Public VisitLoop URL Slug *
+                      {tr('Public VisitLoop URL Slug *', 'Nyilvános VisitLoop URL-azonosító *')}
                     </label>
                     <input
                       type="text"
@@ -450,13 +506,15 @@ export function OnboardingWizardClient({
                         {slugStatus === 'checking' && <Loader2 className="h-3 w-3 animate-spin" />}
                         {slugStatus === 'available' && <CheckCircle2 className="h-3 w-3" />}
                         {slugStatus === 'taken' && <XCircle className="h-3 w-3" />}
-                        {slugMessage || 'Checking availability...'}
+                        {slugMessage || tr('Checking availability...', 'Elérhetőség ellenőrzése...')}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">Currency</label>
+                    <label className="block text-xs font-bold text-stone-700 mb-1">
+                      {tr('Currency', 'Pénznem')}
+                    </label>
                     <select
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value)}
@@ -471,7 +529,9 @@ export function OnboardingWizardClient({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">Timezone</label>
+                    <label className="block text-xs font-bold text-stone-700 mb-1">
+                      {tr('Timezone', 'Időzóna')}
+                    </label>
                     <select
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
@@ -498,18 +558,18 @@ export function OnboardingWizardClient({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 pt-2">
                   <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3">
                     <p className="text-xs font-extrabold text-stone-800">
-                      Wolt-Style Cover Banner (Optional)
+                      {tr('Wolt-Style Cover Banner (Optional)', 'Wolt-stílusú borítókép (opcionális)')}
                     </p>
                     {coverImageUrl ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={coverImageUrl}
-                        alt="Cover preview"
+                        alt={tr('Cover preview', 'Borítókép előnézete')}
                         className="h-24 w-full rounded-xl object-cover border border-stone-200"
                       />
                     ) : (
                       <div className="h-24 w-full rounded-xl bg-gradient-to-r from-[#EA580C] to-amber-500 flex items-center justify-center text-xs font-bold text-white/90">
-                        Cover Preview
+                        {tr('Cover Preview', 'Borítókép előnézete')}
                       </div>
                     )}
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white border border-stone-300 px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50">
@@ -518,7 +578,9 @@ export function OnboardingWizardClient({
                       ) : (
                         <Upload className="h-3.5 w-3.5" />
                       )}
-                      {uploadingCover ? 'Uploading...' : 'Upload Cover Photo'}
+                      {uploadingCover
+                        ? tr('Uploading...', 'Feltöltés...')
+                        : tr('Upload Cover Photo', 'Borítókép feltöltése')}
                       <input
                         type="file"
                         accept="image/*"
@@ -530,7 +592,7 @@ export function OnboardingWizardClient({
 
                   <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3">
                     <p className="text-xs font-extrabold text-stone-800">
-                      Circular Restaurant Logo (Optional)
+                      {tr('Circular Restaurant Logo (Optional)', 'Kerek éttermi logó (opcionális)')}
                     </p>
                     <div className="flex items-center gap-3">
                       <RestaurantAvatar
@@ -545,7 +607,9 @@ export function OnboardingWizardClient({
                         ) : (
                           <Upload className="h-3.5 w-3.5" />
                         )}
-                        {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                        {uploadingLogo
+                          ? tr('Uploading...', 'Feltöltés...')
+                          : tr('Upload Logo', 'Logó feltöltése')}
                         <input
                           type="file"
                           accept="image/*"
@@ -564,7 +628,7 @@ export function OnboardingWizardClient({
                     onClick={() => setStep(2)}
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-6 py-3 text-sm font-black text-white hover:bg-[#EA580C] transition disabled:opacity-40"
                   >
-                    Next: Wheel &amp; Reviews
+                    {tr('Next: Wheel & Reviews', 'Tovább: Kerék és értékelések')}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -582,17 +646,23 @@ export function OnboardingWizardClient({
               >
                 <div>
                   <h2 className="text-xl font-black text-stone-900">
-                    2. Customize Spin-the-Wheel Gifts &amp; Google Reviews
+                    {tr(
+                      '2. Customize Spin-the-Wheel Gifts & Google Reviews',
+                      '2. Szerencsekerék ajándékok és Google-értékelések'
+                    )}
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    4–5 star ratings route guests directly to your Google Maps review link.
+                    {tr(
+                      '4–5 star ratings route guests directly to your Google Maps review link.',
+                      'A 4–5 csillagos értékelések közvetlenül a Google Térkép értékelő linkedre irányítják a vendégeket.'
+                    )}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Google Review URL (Optional)
+                      {tr('Google Review URL (Optional)', 'Google-értékelés URL (opcionális)')}
                     </label>
                     <input
                       type="url"
@@ -604,7 +674,7 @@ export function OnboardingWizardClient({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Welcome Offer Headline
+                      {tr('Welcome Offer Headline', 'Üdvözlő ajánlat címsora')}
                     </label>
                     <input
                       type="text"
@@ -618,20 +688,24 @@ export function OnboardingWizardClient({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-extrabold uppercase tracking-wider text-stone-600">
-                      Wheel Prize Slices
+                      {tr('Wheel Prize Slices', 'Szerencsekerék nyereményszeletek')}
                     </p>
                     <button
                       type="button"
                       onClick={() =>
                         setPrizes((prev) => [
                           ...prev,
-                          { label: 'Free Coffee', color: '#8B5CF6', probability_weight: 20 },
+                          {
+                            label: tr('Free Coffee', 'Ingyen kávé'),
+                            color: '#8B5CF6',
+                            probability_weight: 20,
+                          },
                         ])
                       }
                       className="inline-flex items-center gap-1 rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Slice
+                      {tr('Add Slice', 'Szelet hozzáadása')}
                     </button>
                   </div>
 
@@ -649,7 +723,7 @@ export function OnboardingWizardClient({
                           )
                         }
                         className="h-9 w-10 rounded-lg border border-stone-200 cursor-pointer"
-                        aria-label="Slice color"
+                        aria-label={tr('Slice color', 'Szelet színe')}
                       />
                       <input
                         type="text"
@@ -659,11 +733,13 @@ export function OnboardingWizardClient({
                             prev.map((p, i) => (i === idx ? { ...p, label: e.target.value } : p))
                           )
                         }
-                        placeholder="Prize label"
+                        placeholder={tr('Prize label', 'Nyeremény neve')}
                         className="flex-1 min-w-[160px] rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold"
                       />
                       <div className="flex items-center gap-1">
-                        <span className="text-[11px] font-bold text-stone-500">Wt:</span>
+                        <span className="text-[11px] font-bold text-stone-500">
+                          {tr('Wt:', 'Súly:')}
+                        </span>
                         <input
                           type="number"
                           min={1}
@@ -686,7 +762,7 @@ export function OnboardingWizardClient({
                           type="button"
                           onClick={() => setPrizes((prev) => prev.filter((_, i) => i !== idx))}
                           className="rounded-lg p-2 text-stone-400 hover:text-red-600"
-                          aria-label="Remove slice"
+                          aria-label={tr('Remove slice', 'Szelet eltávolítása')}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -702,14 +778,14 @@ export function OnboardingWizardClient({
                     className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-300 px-5 py-3 text-xs font-extrabold text-stone-700 hover:bg-stone-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    Back
+                    {tr('Back', 'Vissza')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep(3)}
                     className="inline-flex items-center gap-2 rounded-2xl bg-[#18181B] px-6 py-3 text-sm font-black text-white hover:bg-[#EA580C] transition"
                   >
-                    Next: Staff PIN &amp; Services / Menu
+                    {tr('Next: Staff PIN & Services / Menu', 'Tovább: Személyzeti PIN és étlap')}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -727,16 +803,22 @@ export function OnboardingWizardClient({
               >
                 <div>
                   <h2 className="text-xl font-black text-stone-900">
-                    3. Set Your 4-Digit Staff PIN &amp; Starter Services or Menu Items
+                    {tr(
+                      '3. Set Your 4-Digit Staff PIN & Starter Services or Menu Items',
+                      '3. 4 jegyű személyzeti PIN és kezdő tételek beállítása'
+                    )}
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    Team members use this PIN at the counter, chair, or table to redeem rewards in 2 seconds.
+                    {tr(
+                      'Team members use this PIN at the counter, chair, or table to redeem rewards in 2 seconds.',
+                      'A csapattagok ezzel a PIN-nel váltják be a vendégek nyereményeit 2 másodperc alatt a pultnál vagy az asztalnál.'
+                    )}
                   </p>
                 </div>
 
                 <div className="max-w-xs">
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Staff Portal 4-Digit PIN *
+                    {tr('Staff Portal 4-Digit PIN *', 'Személyzeti portál 4 jegyű PIN *')}
                   </label>
                   <input
                     type="text"
@@ -753,10 +835,13 @@ export function OnboardingWizardClient({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-extrabold text-stone-900">
-                        Starter Services or Menu Items ({menuItems.length})
+                        {tr('Starter Services or Menu Items', 'Kezdő szolgáltatások vagy étlaptételek')} ({menuItems.length})
                       </p>
                       <p className="text-[11px] text-stone-500">
-                        Presets adapt to {activeBusinessMeta.label}. Edit, upload photos, or import CSV later.
+                        {tr(
+                          `Presets adapt to ${businessLabel}. Edit, upload photos, or import CSV later.`,
+                          `A sablonok illeszkednek ehhez: ${businessLabel}. Később szerkesztheted, fotókat tölthetsz fel vagy CSV-t importálhatsz.`
+                        )}
                       </p>
                     </div>
                     <button
@@ -765,7 +850,10 @@ export function OnboardingWizardClient({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 border border-amber-300 px-3.5 py-2 text-xs font-black text-amber-900 hover:bg-amber-200 transition"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      Reload {activeBusinessMeta.label.split(' ')[0]} Presets
+                      {tr(
+                        `Reload ${businessLabel.split(' ')[0]} Presets`,
+                        `${businessLabel.split(' ')[0]} sablon újratöltése`
+                      )}
                     </button>
                   </div>
 
@@ -778,7 +866,7 @@ export function OnboardingWizardClient({
                     >
                       {['Featured', 'Services', 'Main', 'Add-Ons', 'Drinks', 'Retail'].map((c) => (
                         <option key={c} value={c}>
-                          {c}
+                          {categoryLabels[c] ?? c}
                         </option>
                       ))}
                     </select>
@@ -786,7 +874,10 @@ export function OnboardingWizardClient({
                       type="text"
                       value={newDishName}
                       onChange={(e) => setNewDishName(e.target.value)}
-                      placeholder="Service or item name (e.g. Signature Cut)"
+                      placeholder={tr(
+                        'Service or item name (e.g. Signature Cut)',
+                        'Szolgáltatás vagy tétel neve (pl. Házi tészta)'
+                      )}
                       className="flex-1 min-w-[160px] rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs"
                     />
                     <input
@@ -802,7 +893,7 @@ export function OnboardingWizardClient({
                       onClick={addCustomDish}
                       className="rounded-xl bg-[#18181B] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#EA580C]"
                     >
-                      Add
+                      {tr('Add', 'Hozzáadás')}
                     </button>
                   </div>
 
@@ -816,7 +907,7 @@ export function OnboardingWizardClient({
                           <div className="min-w-0">
                             <span className="font-bold text-stone-900">{item.name}</span>
                             <span className="ml-2 text-[11px] text-stone-500">
-                              {item.category} · {currency} {item.price}
+                              {categoryLabels[item.category] ?? item.category} · {currency} {item.price}
                             </span>
                           </div>
                           <button
@@ -825,7 +916,7 @@ export function OnboardingWizardClient({
                               setMenuItems((prev) => prev.filter((_, i) => i !== idx))
                             }
                             className="text-stone-400 hover:text-red-600 p-1"
-                            aria-label="Remove dish"
+                            aria-label={tr('Remove dish', 'Tétel eltávolítása')}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -842,7 +933,7 @@ export function OnboardingWizardClient({
                     className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-300 px-5 py-3 text-xs font-extrabold text-stone-700 hover:bg-stone-50"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    Back
+                    {tr('Back', 'Vissza')}
                   </button>
                   <button
                     type="button"
@@ -853,11 +944,11 @@ export function OnboardingWizardClient({
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Creating Business...
+                        {tr('Creating Business...', 'Vállalkozás létrehozása...')}
                       </>
                     ) : (
                       <>
-                        Launch My Business
+                        {tr('Launch My Business', 'Vállalkozás elindítása')}
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}

@@ -18,6 +18,8 @@ import { DigitalWalletCard } from '@/components/loyalty/DigitalWalletCard';
 import { formatDateUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { SocialLinksBar } from './SocialLinksBar';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 interface DigitalPassClientProps {
@@ -33,6 +35,7 @@ export function DigitalPassClient({
   rewards,
   referralUrl,
 }: DigitalPassClientProps) {
+  const { tr, lang } = useLanguage();
   const [loyaltyPoints, setLoyaltyPoints] = useState(customer.loyalty_points);
   const [copied, setCopied] = useState(false);
 
@@ -56,8 +59,11 @@ export function DigitalPassClient({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `20% Off at ${restaurant.name}`,
-          text: `Use my VIP link at ${restaurant.name} — when you visit, we BOTH get rewarded!`,
+          title: tr(`20% Off at ${restaurant.name}`, `20% kedvezmény itt: ${restaurant.name}`),
+          text: tr(
+            `Use my VIP link at ${restaurant.name} — when you visit, we BOTH get rewarded!`,
+            `Használd a VIP meghívólinkemet ide: ${restaurant.name} — ha ellátogatsz, MINDKETTEN jutalmat kapunk!`
+          ),
           url: referralUrl,
         });
         return;
@@ -72,15 +78,20 @@ export function DigitalPassClient({
     <div className="min-h-screen bg-stone-100 pb-14">
       <div className="mx-auto max-w-md px-4 pt-5 space-y-5">
         {/* Top Nav */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/r/${restaurant.slug}`}
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-700 border border-stone-200 hover:bg-stone-50"
           >
             <UtensilsCrossed className="h-3.5 w-3.5" />
-            Menu &amp; AI Server
+            {tr('Menu & AI Server', 'Étlap és AI Pincér')}
           </Link>
-          <span className="text-xs font-semibold text-stone-500">VIP Digital Pass</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-stone-500">
+              {tr('VIP Digital Pass', 'VIP Digitális Kártya')}
+            </span>
+            <LanguageToggle />
+          </div>
         </div>
 
         {/* Wallet Pass Card */}
@@ -117,12 +128,14 @@ export function DigitalPassClient({
           <div className="grid grid-cols-2 gap-3 rounded-2xl bg-white/10 p-3.5">
             <div>
               <div className="text-[11px] uppercase tracking-wider text-white/70">
-                Loyalty Points
+                {tr('Loyalty Points', 'Hűségpontok')}
               </div>
               <div className="mt-0.5 text-2xl font-black">{loyaltyPoints}</div>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-white/70">Visits</div>
+              <div className="text-[11px] uppercase tracking-wider text-white/70">
+                {tr('Visits', 'Látogatások')}
+              </div>
               <div className="mt-0.5 text-2xl font-black">{customer.visit_count}</div>
             </div>
           </div>
@@ -143,7 +156,10 @@ export function DigitalPassClient({
             visitStamps={customer.visit_stamps ?? 0}
             stampTarget={restaurant.stamp_card_target ?? 4}
             freeDishesAvailable={customer.free_dishes_available ?? 0}
-            rewardTitle={restaurant.stamp_card_reward_title || 'Free Main Dish on Your Next Visit'}
+            rewardTitle={
+              restaurant.stamp_card_reward_title ||
+              tr('Free Main Dish on Your Next Visit', 'Ingyenes főétel a következő látogatáskor')
+            }
             cardBg={restaurant.stamp_card_bg}
             stampIcon={restaurant.stamp_card_icon}
             bgOverlay={restaurant.stamp_card_bg_overlay}
@@ -153,15 +169,20 @@ export function DigitalPassClient({
         {/* Active Rewards */}
         <section className="space-y-3">
           <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-            Active Rewards ({activeRewards.length})
+            {tr('Active Rewards', 'Aktív jutalmak')} ({activeRewards.length})
           </h2>
 
           {activeRewards.length === 0 ? (
             <div className="rounded-3xl border border-stone-200 bg-white p-6 text-center space-y-2">
               <Ticket className="mx-auto h-7 w-7 text-stone-300" />
-              <p className="text-sm font-semibold text-stone-700">No active rewards right now</p>
+              <p className="text-sm font-semibold text-stone-700">
+                {tr('No active rewards right now', 'Jelenleg nincs aktív jutalmad')}
+              </p>
               <p className="text-xs text-stone-500">
-                Share your referral link below or watch for your birthday treat!
+                {tr(
+                  'Share your referral link below or watch for your birthday treat!',
+                  'Oszd meg az alábbi ajánlólinkedet, vagy figyeld a születésnapi meglepetésedet!'
+                )}
               </p>
             </div>
           ) : (
@@ -176,7 +197,7 @@ export function DigitalPassClient({
                     className="inline-block rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white"
                     style={{ backgroundColor: primaryColor }}
                   >
-                    {reward.type} Reward
+                    {reward.type} {tr('Reward', 'Jutalom')}
                   </span>
                   <p className="mt-2 text-base font-bold text-stone-900">{reward.description}</p>
                 </div>
@@ -191,8 +212,15 @@ export function DigitalPassClient({
 
                 <div className="flex items-center justify-center gap-1.5 text-xs text-stone-500">
                   <Clock className="h-3.5 w-3.5" />
-                  Show to your server · Expires{' '}
-                  {formatDateUtc(reward.expires_at)}
+                  {tr('Show to your server · Expires', 'Mutasd meg a pincérnek · Lejár:')}{' '}
+                  {lang === 'hu'
+                    ? new Intl.DateTimeFormat('hu-HU', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                        timeZone: 'UTC',
+                      }).format(new Date(reward.expires_at))
+                    : formatDateUtc(reward.expires_at)}
                 </div>
               </div>
             ))
@@ -203,11 +231,20 @@ export function DigitalPassClient({
         <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs space-y-3">
           <div>
             <h3 className="text-base font-extrabold text-stone-900">
-              Give 20% Off, Get +100 Points
+              {tr('Give 20% Off, Get +100 Points', 'Adj 20% kedvezményt, szerezz +100 pontot')}
             </h3>
             <p className="mt-1 text-xs text-stone-600 leading-relaxed">
-              Share your personal invite link with a friend. When they claim and redeem their first
-              visit at {restaurant.name}, you earn <strong>+100 loyalty points</strong>!
+              {lang === 'hu' ? (
+                <>
+                  Oszd meg személyes meghívólinkedet egy barátoddal. Ha igényli és beváltja az első
+                  látogatásakor itt: {restaurant.name}, <strong>+100 hűségpontot</strong> kapsz!
+                </>
+              ) : (
+                <>
+                  Share your personal invite link with a friend. When they claim and redeem their first
+                  visit at {restaurant.name}, you earn <strong>+100 loyalty points</strong>!
+                </>
+              )}
             </p>
           </div>
 
@@ -219,7 +256,7 @@ export function DigitalPassClient({
               className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-800 border border-stone-200 hover:bg-stone-50"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? tr('Copied', 'Másolva') : tr('Copy', 'Másolás')}
             </button>
           </div>
 
@@ -230,7 +267,7 @@ export function DigitalPassClient({
             style={{ backgroundColor: accentColor }}
           >
             <Share2 className="h-4 w-4" />
-            Share Referral Link with Friends
+            {tr('Share Referral Link with Friends', 'Ajánlólink megosztása barátokkal')}
           </button>
         </section>
 
@@ -250,7 +287,7 @@ export function DigitalPassClient({
         {pastRewards.length > 0 && (
           <section className="space-y-2">
             <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-stone-500">
-              Reward History
+              {tr('Reward History', 'Jutalom előzmények')}
             </h2>
             <div className="rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100">
               {pastRewards.map((reward) => (
@@ -267,7 +304,11 @@ export function DigitalPassClient({
                     }`}
                   >
                     {reward.status === 'redeemed' && <CheckCircle2 className="h-3 w-3" />}
-                    {reward.status}
+                    {reward.status === 'redeemed'
+                      ? tr('redeemed', 'beváltva')
+                      : reward.status === 'expired'
+                        ? tr('expired', 'lejárt')
+                        : reward.status}
                   </span>
                 </div>
               ))}

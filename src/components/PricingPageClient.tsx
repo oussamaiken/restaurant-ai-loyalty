@@ -15,6 +15,8 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import {
   CurvedHandArrow,
   DoubleUnderline,
@@ -31,13 +33,34 @@ interface PricingPageClientProps {
 }
 
 const FEATURES = [
-  '24/7 Table Reservations & Direct /book/[slug] Link',
-  'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
-  'Unlimited Printable Table & Counter QR Digital Menus',
-  'Spin-the-Wheel Gift Engine & Digital VIP Pass',
-  'Smart Gemini AI Menu & Allergen Server',
-  'Automated Pre-Visit Email Reminders & Birthday Club',
-  'Google 4–5★ Review Funnel + Host Stand PIN Portal',
+  {
+    en: '24/7 Table Reservations & Direct /book/[slug] Link',
+    hu: '0–24 asztalfoglalás és közvetlen /book/[slug] link',
+  },
+  {
+    en: 'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
+    hu: 'Interaktív éttermi asztaltérkép és várólista-értesítések',
+  },
+  {
+    en: 'Unlimited Printable Table & Counter QR Digital Menus',
+    hu: 'Korlátlan nyomtatható asztali és pultos QR digitális étlap',
+  },
+  {
+    en: 'Spin-the-Wheel Gift Engine & Digital VIP Pass',
+    hu: 'Szerencsekerék ajándékmotor és digitális VIP bérlet',
+  },
+  {
+    en: 'Smart Gemini AI Menu & Allergen Server',
+    hu: 'Okos Gemini AI étlap- és allergén-asszisztens',
+  },
+  {
+    en: 'Automated Pre-Visit Email Reminders & Birthday Club',
+    hu: 'Automatikus látogatás előtti e-mail emlékeztetők és születésnapi klub',
+  },
+  {
+    en: 'Google 4–5★ Review Funnel + Host Stand PIN Portal',
+    hu: 'Google 4–5★ értékelési tölcsér + Hostpult PIN portál',
+  },
 ];
 
 export function PricingPageClient({
@@ -47,6 +70,7 @@ export function PricingPageClient({
   hasActiveAccess,
   checkoutCanceled,
 }: PricingPageClientProps) {
+  const { tr } = useLanguage();
   const [interval, setInterval] = useState<'monthly' | 'quarterly'>('monthly');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
@@ -57,16 +81,19 @@ export function PricingPageClient({
           <Link href="/" className="transition hover:opacity-95">
             <VisitLoopLogo tone="on-orange" />
           </Link>
-          <div className="flex items-center gap-4 text-xs font-extrabold">
+          <div className="flex items-center gap-3 sm:gap-4 text-xs font-extrabold">
+            <LanguageToggle />
             <Link href="/" className="inline-flex items-center gap-1 hover:text-amber-200 transition">
               <ArrowLeft size={14} variant="Bold" color="currentColor" />
-              Back to Home
+              {tr('Back to Home', 'Vissza a főoldalra')}
             </Link>
             <Link
               href={isAuthenticated ? '/admin' : '/login'}
               className="rounded-full bg-[#18181B] px-4 py-2 text-white hover:bg-white hover:text-[#18181B] transition"
             >
-              {isAuthenticated ? 'Dashboard' : 'Owner Login'}
+              {isAuthenticated
+                ? tr('Dashboard', 'Vezérlőpult')
+                : tr('Owner Login', 'Tulajdonosi belépés')}
             </Link>
           </div>
         </div>
@@ -77,14 +104,17 @@ export function PricingPageClient({
         {checkoutCanceled && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs font-bold text-amber-900 flex items-center gap-2.5">
             <InfoCircle size={18} variant="Bulk" color="#B45309" />
-            Checkout was canceled — no charge was made. Pick a billing cycle below whenever you&apos;re ready.
+            {tr(
+              "Checkout was canceled — no charge was made. Pick a billing cycle below whenever you're ready.",
+              'A fizetés megszakadt — nem történt terhelés. Válassz számlázási ciklust alább, amikor készen állsz.'
+            )}
           </div>
         )}
 
         <div className="text-center space-y-4">
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <TiltedSticker tilt={-2} hoverTilt={2} bgClass="bg-amber-200" textClass="text-[#18181B]">
-              ALL LOCAL BUSINESSES
+              {tr('ALL LOCAL BUSINESSES', 'MINDEN HELYI VÁLLALKOZÁSNAK')}
             </TiltedSticker>
             <TiltedSticker
               tilt={2}
@@ -93,18 +123,22 @@ export function PricingPageClient({
               bgClass="bg-[#18181B]"
               textClass="text-amber-300"
             >
-              5-MIN SETUP
+              {tr('5-MIN SETUP', '5 PERCES BEÁLLÍTÁS')}
             </TiltedSticker>
           </div>
           <h1 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-[#18181B] leading-none">
-            One Plan.{' '}
+            {tr('One Plan.', 'Egy csomag.')}{' '}
             <DoubleUnderline color="#EA580C">
-              <span className="text-stroke-orange">Zero Commissions.</span>
+              <span className="text-stroke-orange">
+                {tr('Zero Commissions.', 'Nulla jutalék.')}
+              </span>
             </DoubleUnderline>
           </h1>
           <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
-            Launch 1 complete VisitLoop loyalty, VIP pass &amp; QR growth engine for your business with predictable flat pricing.
-            Checkout takes 60 seconds and opens your guided setup wizard immediately.
+            {tr(
+              'Launch 1 complete VisitLoop loyalty, VIP pass & QR growth engine for your business with predictable flat pricing. Checkout takes 60 seconds and opens your guided setup wizard immediately.',
+              'Indíts el 1 komplett VisitLoop hűség-, VIP bérlet- és QR-növekedési rendszert kiszámítható fix áron. A fizetés 60 másodperc, és azonnal megnyitja az irányított beállító varázslót.'
+            )}
           </p>
 
           <div className="inline-flex items-center rounded-full bg-stone-200/80 p-1.5">
@@ -117,7 +151,7 @@ export function PricingPageClient({
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              Monthly (40,000 Ft/mo)
+              {tr('Monthly (40,000 Ft/mo)', 'Havi (40 000 Ft/hó)')}
             </button>
             <button
               type="button"
@@ -128,9 +162,9 @@ export function PricingPageClient({
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              3 Months (100,000 Ft)
+              {tr('3 Months (100,000 Ft)', '3 hónap (100 000 Ft)')}
               <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
-                Save 20,000 Ft
+                {tr('Save 20,000 Ft', '20 000 Ft megtakarítás')}
               </span>
             </button>
           </div>
@@ -149,25 +183,29 @@ export function PricingPageClient({
               className="px-7 py-2.5"
               contentClassName="text-[11px] font-black uppercase tracking-wider text-amber-300"
             >
-              Starter Plan · 1 Business Location
+              {tr('Starter Plan · 1 Business Location', 'Starter csomag · 1 üzlethelyiség')}
             </BrushBadge>
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900">
-                {interval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}
+                {interval === 'monthly'
+                  ? tr('40,000 Ft', '40 000 Ft')
+                  : tr('100,000 Ft', '100 000 Ft')}
               </span>
               <span className="text-sm font-bold text-stone-500">
-                {interval === 'monthly' ? '/ month' : '/ 3 months'}
+                {interval === 'monthly' ? tr('/ month', '/ hó') : tr('/ 3 months', '/ 3 hó')}
               </span>
             </div>
             <p className="text-sm text-stone-600 leading-relaxed">
-              Includes full Stripe-managed subscription billing, custom business branding, catalog &amp; menu
-              imagery hosting, and unlimited guest interactions.
+              {tr(
+                'Includes full Stripe-managed subscription billing, custom business branding, catalog & menu imagery hosting, and unlimited guest interactions.',
+                'Tartalmazza a teljes Stripe-alapú előfizetés-kezelést, az egyedi arculatot, az étlap- és termékképek tárolását, valamint a korlátlan vendéginterakciót.'
+              )}
             </p>
 
             <CurvedHandArrow
               color="#EA580C"
               direction="down-right"
-              label="GO LIVE IN 5 MINS"
+              label={tr('GO LIVE IN 5 MINS', '5 PERC ALATT ÉLES')}
               className="pl-2 -mb-2"
             />
 
@@ -179,7 +217,9 @@ export function PricingPageClient({
                 size="lg"
                 className="w-full"
               >
-                {hasRestaurant ? 'Open Owner Dashboard' : 'Continue to Setup Wizard'}
+                {hasRestaurant
+                  ? tr('Open Owner Dashboard', 'Tulajdonosi vezérlőpult')
+                  : tr('Continue to Setup Wizard', 'Tovább a beállító varázslóhoz')}
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </BrushButton>
             ) : (
@@ -190,28 +230,31 @@ export function PricingPageClient({
                 size="lg"
                 className="w-full"
               >
-                Start My Business
+                {tr('Start My Business', 'Vállalkozás indítása')}
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </BrushButton>
             )}
 
             <p className="flex items-center gap-1.5 text-xs font-medium text-stone-500">
               <ShieldTick size={17} variant="Bulk" color="#059669" />
-              Instant access after Stripe Checkout · Cancel anytime
+              {tr(
+                'Instant access after Stripe Checkout · Cancel anytime',
+                'Azonnali hozzáférés a Stripe fizetés után · Bármikor lemondható'
+              )}
             </p>
           </div>
 
           <div className="md:col-span-6 rounded-2xl bg-[#FAF8F5] border border-stone-200 p-6 space-y-3">
             <p className="text-xs font-black uppercase tracking-wider text-stone-500">
-              What&apos;s Included
+              {tr("What's Included", 'Mit tartalmaz a csomag')}
             </p>
             <ul className="space-y-2.5">
               {FEATURES.map((f) => (
-                <li key={f} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
+                <li key={f.en} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
                   <span className="mt-0.5 shrink-0">
                     <TickCircle size={18} variant="Bulk" color="#059669" />
                   </span>
-                  <span>{f}</span>
+                  <span>{tr(f.en, f.hu)}</span>
                 </li>
               ))}
             </ul>
@@ -225,16 +268,18 @@ export function PricingPageClient({
           <VisitLoopLogo tone="on-dark" />
           <div className="flex items-center gap-6 font-semibold">
             <Link href="/" className="hover:text-white transition">
-              Home
+              {tr('Home', 'Főoldal')}
             </Link>
             <Link href="/login" className="hover:text-white transition">
-              Owner Login
+              {tr('Owner Login', 'Tulajdonosi belépés')}
             </Link>
             <Link href="/onboarding" className="hover:text-white transition">
-              Setup Wizard
+              {tr('Setup Wizard', 'Beállító varázsló')}
             </Link>
           </div>
-          <p className="text-[11px] text-stone-500">VisitLoop · Local Business Loyalty SaaS</p>
+          <p className="text-[11px] text-stone-500">
+            {tr('VisitLoop · Local Business Loyalty SaaS', 'VisitLoop · Helyi vendéglátói hűségprogram SaaS')}
+          </p>
         </div>
       </footer>
 

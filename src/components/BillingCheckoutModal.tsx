@@ -7,6 +7,8 @@ import { ArrowRight3, ShieldTick, TickCircle } from 'iconsax-reactjs';
 import { VisitLoopMark } from '@/components/VisitLoopLogo';
 import { BrushButton } from '@/components/BrushButton';
 import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { BusinessCategory } from '@/lib/industryPresets';
 
 interface BillingCheckoutModalProps {
@@ -24,6 +26,7 @@ export function BillingCheckoutModal({
   isAuthenticated = false,
   userEmail = '',
 }: BillingCheckoutModalProps) {
+  const { tr } = useLanguage();
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'quarterly'>(defaultInterval);
   const [businessCategory, setBusinessCategory] = useState<BusinessCategory>('restaurant');
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
@@ -56,7 +59,7 @@ export function BillingCheckoutModal({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not start Stripe Checkout.');
+        setError(data.error || tr('Could not start Stripe Checkout.', 'Nem sikerült elindítani a Stripe fizetést.'));
         return;
       }
 
@@ -70,9 +73,14 @@ export function BillingCheckoutModal({
         return;
       }
 
-      setError('Unexpected billing response. Please try again.');
+      setError(tr('Unexpected billing response. Please try again.', 'Váratlan számlázási válasz. Kérjük, próbáld újra.'));
     } catch {
-      setError('Network error while connecting to Stripe Checkout.');
+      setError(
+        tr(
+          'Network error while connecting to Stripe Checkout.',
+          'Hálózati hiba a Stripe fizetéshez való kapcsolódás közben.'
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -101,23 +109,29 @@ export function BillingCheckoutModal({
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
                   <VisitLoopMark className="h-4 w-4" />
-                  VisitLoop · 1 Business Location
+                  {tr('VisitLoop · 1 Business Location', 'VisitLoop · 1 üzlethelyiség')}
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
-                  Launch Your Business
+                  {tr('Launch Your Business', 'Indítsd el a vállalkozásod')}
                 </h3>
                 <p className="text-xs text-orange-100 mt-0.5">
-                  Instant access to your 3-step setup wizard right after Stripe Checkout.
+                  {tr(
+                    'Instant access to your 3-step setup wizard right after Stripe Checkout.',
+                    'Azonnali hozzáférés a 3 lépéses beállító varázslóhoz közvetlenül a Stripe fizetés után.'
+                  )}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25 transition"
-                aria-label="Close checkout dialog"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <LanguageToggle />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25 transition"
+                  aria-label={tr('Close checkout dialog', 'Fizetési ablak bezárása')}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleCheckoutSubmit} className="p-6 space-y-5">
@@ -132,8 +146,10 @@ export function BillingCheckoutModal({
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <p className="text-xs font-extrabold">40,000 Ft / month</p>
-                  <p className="text-[10px] text-stone-500">Flexible monthly billing</p>
+                  <p className="text-xs font-extrabold">{tr('40,000 Ft / month', '40 000 Ft / hó')}</p>
+                  <p className="text-[10px] text-stone-500">
+                    {tr('Flexible monthly billing', 'Rugalmas havi számlázás')}
+                  </p>
                 </button>
                 <button
                   type="button"
@@ -145,10 +161,12 @@ export function BillingCheckoutModal({
                   }`}
                 >
                   <span className="absolute -top-2 right-2 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
-                    Save 20k Ft
+                    {tr('Save 20k Ft', '20 ezer Ft megtakarítás')}
                   </span>
-                  <p className="text-xs font-extrabold">100,000 Ft / 3 mo</p>
-                  <p className="text-[10px] text-stone-500">33,333 Ft/mo · Billed 3-monthly</p>
+                  <p className="text-xs font-extrabold">{tr('100,000 Ft / 3 mo', '100 000 Ft / 3 hó')}</p>
+                  <p className="text-[10px] text-stone-500">
+                    {tr('33,333 Ft/mo · Billed 3-monthly', '33 333 Ft/hó · Negyedéves számlázás')}
+                  </p>
                 </button>
               </div>
 
@@ -164,9 +182,14 @@ export function BillingCheckoutModal({
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-center gap-2.5">
                   <TickCircle size={18} variant="Bulk" color="#059669" />
                   <div>
-                    <p className="font-bold">Signed in as {userEmail}</p>
+                    <p className="font-bold">
+                      {tr('Signed in as', 'Bejelentkezve mint')} {userEmail}
+                    </p>
                     <p className="text-emerald-700 text-[11px]">
-                      We&apos;ll attach this subscription directly to your owner account.
+                      {tr(
+                        "We'll attach this subscription directly to your owner account.",
+                        'Az előfizetést közvetlenül a tulajdonosi fiókodhoz kapcsoljuk.'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -183,7 +206,7 @@ export function BillingCheckoutModal({
                         authMode === 'signup' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'
                       }`}
                     >
-                      New Owner Account
+                      {tr('New Owner Account', 'Új tulajdonosi fiók')}
                     </button>
                     <button
                       type="button"
@@ -195,27 +218,27 @@ export function BillingCheckoutModal({
                         authMode === 'signin' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'
                       }`}
                     >
-                      Already Have Account
+                      {tr('Already Have Account', 'Már van fiókom')}
                     </button>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Owner Work Email
+                      {tr('Owner Work Email', 'Tulajdonosi munkahelyi e-mail')}
                     </label>
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@yourbusiness.com"
+                      placeholder={tr('owner@yourbusiness.com', 'tulajdonos@uzleted.hu')}
                       className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#EA580C] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      Password
+                      {tr('Password', 'Jelszó')}
                     </label>
                     <input
                       type="password"
@@ -223,7 +246,7 @@ export function BillingCheckoutModal({
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimum 6 characters"
+                      placeholder={tr('Minimum 6 characters', 'Legalább 6 karakter')}
                       className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#EA580C] focus:outline-none"
                     />
                   </div>
@@ -246,11 +269,11 @@ export function BillingCheckoutModal({
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Preparing Stripe Checkout...
+                    {tr('Preparing Stripe Checkout...', 'Stripe fizetés előkészítése...')}
                   </>
                 ) : (
                   <>
-                    Continue to Stripe Checkout
+                    {tr('Continue to Stripe Checkout', 'Tovább a Stripe fizetéshez')}
                     <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                   </>
                 )}
@@ -258,7 +281,10 @@ export function BillingCheckoutModal({
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-stone-500">
                 <ShieldTick size={15} variant="Bulk" color="#059669" />
-                Secured by Stripe · Cancel anytime in 1 click
+                {tr(
+                  'Secured by Stripe · Cancel anytime in 1 click',
+                  'Stripe által védett fizetés · Bármikor 1 kattintással lemondható'
+                )}
               </p>
             </form>
           </motion.div>

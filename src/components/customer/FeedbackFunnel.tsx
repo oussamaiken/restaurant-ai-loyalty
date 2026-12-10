@@ -9,6 +9,7 @@ import {
   Loader2,
   Sparkles,
 } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 interface FeedbackFunnelProps {
   customerToken?: string | null;
@@ -27,6 +28,7 @@ export function FeedbackFunnel({
   primaryColor,
   onPointsAwarded,
 }: FeedbackFunnelProps) {
+  const { tr, lang } = useLanguage();
   const [selectedRating, setSelectedRating] = useState<number>(0);
   const [hoveredRating, setHoveredRating] = useState<number>(0);
   const [guestName, setGuestName] = useState('');
@@ -72,7 +74,7 @@ export function FeedbackFunnel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not record your rating.');
+        setError(data.error || tr('Could not record your rating.', 'Nem sikerült rögzíteni az értékelésedet.'));
         return;
       }
 
@@ -88,7 +90,7 @@ export function FeedbackFunnel({
         window.location.assign(targetUrl);
       }
     } catch {
-      setError('Network error while submitting rating.');
+      setError(tr('Network error while submitting rating.', 'Hálózati hiba történt az értékelés elküldésekor.'));
     } finally {
       setSubmitting(false);
     }
@@ -114,12 +116,12 @@ export function FeedbackFunnel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not submit feedback.');
+        setError(data.error || tr('Could not submit feedback.', 'Nem sikerült elküldeni a visszajelzést.'));
         return;
       }
       setStage('negative_done');
     } catch {
-      setError('Network error while sending feedback.');
+      setError(tr('Network error while sending feedback.', 'Hálózati hiba történt a visszajelzés küldésekor.'));
     } finally {
       setSubmitting(false);
     }
@@ -157,9 +159,13 @@ export function FeedbackFunnel({
     >
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-extrabold text-stone-900">Rate Your Experience</h3>
+          <h3 className="text-base font-extrabold text-stone-900">
+            {tr('Rate Your Experience', 'Értékeld az élményt')}
+          </h3>
           <p className="text-xs text-stone-500">
-            Loved {restaurantName}? Tap 4–5 stars to review us on Google Maps!
+            {lang === 'hu'
+              ? `Elégedett voltál itt: ${restaurantName}? Koppints 4–5 csillagra a Google Térkép-értékeléshez!`
+              : `Loved ${restaurantName}? Tap 4–5 stars to review us on Google Maps!`}
           </p>
         </div>
       </div>
@@ -183,7 +189,11 @@ export function FeedbackFunnel({
                   onMouseEnter={() => setHoveredRating(star)}
                   onMouseLeave={() => setHoveredRating(0)}
                   onClick={() => void handleStarClick(star)}
-                  aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                  aria-label={
+                    lang === 'hu'
+                      ? `${star} csillag értékelés`
+                      : `Rate ${star} star${star > 1 ? 's' : ''}`
+                  }
                   className="rounded-xl p-1.5 transition hover:scale-110 disabled:opacity-50"
                 >
                   <Star
@@ -198,7 +208,7 @@ export function FeedbackFunnel({
           {submitting && (
             <p className="inline-flex items-center gap-1.5 text-xs text-stone-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Opening Google Maps...
+              {tr('Opening Google Maps...', 'Google Térkép megnyitása...')}
             </p>
           )}
         </div>
@@ -211,16 +221,20 @@ export function FeedbackFunnel({
           </div>
           <div>
             <h4 className="text-base font-bold text-stone-900">
-              Thank you for the {selectedRating}-star rating!
+              {lang === 'hu'
+                ? `Köszönjük az értékelést (${selectedRating} csillag)!`
+                : `Thank you for the ${selectedRating}-star rating!`}
             </h4>
             <p className="mt-1 text-xs text-stone-600">
               {googleReviewUrl
-                ? 'Redirecting you to Google Maps now...'
-                : 'Thank you for dining with us!'}
+                ? tr('Redirecting you to Google Maps now...', 'Átirányítás a Google Térképre...')
+                : tr('Thank you for dining with us!', 'Köszönjük, hogy nálunk jártál!')}
               {customerToken && bonusClaimed && (
                 <>
                   {' '}
-                  <strong className="text-emerald-700">(+10 bonus loyalty points added!)</strong>
+                  <strong className="text-emerald-700">
+                    {tr('(+10 bonus loyalty points added!)', '(+10 bónusz hűségpont jóváírva!)')}
+                  </strong>
                 </>
               )}
             </p>
@@ -233,7 +247,7 @@ export function FeedbackFunnel({
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
               style={{ backgroundColor: primaryColor }}
             >
-              Open Google Maps Review
+              {tr('Open Google Maps Review', 'Google Térkép értékelés megnyitása')}
               <ExternalLink className="h-4 w-4" />
             </button>
           )}
@@ -245,8 +259,9 @@ export function FeedbackFunnel({
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
             <MessageSquareWarning className="h-4 w-4 shrink-0 text-amber-700" />
             <span>
-              You selected {selectedRating} star{selectedRating > 1 ? 's' : ''}. Send a private
-              message directly to the {restaurantName} manager so we can fix it.
+              {lang === 'hu'
+                ? `${selectedRating} csillagot választottál. Küldj privát üzenetet közvetlenül a(z) ${restaurantName} üzletvezetőjének, hogy kijavíthassuk a hibát.`
+                : `You selected ${selectedRating} star${selectedRating > 1 ? 's' : ''}. Send a private message directly to the ${restaurantName} manager so we can fix it.`}
             </span>
           </div>
 
@@ -256,14 +271,14 @@ export function FeedbackFunnel({
                 type="text"
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Your name (optional)"
+                placeholder={tr('Your name (optional)', 'Neved (opcionális)')}
                 className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
               />
               <input
                 type="email"
                 value={guestEmail}
                 onChange={(e) => setGuestEmail(e.target.value)}
-                placeholder="Email for reply (optional)"
+                placeholder={tr('Email for reply (optional)', 'E-mail-cím válaszhoz (opcionális)')}
                 className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
               />
             </div>
@@ -274,7 +289,10 @@ export function FeedbackFunnel({
             rows={3}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Tell the restaurant manager what happened so we can make it right..."
+            placeholder={tr(
+              'Tell the restaurant manager what happened so we can make it right...',
+              'Írd meg az üzletvezetőnek, mi történt, hogy helyrehozhassuk...'
+            )}
             className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
           />
 
@@ -287,7 +305,7 @@ export function FeedbackFunnel({
               }}
               className="rounded-xl border border-stone-200 px-4 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
             >
-              Back
+              {tr('Back', 'Vissza')}
             </button>
             <button
               type="submit"
@@ -297,10 +315,10 @@ export function FeedbackFunnel({
               {submitting ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Sending to Manager...
+                  {tr('Sending to Manager...', 'Küldés az üzletvezetőnek...')}
                 </>
               ) : (
-                'Send Message to Manager'
+                tr('Send Message to Manager', 'Üzenet küldése az üzletvezetőnek')
               )}
             </button>
           </div>
@@ -310,10 +328,13 @@ export function FeedbackFunnel({
       {stage === 'negative_done' && (
         <div className="rounded-2xl bg-stone-100 border border-stone-200 p-4 text-center space-y-2">
           <CheckCircle2 className="mx-auto h-7 w-7 text-stone-700" />
-          <h4 className="text-sm font-bold text-stone-900">Message sent to the manager</h4>
+          <h4 className="text-sm font-bold text-stone-900">
+            {tr('Message sent to the manager', 'Üzenet elküldve az üzletvezetőnek')}
+          </h4>
           <p className="text-xs text-stone-600">
-            Your private message has been delivered directly to the {restaurantName} owner/admin so
-            we can make things right.
+            {lang === 'hu'
+              ? `Privát üzeneted közvetlenül megérkezett a(z) ${restaurantName} tulajdonosához/vezetőjéhez, hogy mielőbb rendezhessük a helyzetet.`
+              : `Your private message has been delivered directly to the ${restaurantName} owner/admin so we can make things right.`}
           </p>
         </div>
       )}

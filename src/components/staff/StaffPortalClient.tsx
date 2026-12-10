@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { formatDateTimeUtc } from '@/lib/date';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { Customer, Reward } from '@/types/database';
 
 interface StaffPortalClientProps {
@@ -46,6 +48,7 @@ export function StaffPortalClient({
   restaurant,
   initialAuthenticated,
 }: StaffPortalClientProps) {
+  const { tr, lang } = useLanguage();
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -83,7 +86,10 @@ export function StaffPortalClient({
     setLookupError(null);
     if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
       setLookupError(
-        'Live camera QR scanning is not supported in this browser. Please type the promo code from the guest pass.'
+        tr(
+          'Live camera QR scanning is not supported in this browser. Please type the promo code from the guest pass.',
+          'Az élő kamerás QR-olvasás nem támogatott ebben a böngészőben. Kérjük, írd be a promóciós kódot a vendégkártyáról.'
+        )
       );
       return;
     }
@@ -125,7 +131,12 @@ export function StaffPortalClient({
         requestAnimationFrame(tick);
       });
     } catch {
-      setLookupError('Camera permission denied or unavailable. Enter the promo code manually.');
+      setLookupError(
+        tr(
+          'Camera permission denied or unavailable. Enter the promo code manually.',
+          'A kameraengedély megtagadva vagy a kamera nem elérhető. Add meg a promóciós kódot manuálisan.'
+        )
+      );
       stopCamera();
     }
   }
@@ -143,13 +154,13 @@ export function StaffPortalClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setPinError(data.error || 'Incorrect PIN');
+        setPinError(data.error || tr('Incorrect PIN', 'Hibás PIN-kód'));
         return;
       }
       setAuthenticated(true);
       setPin('');
     } catch {
-      setPinError('Network error while verifying PIN.');
+      setPinError(tr('Network error while verifying PIN.', 'Hálózati hiba a PIN ellenőrzésekor.'));
     } finally {
       setVerifyingPin(false);
     }
@@ -186,13 +197,13 @@ export function StaffPortalClient({
       }
 
       if (!res.ok) {
-        setLookupError(data.error || 'Code not found.');
+        setLookupError(data.error || tr('Code not found.', 'A kód nem található.'));
         return;
       }
 
       setLookupResult(data);
     } catch {
-      setLookupError('Network error looking up code.');
+      setLookupError(tr('Network error looking up code.', 'Hálózati hiba a kód keresésekor.'));
     } finally {
       setLookingUp(false);
     }
@@ -219,7 +230,7 @@ export function StaffPortalClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setLookupError(data.error || 'Redemption failed.');
+        setLookupError(data.error || tr('Redemption failed.', 'A beváltás sikertelen.'));
         return;
       }
 
@@ -231,7 +242,7 @@ export function StaffPortalClient({
       setLookupResult(null);
       setCodeInput('');
     } catch {
-      setLookupError('Network error during redemption.');
+      setLookupError(tr('Network error during redemption.', 'Hálózati hiba a beváltás során.'));
     } finally {
       setRedeeming(false);
     }
@@ -241,7 +252,7 @@ export function StaffPortalClient({
     <div className="min-h-screen bg-stone-100 px-4 py-8">
       <div className="mx-auto max-w-md space-y-5">
         {/* Header */}
-        <header className="flex items-center justify-between rounded-2xl bg-white p-4 border border-stone-200 shadow-xs">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 border border-stone-200 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
             <RestaurantAvatar
               name={restaurant.name}
@@ -251,18 +262,19 @@ export function StaffPortalClient({
             />
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                Staff Validation Portal
+                {tr('Staff Validation Portal', 'Személyzeti Beváltó Portál')}
               </p>
               <h1 className="truncate text-lg font-extrabold text-stone-900">{restaurant.name}</h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageToggle />
             <a
               href={`/staff/bookings?slug=${encodeURIComponent(restaurant.slug)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EA580C]/30 bg-[#EA580C]/10 px-3 py-2 text-xs font-bold text-[#EA580C] hover:bg-[#EA580C]/15 transition"
             >
-              Bookings Check-In
+              {tr('Bookings Check-In', 'Vendégérkeztetés')}
             </a>
             {authenticated ? (
               <button
@@ -271,12 +283,12 @@ export function StaffPortalClient({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100"
               >
                 <Lock className="h-3.5 w-3.5" />
-                Lock
+                {tr('Lock', 'Zárolás')}
               </button>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
                 <Lock className="h-3 w-3" />
-                Locked
+                {tr('Locked', 'Zárolva')}
               </span>
             )}
           </div>
@@ -292,9 +304,14 @@ export function StaffPortalClient({
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-white">
                 <Unlock className="h-6 w-6" />
               </div>
-              <h2 className="text-xl font-extrabold text-stone-900">Enter Staff 4-Digit PIN</h2>
+              <h2 className="text-xl font-extrabold text-stone-900">
+                {tr('Enter Staff 4-Digit PIN', 'Add meg a 4 jegyű személyzeti PIN-t')}
+              </h2>
               <p className="text-xs text-stone-500">
-                Ask your restaurant manager for the staff validation PIN.
+                {tr(
+                  'Ask your restaurant manager for the staff validation PIN.',
+                  'Kérd el az étteremvezetőtől a személyzeti beváltási PIN-kódot.'
+                )}
               </p>
             </div>
 
@@ -325,10 +342,10 @@ export function StaffPortalClient({
               {verifyingPin ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Verifying PIN...
+                  {tr('Verifying PIN...', 'PIN ellenőrzése...')}
                 </>
               ) : (
-                'Unlock Staff Terminal'
+                tr('Unlock Staff Terminal', 'Személyzeti terminál feloldása')
               )}
             </button>
           </form>
@@ -338,7 +355,7 @@ export function StaffPortalClient({
             <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs space-y-4">
               <form onSubmit={handleLookupSubmit} className="space-y-3">
                 <label className="block text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Enter Guest Promo Code
+                  {tr('Enter Guest Promo Code', 'Vendég promóciós kód megadása')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -358,20 +375,22 @@ export function StaffPortalClient({
                     ) : (
                       <Search className="h-4 w-4" />
                     )}
-                    Check
+                    {tr('Check', 'Ellenőrzés')}
                   </button>
                 </div>
               </form>
 
               <div className="flex items-center justify-between border-t border-stone-100 pt-3">
-                <span className="text-xs text-stone-500">Or scan the guest&apos;s pass QR</span>
+                <span className="text-xs text-stone-500">
+                  {tr("Or scan the guest's pass QR", 'Vagy olvasd be a vendég QR-kódját')}
+                </span>
                 {scanningCamera ? (
                   <button
                     type="button"
                     onClick={stopCamera}
                     className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
                   >
-                    Stop Camera
+                    {tr('Stop Camera', 'Kamera leállítása')}
                   </button>
                 ) : (
                   <button
@@ -380,7 +399,7 @@ export function StaffPortalClient({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    Scan Pass QR
+                    {tr('Scan Pass QR', 'QR-kód beolvasása')}
                   </button>
                 )}
               </div>
@@ -406,7 +425,7 @@ export function StaffPortalClient({
                   <div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-stone-700">
                       <QrCode className="h-3 w-3" />
-                      {lookupResult.reward.type} Reward
+                      {lookupResult.reward.type} {tr('Reward', 'Jutalom')}
                     </span>
                     <h3 className="mt-2 font-mono text-2xl font-black text-stone-900">
                       {lookupResult.reward.code}
@@ -423,24 +442,39 @@ export function StaffPortalClient({
                         : 'bg-red-100 text-red-800'
                     }`}
                   >
-                    {lookupResult.valid ? 'Valid' : lookupResult.reward.status}
+                    {lookupResult.valid
+                      ? tr('Valid', 'Érvényes')
+                      : lookupResult.reward.status === 'redeemed'
+                        ? tr('redeemed', 'beváltva')
+                        : lookupResult.reward.status === 'expired'
+                          ? tr('expired', 'lejárt')
+                          : lookupResult.reward.status}
                   </span>
                 </div>
 
                 <div className="rounded-2xl bg-stone-50 p-3.5 text-xs text-stone-600 space-y-1">
                   <div>
-                    <strong className="text-stone-900">Guest:</strong>{' '}
+                    <strong className="text-stone-900">{tr('Guest:', 'Vendég:')}</strong>{' '}
                     {lookupResult.customer.full_name} ({lookupResult.customer.phone || lookupResult.customer.email})
                   </div>
                   <div>
-                    <strong className="text-stone-900">Visits:</strong>{' '}
+                    <strong className="text-stone-900">{tr('Visits:', 'Látogatások:')}</strong>{' '}
                     {lookupResult.customer.visit_count} ·{' '}
-                    <strong className="text-stone-900">Points:</strong>{' '}
+                    <strong className="text-stone-900">{tr('Points:', 'Pontok:')}</strong>{' '}
                     {lookupResult.customer.loyalty_points}
                   </div>
                   <div>
-                    <strong className="text-stone-900">Expires:</strong>{' '}
-                    {formatDateTimeUtc(lookupResult.reward.expires_at)}
+                    <strong className="text-stone-900">{tr('Expires:', 'Lejár:')}</strong>{' '}
+                    {lang === 'hu'
+                      ? new Intl.DateTimeFormat('hu-HU', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          timeZone: 'UTC',
+                        }).format(new Date(lookupResult.reward.expires_at))
+                      : formatDateTimeUtc(lookupResult.reward.expires_at)}
                   </div>
                 </div>
 
@@ -454,18 +488,18 @@ export function StaffPortalClient({
                     {redeeming ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Redeeming Reward...
+                        {tr('Redeeming Reward...', 'Jutalom beváltása...')}
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="h-4 w-4" />
-                        Redeem Reward (+50 Pts)
+                        {tr('Redeem Reward (+50 Pts)', 'Jutalom beváltása (+50 pont)')}
                       </>
                     )}
                   </button>
                 ) : (
                   <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-                    {lookupResult.error || 'This reward cannot be redeemed.'}
+                    {lookupResult.error || tr('This reward cannot be redeemed.', 'Ez a jutalom nem váltható be.')}
                   </div>
                 )}
               </div>
@@ -479,23 +513,41 @@ export function StaffPortalClient({
                 </div>
                 <div>
                   <h3 className="text-lg font-extrabold text-emerald-950">
-                    Reward {redemptionSuccess.reward.code} Redeemed!
+                    {lang === 'hu'
+                      ? `A(z) ${redemptionSuccess.reward.code} jutalom beváltva!`
+                      : `Reward ${redemptionSuccess.reward.code} Redeemed!`}
                   </h3>
                   <p className="mt-1 text-xs text-emerald-800">
-                    {redemptionSuccess.customer.full_name} now has{' '}
-                    <strong>{redemptionSuccess.customer.visit_count} visits</strong> and{' '}
-                    <strong>{redemptionSuccess.customer.loyalty_points} loyalty points</strong>.
+                    {lang === 'hu' ? (
+                      <>
+                        {redemptionSuccess.customer.full_name} jelenlegi egyenlege:{' '}
+                        <strong>{redemptionSuccess.customer.visit_count} látogatás</strong> és{' '}
+                        <strong>{redemptionSuccess.customer.loyalty_points} hűségpont</strong>.
+                      </>
+                    ) : (
+                      <>
+                        {redemptionSuccess.customer.full_name} now has{' '}
+                        <strong>{redemptionSuccess.customer.visit_count} visits</strong> and{' '}
+                        <strong>{redemptionSuccess.customer.loyalty_points} loyalty points</strong>.
+                      </>
+                    )}
                   </p>
                 </div>
 
                 <div className="rounded-xl bg-white/80 p-3 text-xs text-stone-700 space-y-1">
                   <div className="inline-flex items-center gap-1 font-semibold text-emerald-800">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Viral Referral Offer sent to guest via SMS &amp; Email!
+                    {tr(
+                      'Viral Referral Offer sent to guest via SMS & Email!',
+                      'Ajánlói kedvezmény elküldve a vendégnek SMS-ben és e-mailben!'
+                    )}
                   </div>
                   {redemptionSuccess.referrerCredited && (
                     <div className="font-semibold text-amber-800">
-                      +100 Referral Bonus credited to their friend!
+                      {tr(
+                        '+100 Referral Bonus credited to their friend!',
+                        '+100 ajánlási bónuszpont jóváírva az ismerősének!'
+                      )}
                     </div>
                   )}
                 </div>

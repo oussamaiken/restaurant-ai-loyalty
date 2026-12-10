@@ -9,6 +9,7 @@ import {
   type RestaurantPacingConfig,
 } from '@/lib/bookings';
 import { getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import type { SlotAlert } from '@/types/database';
 
 interface PacingSettingsModalProps {
@@ -24,6 +25,7 @@ export function PacingSettingsModal({
   onSaved,
   onClose,
 }: PacingSettingsModalProps) {
+  const { tr } = useLanguage();
   const currencySymbol = getCurrencySymbol(currency);
   const [maxGuestsPerSlot, setMaxGuestsPerSlot] = useState(initialPacing.maxGuestsPerSlot);
   const [minPartySize, setMinPartySize] = useState(initialPacing.minPartySize);
@@ -60,13 +62,13 @@ export function PacingSettingsModal({
         error?: string;
       };
       if (!res.ok || !data.pacing) {
-        setError(data.error || 'Could not save pacing settings.');
+        setError(data.error || tr('Could not save pacing settings.', 'Nem sikerült menteni a kapacitási beállításokat.'));
         return;
       }
       onSaved(data.pacing);
       onClose();
     } catch {
-      setError('Network error saving settings.');
+      setError(tr('Network error saving settings.', 'Hálózati hiba a beállítások mentésekor.'));
     } finally {
       setSaving(false);
     }
@@ -89,20 +91,20 @@ export function PacingSettingsModal({
               contentClassName="gap-1 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
               <SlidersHorizontal className="h-3 w-3" />
-              AVAILABILITY SETTINGS
+              {tr('AVAILABILITY SETTINGS', 'ELÉRHETŐSÉGI BEÁLLÍTÁSOK')}
             </BrushBadge>
             <h3
               id="pacing-title"
               className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
             >
-              Pacing &amp; Smart Auto-Assign
+              {tr('Pacing & Smart Auto-Assign', 'Ütemezés és intelligens asztalkiosztás')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200"
-            aria-label="Close pacing modal"
+            aria-label={tr('Close pacing modal', 'Ütemezési ablak bezárása')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -111,7 +113,7 @@ export function PacingSettingsModal({
         <form onSubmit={handleSave} className="mt-4 space-y-4">
           <div>
             <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-              Max Guests per 30-Min Interval
+              {tr('Max Guests per 30-Min Interval', 'Max. vendégszám 30 perces idősávonként')}
             </label>
             <input
               type="number"
@@ -123,14 +125,17 @@ export function PacingSettingsModal({
               className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-bold text-[#18181B] focus:border-[#EA580C] focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-stone-500">
-              Once a time slot reaches this limit, guests automatically see &ldquo;Slot Full — Notify Me&rdquo;.
+              {tr(
+                'Once a time slot reaches this limit, guests automatically see "Slot Full — Notify Me".',
+                'Amint egy idősáv eléri ezt a határt, a vendégek automatikusan az „Idősáv betelt — Értesíts” gombot látják.'
+              )}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                Min Party Size
+                {tr('Min Party Size', 'Min. létszám')}
               </label>
               <input
                 type="number"
@@ -144,7 +149,7 @@ export function PacingSettingsModal({
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                Max Party Size
+                {tr('Max Party Size', 'Max. létszám')}
               </label>
               <input
                 type="number"
@@ -168,10 +173,13 @@ export function PacingSettingsModal({
             <div className="text-xs">
               <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
                 <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
-                Smart Auto-Assign Floor Table
+                {tr('Smart Auto-Assign Floor Table', 'Intelligens automatikus asztalkiosztás')}
               </span>
               <p className="mt-0.5 text-stone-600">
-                Automatically matches each new online booking to the smallest available table on your floor plan that fits the party size.
+                {tr(
+                  'Automatically matches each new online booking to the smallest available table on your floor plan that fits the party size.',
+                  'Automatikusan az alaprajz legkisebb szabad, létszámnak megfelelő asztalához rendeli az új online foglalásokat.'
+                )}
               </p>
             </div>
           </label>
@@ -179,7 +187,10 @@ export function PacingSettingsModal({
           {/* No-Show Deposit Protection */}
           <div className="rounded-2xl border border-stone-200 bg-white p-3.5 space-y-3">
             <ActionTooltip
-              text="Requires guests to pay an advance deposit (credited to their bill) when booking large tables."
+              text={tr(
+                'Requires guests to pay an advance deposit (credited to their bill) when booking large tables.',
+                'Nagyobb asztalok foglalásakor előleg fizetését kéri a vendégektől (amelyet levonunk a végszámlából).'
+              )}
               className="w-full"
             >
               <label className="flex w-full items-start gap-3 cursor-pointer">
@@ -192,11 +203,13 @@ export function PacingSettingsModal({
                 <div className="text-xs">
                   <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                    No-Show Deposit Protection
+                    {tr('No-Show Deposit Protection', 'Meg nem jelenés elleni előlegvédelem')}
                   </span>
                   <p className="mt-0.5 text-stone-500">
-                    Collect a booking deposit on larger tables and automatically subtract it from
-                    their POS check.
+                    {tr(
+                      'Collect a booking deposit on larger tables and automatically subtract it from their POS check.',
+                      'Kérjen foglalási előleget a nagyobb asztaloknál, amely automatikusan levonódik a kasszában a számlából.'
+                    )}
                   </p>
                 </div>
               </label>
@@ -206,7 +219,7 @@ export function PacingSettingsModal({
               <div className="grid grid-cols-2 gap-2.5 border-t border-stone-100 pt-2.5">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                    Starting From (Guests)
+                    {tr('Starting From (Guests)', 'Minimum létszám (fő)')}
                   </label>
                   <input
                     type="number"
@@ -219,7 +232,7 @@ export function PacingSettingsModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                    Deposit ({currencySymbol})
+                    {tr('Deposit', 'Előleg')} ({currencySymbol})
                   </label>
                   <input
                     type="number"
@@ -237,7 +250,10 @@ export function PacingSettingsModal({
                     onChange={(e) => setDepositPerGuest(e.target.checked)}
                     className="h-3.5 w-3.5 rounded accent-[#EA580C]"
                   />
-                  Charge per guest (unchecked = flat rate per booking)
+                  {tr(
+                    'Charge per guest (unchecked = flat rate per booking)',
+                    'Vendégenként számítva (bejelöletlenül = fix összeg foglalásonként)'
+                  )}
                 </label>
               </div>
             )}
@@ -255,14 +271,14 @@ export function PacingSettingsModal({
               onClick={onClose}
               className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700"
             >
-              Cancel
+              {tr('Cancel', 'Mégse')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50 transition"
             >
-              {saving ? 'Saving...' : 'Save Rules'}
+              {saving ? tr('Saving...', 'Mentés...') : tr('Save Rules', 'Szabályok mentése')}
             </button>
           </div>
         </form>
@@ -286,6 +302,7 @@ export function WaitlistQueueModal({
   onAlertUpdated,
   onClose,
 }: WaitlistQueueModalProps) {
+  const { tr } = useLanguage();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -314,12 +331,21 @@ export function WaitlistQueueModal({
         setStatusMsg(
           action === 'notify_ready'
             ? data.emailSent
-              ? `Sent Table Ready email to ${alert.guest_name} (${alert.guest_email}).`
-              : `Marked ${alert.guest_name} as Notified (check Resend key/sender for live email delivery).`
-            : `Dismissed waitlist entry for ${alert.guest_name}.`
+              ? tr(
+                  `Sent Table Ready email to ${alert.guest_name} (${alert.guest_email}).`,
+                  `Asztal kész e-mail elküldve: ${alert.guest_name} (${alert.guest_email}).`
+                )
+              : tr(
+                  `Marked ${alert.guest_name} as Notified (check Resend key/sender for live email delivery).`,
+                  `${alert.guest_name} értesítettként megjelölve (ellenőrizd a Resend kulcsot/feladót az élő küldéshez).`
+                )
+            : tr(
+                `Dismissed waitlist entry for ${alert.guest_name}.`,
+                `${alert.guest_name} várólistás bejegyzése elutasítva.`
+              )
         );
       } else {
-        setStatusMsg(data.error || 'Failed to update alert.');
+        setStatusMsg(data.error || tr('Failed to update alert.', 'Nem sikerült frissíteni az értesítést.'));
       }
     } finally {
       setBusyId(null);
@@ -343,20 +369,20 @@ export function WaitlistQueueModal({
               contentClassName="gap-1 text-[10px] font-black uppercase tracking-wider text-[#92400E]"
             >
               <BellRing className="h-3 w-3 text-[#EA580C]" />
-              WAITLIST &amp; NOTIFY ME QUEUE
+              {tr('WAITLIST & NOTIFY ME QUEUE', 'VÁRÓLISTA ÉS ÉRTESÍTÉSI SOR')}
             </BrushBadge>
             <h3
               id="waitlist-title"
               className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
             >
-              Waiting Guests ({alerts.filter((a) => a.status === 'waiting').length} waiting)
+              {tr('Waiting Guests', 'Várakozó vendégek')} ({alerts.filter((a) => a.status === 'waiting').length} {tr('waiting', 'várakozik')})
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200"
-            aria-label="Close waitlist queue"
+            aria-label={tr('Close waitlist queue', 'Várólista bezárása')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -371,7 +397,10 @@ export function WaitlistQueueModal({
         <div className="mt-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
           {alerts.length === 0 ? (
             <p className="py-8 text-center text-xs text-stone-500">
-              No guests waiting on full slots right now. When a time slot fills up, guests can request instant email alerts.
+              {tr(
+                'No guests waiting on full slots right now. When a time slot fills up, guests can request instant email alerts.',
+                'Jelenleg nincs várakozó vendég betelt idősávokra. Ha egy idősáv betelik, a vendégek azonnali e-mail értesítést kérhetnek.'
+              )}
             </p>
           ) : (
             alerts.map((alert) => (
@@ -386,7 +415,7 @@ export function WaitlistQueueModal({
                       {formatBookingShortDate(alert.booking_date)} · {alert.time_slot}
                     </span>
                     <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                      {alert.party_size}G
+                      {alert.party_size}{tr('G', ' fő')}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
@@ -397,7 +426,11 @@ export function WaitlistQueueModal({
                             : 'bg-stone-100 text-stone-500'
                       }`}
                     >
-                      {alert.status}
+                      {alert.status === 'waiting'
+                        ? tr('waiting', 'várakozik')
+                        : alert.status === 'notified'
+                          ? tr('notified', 'értesítve')
+                          : tr('cancelled', 'törölve')}
                     </span>
                   </div>
                   <p className="text-stone-500">
@@ -415,13 +448,13 @@ export function WaitlistQueueModal({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50 transition"
                     >
                       <Send className="h-3.5 w-3.5" />
-                      Notify Ready
+                      {tr('Notify Ready', 'Értesítés küldése')}
                     </button>
                     <button
                       type="button"
                       disabled={busyId === alert.id}
                       onClick={() => void handleAction(alert, 'cancel')}
-                      aria-label={`Dismiss ${alert.guest_name}`}
+                      aria-label={tr(`Dismiss ${alert.guest_name}`, `${alert.guest_name} elutasítása`)}
                       className="rounded-xl border border-stone-200 p-2 text-stone-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -430,7 +463,9 @@ export function WaitlistQueueModal({
                 ) : (
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                     <Check className="h-3.5 w-3.5" />
-                    {alert.status === 'notified' ? 'Alert Sent' : alert.status}
+                    {alert.status === 'notified'
+                      ? tr('Alert Sent', 'Értesítés elküldve')
+                      : tr('Cancelled', 'Törölve')}
                   </span>
                 )}
               </div>

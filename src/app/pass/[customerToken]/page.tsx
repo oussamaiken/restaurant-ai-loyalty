@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import { DigitalPassClient } from '@/components/customer/DigitalPassClient';
+import { VenueLanguageScope } from '@/lib/i18n';
 import type { Customer, PublicRestaurant, Reward } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -51,11 +52,13 @@ export default async function CustomerPassPage({
   const referralUrl = `${env.appUrl()}/r/${restaurant.slug}?ref=${customer.referral_code}`;
 
   return (
-    <DigitalPassClient
-      customer={customer}
-      restaurant={restaurant}
-      rewards={(rewards as Reward[]) ?? []}
-      referralUrl={referralUrl}
-    />
+    <VenueLanguageScope defaultLanguage={restaurant.default_language}>
+      <DigitalPassClient
+        customer={customer}
+        restaurant={restaurant}
+        rewards={(rewards as Reward[]) ?? []}
+        referralUrl={referralUrl}
+      />
+    </VenueLanguageScope>
   );
 }

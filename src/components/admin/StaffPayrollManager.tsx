@@ -26,6 +26,7 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import type {
   StaffMember,
   StaffPayType,
@@ -110,14 +111,6 @@ const ROLE_OPTIONS = [
   'Manager',
 ] as const;
 
-const PAYOUT_FREQUENCY_LABELS: Record<StaffPayoutFrequency, string> = {
-  monthly: 'Monthly (1×/mo)',
-  every_10_days: 'Every 10 Days (3×/mo)',
-  biweekly: 'Every 2 Weeks',
-  weekly: 'Weekly (~4×/mo)',
-  daily: 'Daily Shift Payout',
-};
-
 const PAYOUT_SHORT_LABELS: Record<StaffPayoutFrequency, string> = {
   monthly: 'Monthly',
   every_10_days: 'Every 10d',
@@ -127,12 +120,12 @@ const PAYOUT_SHORT_LABELS: Record<StaffPayoutFrequency, string> = {
 };
 
 const SHIFT_PRESETS = [
-  { label: 'Morning 8h', start: '08:00', end: '16:00', brk: 0 },
-  { label: 'Mid 8h', start: '10:00', end: '18:00', brk: 0 },
-  { label: 'Evening 8h', start: '14:00', end: '22:00', brk: 0 },
-  { label: 'Late 8h', start: '16:00', end: '00:00', brk: 0 },
-  { label: 'Long 10h', start: '09:00', end: '19:00', brk: 0 },
-  { label: 'Half 4h', start: '09:00', end: '13:00', brk: 0 },
+  { labelEn: 'Morning 8h', labelHu: 'Reggeli 8ó', start: '08:00', end: '16:00', brk: 0 },
+  { labelEn: 'Mid 8h', labelHu: 'Napközi 8ó', start: '10:00', end: '18:00', brk: 0 },
+  { labelEn: 'Evening 8h', labelHu: 'Esti 8ó', start: '14:00', end: '22:00', brk: 0 },
+  { labelEn: 'Late 8h', labelHu: 'Késői 8ó', start: '16:00', end: '00:00', brk: 0 },
+  { labelEn: 'Long 10h', labelHu: 'Hosszú 10ó', start: '09:00', end: '19:00', brk: 0 },
+  { labelEn: 'Half 4h', labelHu: 'Fél 4ó', start: '09:00', end: '13:00', brk: 0 },
 ] as const;
 
 const STATION_OPTIONS = [
@@ -168,11 +161,12 @@ function addDaysIso(isoDate: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatDayColumn(isoDate: string): { dow: string; md: string } {
+function formatDayColumn(isoDate: string, lang: string): { dow: string; md: string } {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  const dow = dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
-  const md = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const locale = lang === 'hu' ? 'hu-HU' : 'en-US';
+  const dow = dt.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' });
+  const md = dt.toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   return { dow, md };
 }
 
@@ -199,7 +193,53 @@ export function StaffPayrollManager({
   restaurantName,
   restaurantSlug,
 }: StaffPayrollManagerProps) {
+  const { tr, lang } = useLanguage();
   const currencySymbol = getCurrencySymbol(currency);
+
+  function getPayoutFreqLabel(freq: StaffPayoutFrequency): string {
+    switch (freq) {
+      case 'monthly':
+        return tr('Monthly (1×/mo)', 'Havi (1×/hó)');
+      case 'every_10_days':
+        return tr('Every 10 Days (3×/mo)', '10 naponta (3×/hó)');
+      case 'biweekly':
+        return tr('Every 2 Weeks', 'Kéthetente');
+      case 'weekly':
+        return tr('Weekly (~4×/mo)', 'Hetente (~4×/hó)');
+      case 'daily':
+        return tr('Daily Shift Payout', 'Napi műszak utáni kifizetés');
+    }
+  }
+
+  function getPayoutShortLabel(freq: StaffPayoutFrequency): string {
+    switch (freq) {
+      case 'monthly':
+        return tr('Monthly', 'Havi');
+      case 'every_10_days':
+        return tr('Every 10d', '10 naponta');
+      case 'biweekly':
+        return tr('Bi-Weekly', 'Kétheti');
+      case 'weekly':
+        return tr('Weekly', 'Heti');
+      case 'daily':
+        return tr('Daily', 'Napi');
+    }
+  }
+
+  function getPaymentTypeLabel(type: StaffPaymentType): string {
+    switch (type) {
+      case 'salary':
+        return tr('salary', 'fizetés');
+      case 'advance':
+        return tr('advance', 'előleg');
+      case 'bonus':
+        return tr('bonus', 'bónusz');
+    }
+  }
+
+  function getPaymentMethodLabel(method: StaffPaymentMethod): string {
+    return method === 'cash' ? tr('Cash', 'Készpénz') : tr('Bank Transfer', 'Banki átutalás');
+  }
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [todayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [viewMode, setViewMode] = useState<'payroll' | 'schedule'>('payroll');
@@ -301,7 +341,7 @@ export function StaffPayrollManager({
         );
         const json = (await res.json().catch(() => ({}))) as PayrollResponse;
         if (!res.ok) {
-          setErrorMsg(json.error || 'Could not load payroll data');
+          setErrorMsg(json.error || tr('Could not load payroll data', 'Nem sikerült betölteni a bérszámfejtési adatokat'));
           return;
         }
         setTablesAvailable(json.payrollTablesAvailable);
@@ -322,12 +362,12 @@ export function StaffPayrollManager({
           }
         );
       } catch {
-        setErrorMsg('Network error loading staff payroll data');
+        setErrorMsg(tr('Network error loading staff payroll data', 'Hálózati hiba a bérszámfejtési adatok betöltésekor'));
       } finally {
         setLoading(false);
       }
     },
-    []
+    [tr]
   );
 
   useEffect(() => {
@@ -372,7 +412,7 @@ export function StaffPayrollManager({
   function openAddWorkerModal() {
     setEditingMember(null);
     setWName('');
-    setWRole('Waiter / Server');
+    setWRole(tr('Waiter / Server', 'Felszolgáló'));
     setWPhone('');
     setWPayType('monthly');
     setWPayoutFreq('monthly');
@@ -410,7 +450,7 @@ export function StaffPayrollManager({
       setSHours('0');
       setSShifts('0');
       setSExtraHours('2');
-      setSNotes('Extra overtime / bonus');
+      setSNotes(tr('Extra overtime / bonus', 'Túlóra / extra bónusz'));
     } else {
       setSHours(String(member.standard_daily_hours ?? 8));
       setSShifts('1');
@@ -438,7 +478,7 @@ export function StaffPayrollManager({
     setPMethod(member.default_payment_method ?? 'cash');
     setPNotes(
       defaultType === 'salary' && freq !== 'monthly'
-        ? `${PAYOUT_SHORT_LABELS[freq]} payout`
+        ? `${getPayoutShortLabel(freq)} ${tr('payout', 'kifizetés')}`
         : ''
     );
   }
@@ -502,15 +542,19 @@ export function StaffPayrollManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save worker');
+        setErrorMsg(json.error || tr('Could not save worker', 'Nem sikerült menteni a munkavállalót'));
         return;
       }
 
-      setStatusMsg(editingMember ? `Updated ${wName}` : `Added ${wName} to roster`);
+      setStatusMsg(
+        editingMember
+          ? tr(`Updated ${wName}`, `Frissítve: ${wName}`)
+          : tr(`Added ${wName} to roster`, `${wName} hozzáadva a listához`)
+      );
       setWorkerModalOpen(false);
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error saving staff member');
+      setErrorMsg(tr('Network error saving staff member', 'Hálózati hiba a munkavállaló mentésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -542,14 +586,19 @@ export function StaffPayrollManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save work log / extra entry');
+        setErrorMsg(json.error || tr('Could not save work log / extra entry', 'Nem sikerült menteni a munkaidő-bejegyzést'));
         return;
       }
-      setStatusMsg(`Saved hours & extra pay for ${shiftModalMember.full_name}`);
+      setStatusMsg(
+        tr(
+          `Saved hours & extra pay for ${shiftModalMember.full_name}`,
+          `Órák és extra juttatás mentve: ${shiftModalMember.full_name}`
+        )
+      );
       setShiftModalMember(null);
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error logging shift');
+      setErrorMsg(tr('Network error logging shift', 'Hálózati hiba a műszak rögzítésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -579,16 +628,19 @@ export function StaffPayrollManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not record payment');
+        setErrorMsg(json.error || tr('Could not record payment', 'Nem sikerült rögzíteni a kifizetést'));
         return;
       }
       setStatusMsg(
-        `Recorded ${pType} of ${formatPrice(Number(pAmount || 0), currency)} (${pMethod.replace('_', ' ')}) for ${payModalMember.full_name}`
+        tr(
+          `Recorded ${pType} of ${formatPrice(Number(pAmount || 0), currency)} (${pMethod.replace('_', ' ')}) for ${payModalMember.full_name}`,
+          `Rögzítve (${getPaymentTypeLabel(pType)}): ${formatPrice(Number(pAmount || 0), currency)} (${getPaymentMethodLabel(pMethod)}) — ${payModalMember.full_name}`
+        )
       );
       setPayModalMember(null);
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error recording payment');
+      setErrorMsg(tr('Network error recording payment', 'Hálózati hiba a kifizetés rögzítésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -628,16 +680,19 @@ export function StaffPayrollManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save scheduled shift');
+        setErrorMsg(json.error || tr('Could not save scheduled shift', 'Nem sikerült menteni a beosztott műszakot'));
         return;
       }
       setStatusMsg(
-        `Saved ${schedModalTarget.date} schedule for ${schedModalTarget.member.full_name} (${plannedHours}h)`
+        tr(
+          `Saved ${schedModalTarget.date} schedule for ${schedModalTarget.member.full_name} (${plannedHours}h)`,
+          `${schedModalTarget.date} beosztás mentve: ${schedModalTarget.member.full_name} (${plannedHours} ó)`
+        )
       );
       setSchedModalTarget(null);
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error saving scheduled shift');
+      setErrorMsg(tr('Network error saving scheduled shift', 'Hálózati hiba a beosztott műszak mentésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -663,13 +718,18 @@ export function StaffPayrollManager({
         error?: string;
       };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not copy previous week');
+        setErrorMsg(json.error || tr('Could not copy previous week', 'Nem sikerült másolni az előző hetet'));
         return;
       }
-      setStatusMsg(`Copied ${json.copiedCount ?? 0} shifts from previous week`);
+      setStatusMsg(
+        tr(
+          `Copied ${json.copiedCount ?? 0} shifts from previous week`,
+          `${json.copiedCount ?? 0} műszak átmásolva az előző hétről`
+        )
+      );
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error copying previous week');
+      setErrorMsg(tr('Network error copying previous week', 'Hálózati hiba az előző hét másolásakor'));
     } finally {
       setSubmitting(false);
     }
@@ -688,7 +748,7 @@ export function StaffPayrollManager({
       );
       if (!res.ok) {
         const json = (await res.json().catch(() => ({}))) as { error?: string };
-        setErrorMsg(json.error || 'Could not delete record');
+        setErrorMsg(json.error || tr('Could not delete record', 'Nem sikerült törölni a bejegyzést'));
         return;
       }
       if (entity === 'member' && historyMember?.id === id) {
@@ -699,7 +759,7 @@ export function StaffPayrollManager({
       }
       await loadPayroll(selectedMonth, weekStart);
     } catch {
-      setErrorMsg('Network error deleting record');
+      setErrorMsg(tr('Network error deleting record', 'Hálózati hiba a bejegyzés törlésekor'));
     }
   }
 
@@ -808,14 +868,18 @@ export function StaffPayrollManager({
             className="px-3.5 py-0.5"
             contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
           >
-            TEAM ROSTER, SCHEDULE &amp; PAYROLL
+            {tr('TEAM ROSTER, SCHEDULE & PAYROLL', 'CSAPAT, BEOSZTÁS ÉS BÉRSZÁMFEJTÉS')}
           </BrushBadge>
           <h2 className="font-display text-2xl font-black uppercase tracking-tight text-[#18181B]">
-            Staff, Shifts &amp; Flexible Payroll
+            {tr('Staff, Shifts & Flexible Payroll', 'Személyzet, műszakok és rugalmas bérezés')}
           </h2>
           <p className="text-xs text-stone-500">
-            Plan daily/weekly shift schedules, auto-calculate hour-based or monthly salaries, track{' '}
-            <strong>Weekly / 10-Day Cash Payouts</strong>, overtime &amp; extra bonuses for{' '}
+            {tr(
+              'Plan daily/weekly shift schedules, auto-calculate hour-based or monthly salaries, track',
+              'Tervezd meg a napi/heti beosztást, számolj automatikusan órabéres vagy havi fizetéseket, kövesd a'
+            )}{' '}
+            <strong>{tr('Weekly / 10-Day Cash Payouts', 'heti / 10 napos készpénzes kifizetéseket')}</strong>
+            {tr(', overtime & extra bonuses for', ', túlórákat és extra bónuszokat:')}{' '}
             <strong>{restaurantName}</strong> ({currency}).
           </p>
         </div>
@@ -823,7 +887,10 @@ export function StaffPayrollManager({
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-2xl border border-stone-200 bg-[#FAF8F5] p-1">
             <ActionTooltip
-              text="View monthly salary totals, log cash advances, and track remaining balances owed."
+              text={tr(
+                'View monthly salary totals, log cash advances, and track remaining balances owed.',
+                'Havi bérösszesítők megtekintése, készpénzelőlegek rögzítése és fennmaradó egyenlegek követése.'
+              )}
               placement="bottom"
             >
               <button
@@ -836,11 +903,14 @@ export function StaffPayrollManager({
                 }`}
               >
                 <Wallet className="h-3.5 w-3.5" />
-                Payroll &amp; Payouts
+                {tr('Payroll & Payouts', 'Bérszámfejtés és kifizetések')}
               </button>
             </ActionTooltip>
             <ActionTooltip
-              text="Assign daily shifts so hour-based salaries calculate automatically from worked hours."
+              text={tr(
+                'Assign daily shifts so hour-based salaries calculate automatically from worked hours.',
+                'Napi műszakok kiosztása, hogy az órabéres fizetések automatikusan a ledolgozott órákból számolódjanak.'
+              )}
               placement="bottom"
             >
               <button
@@ -853,7 +923,7 @@ export function StaffPayrollManager({
                 }`}
               >
                 <CalendarDays className="h-3.5 w-3.5" />
-                Weekly Schedule
+                {tr('Weekly Schedule', 'Heti beosztás')}
               </button>
             </ActionTooltip>
           </div>
@@ -865,12 +935,15 @@ export function StaffPayrollManager({
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="bg-transparent font-bold outline-none"
-              aria-label="Payroll month"
+              aria-label={tr('Payroll month', 'Bérszámfejtési hónap')}
             />
           </label>
 
           <ActionTooltip
-            text="Downloads this month's staff payroll summary and cash payout balances as a CSV file."
+            text={tr(
+              "Downloads this month's staff payroll summary and cash payout balances as a CSV file.",
+              'Letölti a hónap bérszámfejtési összesítőjét és kifizetési egyenlegeit CSV-fájlként.'
+            )}
             placement="bottom"
           >
             <button
@@ -880,12 +953,15 @@ export function StaffPayrollManager({
               className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs transition hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
             >
               <Download className="h-4 w-4 text-[#EA580C]" />
-              Export CSV
+              {tr('Export CSV', 'CSV exportálása')}
             </button>
           </ActionTooltip>
 
           <ActionTooltip
-            text="Adds a new employee with their role, salary type, and weekly/10-day/monthly payout cycle."
+            text={tr(
+              'Adds a new employee with their role, salary type, and weekly/10-day/monthly payout cycle.',
+              'Új munkatárs felvétele munkakörrel, bérezési típussal és heti/10 napos/havi kifizetési ciklussal.'
+            )}
             placement="bottom"
           >
             <button
@@ -894,7 +970,7 @@ export function StaffPayrollManager({
               className="inline-flex items-center gap-1.5 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#C2410C]"
             >
               <Plus className="h-4 w-4" />
-              Add Worker
+              {tr('Add Worker', 'Munkatárs hozzáadása')}
             </button>
           </ActionTooltip>
         </div>
@@ -903,8 +979,14 @@ export function StaffPayrollManager({
       {(!tablesAvailable || !scheduleTablesAvailable) && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900">
           {!tablesAvailable
-            ? 'Core Staff & Payroll tables are not migrated yet. Run supabase/migrations/add_staff_payroll.sql and add_staff_schedule_and_payout_cadence.sql in Supabase.'
-            : 'Weekly Schedule & Payout Cadence upgrade migration has not been applied yet. Run supabase/migrations/add_staff_schedule_and_payout_cadence.sql in Supabase.'}
+            ? tr(
+                'Core Staff & Payroll tables are not migrated yet. Run supabase/migrations/add_staff_payroll.sql and add_staff_schedule_and_payout_cadence.sql in Supabase.',
+                'Az alap személyzeti és bérszámfejtési táblák még nincsenek migrálva. Futtasd a supabase/migrations/add_staff_payroll.sql és add_staff_schedule_and_payout_cadence.sql fájlokat a Supabase-ben.'
+              )
+            : tr(
+                'Weekly Schedule & Payout Cadence upgrade migration has not been applied yet. Run supabase/migrations/add_staff_schedule_and_payout_cadence.sql in Supabase.',
+                'A heti beosztás és kifizetési ütemezés migrációja még nem lett lefuttatva. Futtasd a supabase/migrations/add_staff_schedule_and_payout_cadence.sql fájlt a Supabase-ben.'
+              )}
         </div>
       )}
 
@@ -912,7 +994,7 @@ export function StaffPayrollManager({
         <div className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
           <span>{errorMsg}</span>
           <button type="button" onClick={() => setErrorMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -921,7 +1003,7 @@ export function StaffPayrollManager({
         <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           <span>{statusMsg}</span>
           <button type="button" onClick={() => setStatusMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -931,7 +1013,7 @@ export function StaffPayrollManager({
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Total Active Staff
+              {tr('Total Active Staff', 'Aktív munkatársak')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF8F5] text-[#EA580C]">
               <Users className="h-4 w-4" />
@@ -940,13 +1022,15 @@ export function StaffPayrollManager({
           <p className="mt-3 font-display text-3xl font-black text-[#18181B]">
             {totals.activeStaffCount}
           </p>
-          <p className="mt-1 text-xs text-stone-500">{members.length} total on roster</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {members.length} {tr('total on roster', 'összesen a listán')}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Monthly Payroll Cost
+              {tr('Monthly Payroll Cost', 'Havi bérköltség')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-[#F59E0B]">
               <Wallet className="h-4 w-4 text-[#EA580C]" />
@@ -956,14 +1040,15 @@ export function StaffPayrollManager({
             {formatPrice(totals.totalMonthlyPayrollCost, currency)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            Includes {formatPrice(totals.totalOvertimeAndExtra ?? 0, currency)} OT &amp; extra pay
+            {tr('Includes', 'Tartalmaz')} {formatPrice(totals.totalOvertimeAndExtra ?? 0, currency)}{' '}
+            {tr('OT & extra pay', 'túlórát és extra juttatást')}
           </p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Advances &amp; Payouts
+              {tr('Advances & Payouts', 'Előlegek és kifizetések')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-[#18181B]">
               <Banknote className="h-4 w-4" />
@@ -973,15 +1058,15 @@ export function StaffPayrollManager({
             {formatPrice(totals.totalAdvancesPaid + totals.totalSalariesPaid, currency)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            {formatPrice(totals.totalAdvancesPaid, currency)} adv •{' '}
-            {formatPrice(totals.totalSalariesPaid, currency)} salary/bonus
+            {formatPrice(totals.totalAdvancesPaid, currency)} {tr('adv', 'előleg')} •{' '}
+            {formatPrice(totals.totalSalariesPaid, currency)} {tr('salary/bonus', 'bér/bónusz')}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EA580C]/25 bg-gradient-to-br from-orange-50/80 to-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]">
-              Remaining Balance Due
+              {tr('Remaining Balance Due', 'Hátralévő fizetendő')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EA580C] text-white">
               <Receipt className="h-4 w-4" />
@@ -990,7 +1075,10 @@ export function StaffPayrollManager({
           <p className="mt-3 font-display text-3xl font-black text-[#EA580C]">
             {formatPrice(totals.totalRemainingBalanceDue, currency)}
           </p>
-          <p className="mt-1 text-xs text-stone-600">Net payroll remaining for {selectedMonth}</p>
+          <p className="mt-1 text-xs text-stone-600">
+            {tr('Net payroll remaining for', 'Fennmaradó nettó bér:')}{' '}
+            {selectedMonth}
+          </p>
         </div>
       </div>
 
@@ -1002,7 +1090,7 @@ export function StaffPayrollManager({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search worker name, role, phone..."
+            placeholder={tr('Search worker name, role, phone...', 'Név, munkakör vagy telefon keresése...')}
             className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 pl-9 pr-3 text-xs font-medium text-[#18181B] outline-none focus:border-[#EA580C] focus:bg-white"
           />
         </div>
@@ -1014,7 +1102,7 @@ export function StaffPayrollManager({
             onChange={(e) => setShowInactive(e.target.checked)}
             className="h-4 w-4 rounded accent-[#EA580C]"
           />
-          Show Inactive Workers
+          {tr('Show Inactive Workers', 'Inaktív munkatársak megjelenítése')}
         </label>
       </div>
 
@@ -1024,15 +1112,21 @@ export function StaffPayrollManager({
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-16 text-xs font-semibold text-stone-500">
               <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-              Loading roster &amp; payroll...
+              {tr('Loading roster & payroll...', 'Személyzet és bérszámfejtés betöltése...')}
             </div>
           ) : visibleMembers.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
               <Users className="mb-3 h-10 w-10 text-[#EA580C]/60" />
-              <h3 className="text-base font-black text-[#18181B]">No Staff Members Yet</h3>
+              <h3 className="text-base font-black text-[#18181B]">
+                {tr('No Staff Members Yet', 'Még nincs rögzített munkatárs')}
+              </h3>
               <p className="mt-1 max-w-md text-xs text-stone-500">
-                Click <strong>Add Worker</strong> above to register chefs, baristas, waiters,
-                cashiers, and managers with weekly, 10-day, or monthly payout schedules.
+                {tr('Click', 'Kattints a')}{' '}
+                <strong>{tr('Add Worker', 'Munkatárs hozzáadása')}</strong>{' '}
+                {tr(
+                  'above to register chefs, baristas, waiters, cashiers, and managers with weekly, 10-day, or monthly payout schedules.',
+                  'gombra fent a szakácsok, baristák, felszolgálók, pénztárosok és vezetők rögzítéséhez heti, 10 napos vagy havi kifizetési ütemezéssel.'
+                )}
               </p>
             </div>
           ) : (
@@ -1040,13 +1134,13 @@ export function StaffPayrollManager({
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-stone-100 bg-[#FAF8F5] text-[11px] uppercase tracking-wider text-stone-500">
                   <tr>
-                    <th className="px-4 py-3 font-black">Worker &amp; Role</th>
-                    <th className="px-4 py-3 font-black">Rate &amp; Payout Cadence</th>
-                    <th className="px-4 py-3 font-black">Schedule / Hours</th>
-                    <th className="px-4 py-3 font-black">Extra Hrs &amp; Money</th>
-                    <th className="px-4 py-3 font-black">Paid So Far</th>
-                    <th className="px-4 py-3 font-black">Net Pay Due</th>
-                    <th className="px-4 py-3 font-black text-right">Quick Actions</th>
+                    <th className="px-4 py-3 font-black">{tr('Worker & Role', 'Munkatárs és munkakör')}</th>
+                    <th className="px-4 py-3 font-black">{tr('Rate & Payout Cadence', 'Bér és kifizetési ciklus')}</th>
+                    <th className="px-4 py-3 font-black">{tr('Schedule / Hours', 'Beosztás / Órák')}</th>
+                    <th className="px-4 py-3 font-black">{tr('Extra Hrs & Money', 'Túlóra és extra bér')}</th>
+                    <th className="px-4 py-3 font-black">{tr('Paid So Far', 'Eddig kifizetve')}</th>
+                    <th className="px-4 py-3 font-black">{tr('Net Pay Due', 'Fizetendő egyenleg')}</th>
+                    <th className="px-4 py-3 font-black text-right">{tr('Quick Actions', 'Gyors műveletek')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
@@ -1058,10 +1152,10 @@ export function StaffPayrollManager({
                     const defMethod = member.default_payment_method ?? 'cash';
                     const payUnit =
                       member.pay_type === 'hourly'
-                        ? '/hr'
+                        ? tr('/hr', '/óra')
                         : member.pay_type === 'daily'
-                          ? '/shift'
-                          : '/mo';
+                          ? tr('/shift', '/műszak')
+                          : tr('/mo', '/hó');
 
                     return (
                       <tr key={member.id} className="transition hover:bg-[#FAF8F5]/70">
@@ -1075,7 +1169,7 @@ export function StaffPayrollManager({
                                 <span>{member.full_name}</span>
                                 {!member.is_active && (
                                   <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[9px] font-bold text-stone-600">
-                                    Inactive
+                                    {tr('Inactive', 'Inaktív')}
                                   </span>
                                 )}
                               </div>
@@ -1100,12 +1194,12 @@ export function StaffPayrollManager({
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             <span className="rounded bg-amber-100/90 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                              {PAYOUT_SHORT_LABELS[freq]} •{' '}
-                              {defMethod === 'cash' ? 'Cash' : 'Bank'}
+                              {getPayoutShortLabel(freq)} •{' '}
+                              {defMethod === 'cash' ? tr('Cash', 'Készpénz') : tr('Bank', 'Utalás')}
                             </span>
                             {calcMode === 'schedule_hours' && member.pay_type !== 'hourly' && (
                               <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-[#C2410C]">
-                                Hour-based
+                                {tr('Hour-based', 'Óraalapú')}
                               </span>
                             )}
                           </div>
@@ -1113,13 +1207,13 @@ export function StaffPayrollManager({
 
                         <td className="px-4 py-3.5 text-stone-700">
                           <div className="font-bold">
-                            {(s?.regularHours ?? 0).toFixed(1)}h{' '}
+                            {(s?.regularHours ?? 0).toFixed(1)}{tr('h', 'ó')}{' '}
                             <span className="text-[11px] font-normal text-stone-500">
-                              ({(s?.shiftsLogged ?? 0).toFixed(0)} shifts)
+                              ({(s?.shiftsLogged ?? 0).toFixed(0)} {tr('shifts', 'műszak')})
                             </span>
                           </div>
                           <div className="text-[11px] text-stone-500">
-                            Base: {formatPrice(s?.baseEarned ?? 0, currency)}
+                            {tr('Base:', 'Alap:')} {formatPrice(s?.baseEarned ?? 0, currency)}
                           </div>
                         </td>
 
@@ -1129,10 +1223,10 @@ export function StaffPayrollManager({
                           </div>
                           <div className="text-[10px] text-stone-500">
                             {(s?.extraHours ?? 0) > 0
-                              ? `${s?.extraHours.toFixed(1)}h OT`
-                              : '0h OT'}
+                              ? `${s?.extraHours.toFixed(1)}${tr('h OT', 'ó túlóra')}`
+                              : tr('0h OT', '0ó túlóra')}
                             {(s?.extraMoney ?? 0) > 0
-                              ? ` • +${formatPrice(s?.extraMoney ?? 0, currency)} extra`
+                              ? ` • +${formatPrice(s?.extraMoney ?? 0, currency)} ${tr('extra', 'extra')}`
                               : ''}
                           </div>
                         </td>
@@ -1141,7 +1235,7 @@ export function StaffPayrollManager({
                           {formatPrice(s?.totalPaid ?? 0, currency)}
                           {(s?.advancesPaid ?? 0) > 0 && (
                             <p className="text-[10px] font-normal text-amber-700">
-                              incl. {formatPrice(s?.advancesPaid ?? 0, currency)} adv
+                              {tr('incl.', 'ebből')} {formatPrice(s?.advancesPaid ?? 0, currency)} {tr('adv', 'előleg')}
                             </p>
                           )}
                         </td>
@@ -1158,7 +1252,7 @@ export function StaffPayrollManager({
                           </span>
                           {freq !== 'monthly' && (s?.suggestedInstallment ?? 0) > 0 && (
                             <p className="mt-1 text-[10px] font-bold text-stone-500">
-                              {PAYOUT_SHORT_LABELS[freq]}:{' '}
+                              {getPayoutShortLabel(freq)}:{' '}
                               {formatPrice(s?.suggestedInstallment ?? 0, currency)}
                             </p>
                           )}
@@ -1166,47 +1260,67 @@ export function StaffPayrollManager({
 
                         <td className="px-4 py-3.5">
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <ActionTooltip text="Adds overtime hours, bonuses, or extra cash adjustments for this worker.">
+                            <ActionTooltip
+                              text={tr(
+                                'Adds overtime hours, bonuses, or extra cash adjustments for this worker.',
+                                'Túlórák, bónuszok vagy extra készpénzes kiegészítések hozzáadása.'
+                              )}
+                            >
                               <button
                                 type="button"
                                 onClick={() => openShiftModal(member, 'extra')}
                                 className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100"
                               >
                                 <Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />
-                                + Extra Hrs / $
+                                {tr('+ Extra Hrs / $', '+ Túlóra / Bónusz')}
                               </button>
                             </ActionTooltip>
 
-                            <ActionTooltip text="Records completed work hours or an extra shift directly on this worker's ledger.">
+                            <ActionTooltip
+                              text={tr(
+                                "Records completed work hours or an extra shift directly on this worker's ledger.",
+                                'Teljesített munkaórák vagy plusz műszak rögzítése a munkatárs naplójába.'
+                              )}
+                            >
                               <button
                                 type="button"
                                 onClick={() => openShiftModal(member, 'shift')}
                                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#18181B] transition hover:border-[#EA580C] hover:text-[#EA580C]"
                               >
                                 <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
-                                + Log Shift
+                                {tr('+ Log Shift', '+ Műszak')}
                               </button>
                             </ActionTooltip>
 
-                            <ActionTooltip text="Logs a cash salary payment or mid-period advance given to this worker.">
+                            <ActionTooltip
+                              text={tr(
+                                'Logs a cash salary payment or mid-period advance given to this worker.',
+                                'Készpénzes bérkifizetés vagy időközi előleg rögzítése.'
+                              )}
+                            >
                               <button
                                 type="button"
                                 onClick={() => openPaymentModal(member, 'salary')}
                                 className="inline-flex items-center gap-1 rounded-xl bg-[#EA580C] px-2.5 py-1.5 text-[11px] font-black text-white transition hover:bg-[#C2410C]"
                               >
                                 <Banknote className="h-3.5 w-3.5" />
-                                + Pay / Adv
+                                {tr('+ Pay / Adv', '+ Kifizetés / Előleg')}
                               </button>
                             </ActionTooltip>
 
-                            <ActionTooltip text="Opens the complete history of shifts, bonuses, and cash payouts for this worker.">
+                            <ActionTooltip
+                              text={tr(
+                                'Opens the complete history of shifts, bonuses, and cash payouts for this worker.',
+                                'Megnyitja a munkatárs műszakjainak, bónuszainak és kifizetéseinek teljes kimutatását.'
+                              )}
+                            >
                               <button
                                 type="button"
                                 onClick={() => setHistoryMember(member)}
                                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-bold text-stone-700 transition hover:bg-stone-100"
                               >
                                 <History className="h-3.5 w-3.5" />
-                                Statement
+                                {tr('Statement', 'Kimutatás')}
                               </button>
                             </ActionTooltip>
                           </div>
@@ -1232,21 +1346,21 @@ export function StaffPayrollManager({
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
               >
                 <ChevronLeft className="h-4 w-4" />
-                Prev Week
+                {tr('Prev Week', 'Előző hét')}
               </button>
               <button
                 type="button"
                 onClick={() => setWeekStart(getMondayOfWeek(todayDate))}
                 className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
               >
-                This Week
+                {tr('This Week', 'Aktuális hét')}
               </button>
               <button
                 type="button"
                 onClick={() => setWeekStart(addDaysIso(weekStart, 7))}
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
               >
-                Next Week
+                {tr('Next Week', 'Következő hét')}
                 <ChevronRight className="h-4 w-4" />
               </button>
 
@@ -1256,7 +1370,10 @@ export function StaffPayrollManager({
             </div>
 
             <ActionTooltip
-              text="Duplicates last week's shift schedule across all staff into the current week."
+              text={tr(
+                "Duplicates last week's shift schedule across all staff into the current week.",
+                'Átmásolja az előző heti műszakbeosztást minden munkatársra az aktuális hétre.'
+              )}
               placement="left"
             >
               <button
@@ -1266,27 +1383,36 @@ export function StaffPayrollManager({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#EA580C]/30 bg-orange-50 px-3.5 py-2 text-xs font-black text-[#EA580C] hover:bg-orange-100 disabled:opacity-50"
               >
                 <Copy className="h-3.5 w-3.5" />
-                Copy Previous Week
+                {tr('Copy Previous Week', 'Előző hét másolása')}
               </button>
             </ActionTooltip>
           </div>
 
           <div className="overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-xs">
             <div className="border-b border-stone-100 bg-[#FAF8F5] px-4 py-2.5 text-[11px] font-semibold text-stone-600">
-              Click any day cell to assign shift hours, mark absent/day off, or add extra overtime
-              &amp; extra money. Shifts marked <strong>Scheduled</strong> or{' '}
-              <strong>Completed</strong> automatically count toward Payroll hours &amp; hour-based
-              salaries.
+              {tr(
+                'Click any day cell to assign shift hours, mark absent/day off, or add extra overtime & extra money. Shifts marked',
+                'Kattints bármelyik napi cellára műszakórák beosztásához, hiányzás/szabadnap jelöléséhez vagy túlóra és extra bér hozzáadásához. A'
+              )}{' '}
+              <strong>{tr('Scheduled', 'Beosztva')}</strong> {tr('or', 'vagy')}{' '}
+              <strong>{tr('Completed', 'Teljesítve')}</strong>{' '}
+              {tr(
+                'automatically count toward Payroll hours & hour-based salaries.',
+                'állapotú műszakok automatikusan beleszámítanak a bérszámfejtési órákba és az óraalapú fizetésekbe.'
+              )}
             </div>
 
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-16 text-xs font-semibold text-stone-500">
                 <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-                Loading weekly schedule...
+                {tr('Loading weekly schedule...', 'Heti beosztás betöltése...')}
               </div>
             ) : visibleMembers.length === 0 ? (
               <div className="py-12 text-center text-xs text-stone-500">
-                Add active staff members first to build their weekly schedule.
+                {tr(
+                  'Add active staff members first to build their weekly schedule.',
+                  'Először adj hozzá aktív munkatársakat a heti beosztás elkészítéséhez.'
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1294,10 +1420,10 @@ export function StaffPayrollManager({
                   <thead>
                     <tr className="border-b border-stone-200 bg-[#FAF8F5] text-[11px] uppercase tracking-wider text-stone-500">
                       <th className="sticky left-0 z-10 w-48 bg-[#FAF8F5] px-4 py-3 font-black">
-                        Staff Member
+                        {tr('Staff Member', 'Munkatárs')}
                       </th>
                       {weekDates.map((d) => {
-                        const { dow, md } = formatDayColumn(d);
+                        const { dow, md } = formatDayColumn(d, lang);
                         const isToday = d === todayDate;
                         return (
                           <th
@@ -1311,7 +1437,9 @@ export function StaffPayrollManager({
                           </th>
                         );
                       })}
-                      <th className="px-4 py-3 text-right font-black">Week Hours &amp; Pay</th>
+                      <th className="px-4 py-3 text-right font-black">
+                        {tr('Week Hours & Pay', 'Heti órák és bér')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -1356,7 +1484,7 @@ export function StaffPayrollManager({
                           <td className="sticky left-0 z-10 border-r border-stone-100 bg-white px-4 py-3">
                             <p className="font-black text-[#18181B]">{member.full_name}</p>
                             <p className="text-[10px] font-semibold text-stone-500">
-                              {member.role} • {PAYOUT_SHORT_LABELS[member.payout_frequency ?? 'monthly']}
+                              {member.role} • {getPayoutShortLabel(member.payout_frequency ?? 'monthly')}
                             </p>
                           </td>
 
@@ -1387,14 +1515,14 @@ export function StaffPayrollManager({
                                   }`}
                                 >
                                   {!sc ? (
-                                    <span className="text-[10px] font-bold">+ Assign</span>
+                                    <span className="text-[10px] font-bold">{tr('+ Assign', '+ Beoszt')}</span>
                                   ) : sc.status === 'day_off' ? (
                                     <span className="text-[10px] font-extrabold uppercase">
-                                      Day Off
+                                      {tr('Day Off', 'Szabadnap')}
                                     </span>
                                   ) : sc.status === 'absent' ? (
                                     <span className="text-[10px] font-extrabold uppercase">
-                                      Absent
+                                      {tr('Absent', 'Hiányzott')}
                                     </span>
                                   ) : (
                                     <div className="space-y-0.5">
@@ -1402,9 +1530,9 @@ export function StaffPayrollManager({
                                         {sc.start_time}–{sc.end_time}
                                       </p>
                                       <p className="text-[10px] font-bold text-[#EA580C]">
-                                        {sc.planned_hours}h
+                                        {sc.planned_hours}{tr('h', 'ó')}
                                         {(sc.extra_hours ?? 0) > 0
-                                          ? ` +${sc.extra_hours}h`
+                                          ? ` +${sc.extra_hours}${tr('h', 'ó')}`
                                           : ''}
                                       </p>
                                       {(sc.extra_money ?? 0) > 0 && (
@@ -1421,14 +1549,14 @@ export function StaffPayrollManager({
 
                           <td className="px-4 py-3 text-right">
                             <p className="font-mono font-black text-[#18181B]">
-                              {(wkRegHours + wkExtraHours).toFixed(1)}h
+                              {(wkRegHours + wkExtraHours).toFixed(1)}{tr('h', 'ó')}
                             </p>
                             <p className="text-[10px] font-bold text-[#EA580C]">
                               ~{formatPrice(wkEstimatedPay, currency)}
                             </p>
                             {wkExtraMoney > 0 && (
                               <p className="text-[9px] text-emerald-700">
-                                incl. +{formatPrice(wkExtraMoney, currency)}
+                                {tr('incl.', 'ebből')} +{formatPrice(wkExtraMoney, currency)}
                               </p>
                             )}
                           </td>
@@ -1438,17 +1566,19 @@ export function StaffPayrollManager({
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-stone-200 bg-[#FAF8F5] text-[11px] font-black text-[#18181B]">
-                      <td className="sticky left-0 z-10 bg-[#FAF8F5] px-4 py-3">Daily Total Hrs</td>
+                      <td className="sticky left-0 z-10 bg-[#FAF8F5] px-4 py-3">
+                        {tr('Daily Total Hrs', 'Napi összes óra')}
+                      </td>
                       {weekDates.map((d) => (
                         <td key={d} className="px-2 py-3 text-center font-mono text-[#EA580C]">
-                          {(dayColumnHours.get(d) ?? 0).toFixed(1)}h
+                          {(dayColumnHours.get(d) ?? 0).toFixed(1)}{tr('h', 'ó')}
                         </td>
                       ))}
                       <td className="px-4 py-3 text-right font-mono">
                         {Array.from(dayColumnHours.values())
                           .reduce((a, b) => a + b, 0)
                           .toFixed(1)}
-                        h total
+                        {tr('h total', 'ó összesen')}
                       </td>
                     </tr>
                   </tfoot>
@@ -1465,7 +1595,9 @@ export function StaffPayrollManager({
           <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <h3 className="text-lg font-black text-[#18181B]">
-                {editingMember ? `Edit ${editingMember.full_name}` : 'Add Staff Member'}
+                {editingMember
+                  ? tr(`Edit ${editingMember.full_name}`, `${editingMember.full_name} szerkesztése`)
+                  : tr('Add Staff Member', 'Új munkatárs felvétele')}
               </h3>
               <button
                 type="button"
@@ -1480,26 +1612,28 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Full Name *
+                    {tr('Full Name *', 'Teljes név *')}
                   </label>
                   <input
                     type="text"
                     required
                     value={wName}
                     onChange={(e) => setWName(e.target.value)}
-                    placeholder="e.g. Marco Rossi"
+                    placeholder={tr('e.g. Marco Rossi', 'pl. Kovács János')}
                     className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Role *</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {tr('Role *', 'Munkakör *')}
+                  </label>
                   <input
                     type="text"
                     required
                     list="visitloop-staff-roles"
                     value={wRole}
                     onChange={(e) => setWRole(e.target.value)}
-                    placeholder="Select or type role..."
+                    placeholder={tr('Select or type role...', 'Válassz vagy írj be munkakört...')}
                     className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                   />
                   <datalist id="visitloop-staff-roles">
@@ -1531,21 +1665,21 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Salary Agreement
+                    {tr('Salary Agreement', 'Bérezési megállapodás')}
                   </label>
                   <select
                     value={wPayType}
                     onChange={(e) => setWPayType(e.target.value as StaffPayType)}
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#EA580C]"
                   >
-                    <option value="monthly">Monthly Salary</option>
-                    <option value="daily">Daily Shift Rate</option>
-                    <option value="hourly">Hourly Rate</option>
+                    <option value="monthly">{tr('Monthly Salary', 'Havi fizetés')}</option>
+                    <option value="daily">{tr('Daily Shift Rate', 'Napi műszakdíj')}</option>
+                    <option value="hourly">{tr('Hourly Rate', 'Órabér')}</option>
                   </select>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Base Rate ({currencySymbol}) *
+                    {tr('Base Rate', 'Alapbér')} ({currencySymbol}) *
                   </label>
                   <input
                     type="number"
@@ -1559,7 +1693,9 @@ export function StaffPayrollManager({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Phone</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {tr('Phone', 'Telefon')}
+                  </label>
                   <input
                     type="tel"
                     value={wPhone}
@@ -1573,13 +1709,15 @@ export function StaffPayrollManager({
               {/* Payout Cadence & Cash/Bank Preference */}
               <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3">
                 <p className="text-[11px] font-black uppercase tracking-wider text-amber-900">
-                  Payout Schedule &amp; Method (e.g. Monthly Salary Paid Weekly or Every 10 Days in
-                  Cash)
+                  {tr(
+                    'Payout Schedule & Method (e.g. Monthly Salary Paid Weekly or Every 10 Days in Cash)',
+                    'Kifizetési ütemezés és mód (pl. havi bér hetente vagy 10 naponta készpénzben)'
+                  )}
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-stone-700">
-                      How Often Do They Get Paid?
+                      {tr('How Often Do They Get Paid?', 'Milyen gyakran kap fizetést?')}
                     </label>
                     <select
                       value={wPayoutFreq}
@@ -1587,28 +1725,25 @@ export function StaffPayrollManager({
                       className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
                     >
                       {(
-                        Object.entries(PAYOUT_FREQUENCY_LABELS) as [
-                          StaffPayoutFrequency,
-                          string,
-                        ][]
-                      ).map(([k, label]) => (
+                        ['monthly', 'every_10_days', 'biweekly', 'weekly', 'daily'] as StaffPayoutFrequency[]
+                      ).map((k) => (
                         <option key={k} value={k}>
-                          {label}
+                          {getPayoutFreqLabel(k)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-bold text-stone-700">
-                      Default Payout Method
+                      {tr('Default Payout Method', 'Alapértelmezett kifizetési mód')}
                     </label>
                     <select
                       value={wDefaultMethod}
                       onChange={(e) => setWDefaultMethod(e.target.value as StaffPaymentMethod)}
                       className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
                     >
-                      <option value="cash">Cash Hand-Off</option>
-                      <option value="bank_transfer">Bank Transfer</option>
+                      <option value="cash">{tr('Cash Hand-Off', 'Készpénzes kifizetés')}</option>
+                      <option value="bank_transfer">{tr('Bank Transfer', 'Banki átutalás')}</option>
                     </select>
                   </div>
                 </div>
@@ -1619,7 +1754,7 @@ export function StaffPayrollManager({
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5 space-y-3">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-stone-700">
-                      How Should Salary Be Counted?
+                      {tr('How Should Salary Be Counted?', 'Hogyan számolódjon a fizetés?')}
                     </label>
                     <select
                       value={wCalcMode}
@@ -1627,11 +1762,15 @@ export function StaffPayrollManager({
                       className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
                     >
                       <option value="fixed">
-                        Fixed {wPayType === 'monthly' ? 'Monthly Salary' : 'Per-Shift Rate'}{' '}
-                        (Independent of exact daily hours)
+                        {wPayType === 'monthly'
+                          ? tr('Fixed Monthly Salary (Independent of exact daily hours)', 'Fix havi bér (napi óraszámtól független)')
+                          : tr('Fixed Per-Shift Rate (Independent of exact daily hours)', 'Fix műszakdíj (napi óraszámtól független)')}
                       </option>
                       <option value="schedule_hours">
-                        Count Salary from Schedule &amp; Day Hours (Prorated by hours worked)
+                        {tr(
+                          'Count Salary from Schedule & Day Hours (Prorated by hours worked)',
+                          'Beosztás és napi órák alapján (ledolgozott órákkal arányosan)'
+                        )}
                       </option>
                     </select>
                   </div>
@@ -1640,7 +1779,7 @@ export function StaffPayrollManager({
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                          Standard Day Hours
+                          {tr('Standard Day Hours', 'Normál napi óraszám')}
                         </label>
                         <input
                           type="number"
@@ -1655,7 +1794,7 @@ export function StaffPayrollManager({
                       {wPayType === 'monthly' && (
                         <div>
                           <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                            Target Workdays / Month
+                            {tr('Target Workdays / Month', 'Cél munkanap / hó')}
                           </label>
                           <input
                             type="number"
@@ -1668,8 +1807,8 @@ export function StaffPayrollManager({
                         </div>
                       )}
                       <p className="col-span-2 text-[11px] font-semibold text-[#EA580C]">
-                        Effective hourly rate from schedule:{' '}
-                        {formatPrice(workerModalHourlyPreview, currency)}/hr
+                        {tr('Effective hourly rate from schedule:', 'Tényleges órabér a beosztásból:')}{' '}
+                        {formatPrice(workerModalHourlyPreview, currency)}{tr('/hr', '/óra')}
                       </p>
                     </div>
                   )}
@@ -1677,12 +1816,12 @@ export function StaffPayrollManager({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Notes</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Notes', 'Megjegyzés')}</label>
                 <input
                   type="text"
                   value={wNotes}
                   onChange={(e) => setWNotes(e.target.value)}
-                  placeholder="Preferred shifts, IBAN, contract details..."
+                  placeholder={tr('Preferred shifts, IBAN, contract details...', 'Preferált műszakok, bankszámlaszám, szerződés...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1694,7 +1833,7 @@ export function StaffPayrollManager({
                   onChange={(e) => setWIsActive(e.target.checked)}
                   className="h-4 w-4 rounded accent-[#EA580C]"
                 />
-                Active worker on current roster
+                {tr('Active worker on current roster', 'Aktív munkatárs a jelenlegi listán')}
               </label>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -1703,14 +1842,18 @@ export function StaffPayrollManager({
                   onClick={() => setWorkerModalOpen(false)}
                   className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
                 >
-                  {submitting ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Worker'}
+                  {submitting
+                    ? tr('Saving...', 'Mentés...')
+                    : editingMember
+                      ? tr('Save Changes', 'Módosítások mentése')
+                      : tr('Add Worker', 'Munkatárs hozzáadása')}
                 </button>
               </div>
             </form>
@@ -1725,7 +1868,7 @@ export function StaffPayrollManager({
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Log Hours, Extra Overtime &amp; Extra Money
+                  {tr('Log Hours, Extra Overtime & Extra Money', 'Munkaórák, túlóra és extra juttatás rögzítése')}
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
                   {shiftModalMember.full_name} ({shiftModalMember.role})
@@ -1743,7 +1886,7 @@ export function StaffPayrollManager({
             <form onSubmit={handleSaveShift} className="mt-4 space-y-3.5">
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="col-span-1">
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Date *</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Date *', 'Dátum *')}</label>
                   <input
                     type="date"
                     required
@@ -1754,7 +1897,7 @@ export function StaffPayrollManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Regular Hrs
+                    {tr('Regular Hrs', 'Normál órák')}
                   </label>
                   <input
                     type="number"
@@ -1768,7 +1911,7 @@ export function StaffPayrollManager({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Shifts</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Shifts', 'Műszakok')}</label>
                   <input
                     type="number"
                     min="0"
@@ -1785,7 +1928,7 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-2 gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-950">
-                    Extra Hours (OT)
+                    {tr('Extra Hours (OT)', 'Túlóra (ó)')}
                   </label>
                   <input
                     type="number"
@@ -1799,17 +1942,17 @@ export function StaffPayrollManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-950">
-                    OT Rate Multiplier
+                    {tr('OT Rate Multiplier', 'Túlóra szorzó')}
                   </label>
                   <select
                     value={sOtMultiplier}
                     onChange={(e) => setSOtMultiplier(e.target.value)}
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-[#EA580C]"
                   >
-                    <option value="1">1.0× Regular</option>
-                    <option value="1.25">1.25× Extra</option>
-                    <option value="1.5">1.5× Overtime</option>
-                    <option value="2">2.0× Double</option>
+                    <option value="1">{tr('1.0× Regular', '1.0× Normál')}</option>
+                    <option value="1.25">{tr('1.25× Extra', '1.25× Extra')}</option>
+                    <option value="1.5">{tr('1.5× Overtime', '1.5× Túlóra')}</option>
+                    <option value="2">{tr('2.0× Double', '2.0× Dupla')}</option>
                   </select>
                 </div>
               </div>
@@ -1817,7 +1960,7 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Extra Money ({currencySymbol})
+                    {tr('Extra Money', 'Extra juttatás')} ({currencySymbol})
                   </label>
                   <input
                     type="number"
@@ -1831,7 +1974,7 @@ export function StaffPayrollManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Tips Share ({currencySymbol})
+                    {tr('Tips Share', 'Borravaló részesedés')} ({currencySymbol})
                   </label>
                   <input
                     type="number"
@@ -1846,12 +1989,12 @@ export function StaffPayrollManager({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Notes</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Notes', 'Megjegyzés')}</label>
                 <input
                   type="text"
                   value={sNotes}
                   onChange={(e) => setSNotes(e.target.value)}
-                  placeholder="Busy Saturday catering, stayed 2h late..."
+                  placeholder={tr('Busy Saturday catering, stayed 2h late...', 'Pörgős szombat, +2 óra maradás...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -1862,14 +2005,14 @@ export function StaffPayrollManager({
                   onClick={() => setShiftModalMember(null)}
                   className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#18181B] px-5 py-2 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-50"
                 >
-                  {submitting ? 'Saving...' : 'Save Entry'}
+                  {submitting ? tr('Saving...', 'Mentés...') : tr('Save Entry', 'Bejegyzés mentése')}
                 </button>
               </div>
             </form>
@@ -1884,7 +2027,7 @@ export function StaffPayrollManager({
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Shift Schedule • {schedModalTarget.date}
+                  {tr('Shift Schedule', 'Műszakbeosztás')} • {schedModalTarget.date}
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
                   {schedModalTarget.member.full_name} ({schedModalTarget.member.role})
@@ -1904,7 +2047,7 @@ export function StaffPayrollManager({
               <div className="flex flex-wrap gap-1.5">
                 {SHIFT_PRESETS.map((p) => (
                   <button
-                    key={p.label}
+                    key={p.labelEn}
                     type="button"
                     onClick={() => {
                       setScStart(p.start);
@@ -1914,20 +2057,22 @@ export function StaffPayrollManager({
                     }}
                     className="rounded-lg border border-stone-200 bg-[#FAF8F5] px-2.5 py-1 text-[10px] font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C]"
                   >
-                    {p.label}
+                    {tr(p.labelEn, p.labelHu)}
                   </button>
                 ))}
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Shift Status</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {tr('Shift Status', 'Műszak állapota')}
+                </label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {(
                     [
-                      ['scheduled', 'Scheduled'],
-                      ['completed', 'Completed'],
-                      ['absent', 'Absent'],
-                      ['day_off', 'Day Off'],
+                      ['scheduled', tr('Scheduled', 'Beosztva')],
+                      ['completed', tr('Completed', 'Teljesítve')],
+                      ['absent', tr('Absent', 'Hiányzott')],
+                      ['day_off', tr('Day Off', 'Szabadnap')],
                     ] as [StaffScheduleStatus, string][]
                   ).map(([val, label]) => (
                     <button
@@ -1950,7 +2095,9 @@ export function StaffPayrollManager({
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-stone-600">Start</label>
+                      <label className="mb-1 block text-xs font-bold text-stone-600">
+                        {tr('Start', 'Kezdés')}
+                      </label>
                       <input
                         type="time"
                         required
@@ -1960,7 +2107,9 @@ export function StaffPayrollManager({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-stone-600">End</label>
+                      <label className="mb-1 block text-xs font-bold text-stone-600">
+                        {tr('End', 'Befejezés')}
+                      </label>
                       <input
                         type="time"
                         required
@@ -1971,7 +2120,7 @@ export function StaffPayrollManager({
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-stone-600">
-                        Break (min)
+                        {tr('Break (min)', 'Szünet (perc)')}
                       </label>
                       <input
                         type="number"
@@ -1985,16 +2134,16 @@ export function StaffPayrollManager({
                   </div>
 
                   <p className="rounded-xl bg-[#FAF8F5] px-3 py-2 text-xs font-bold text-[#18181B]">
-                    Countable Day Hours:{' '}
+                    {tr('Countable Day Hours:', 'Elszámolható napi órák:')}{' '}
                     <span className="text-[#EA580C]">
-                      {calcShiftHours(scStart, scEnd, Number(scBreak || 0))}h
+                      {calcShiftHours(scStart, scEnd, Number(scBreak || 0))}{tr('h', 'ó')}
                     </span>
                   </p>
 
                   <div className="grid grid-cols-3 gap-2 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
                     <div>
                       <label className="mb-1 block text-[11px] font-bold text-amber-950">
-                        Extra Hrs
+                        {tr('Extra Hrs', 'Túlóra')}
                       </label>
                       <input
                         type="number"
@@ -2008,7 +2157,7 @@ export function StaffPayrollManager({
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-bold text-amber-950">
-                        OT Mult.
+                        {tr('OT Mult.', 'Szorzó')}
                       </label>
                       <select
                         value={scOtMult}
@@ -2023,7 +2172,7 @@ export function StaffPayrollManager({
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-bold text-amber-950">
-                        Extra ({currencySymbol})
+                        {tr('Extra', 'Extra')} ({currencySymbol})
                       </label>
                       <input
                         type="number"
@@ -2040,14 +2189,14 @@ export function StaffPayrollManager({
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Station / Area
+                  {tr('Station / Area', 'Pult / Terület')}
                 </label>
                 <input
                   type="text"
                   list="visitloop-stations"
                   value={scStation}
                   onChange={(e) => setScStation(e.target.value)}
-                  placeholder="Main Dining, Kitchen, Barista..."
+                  placeholder={tr('Main Dining, Kitchen, Barista...', 'Főtér, Konyha, Barista...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C]"
                 />
                 <datalist id="visitloop-stations">
@@ -2058,12 +2207,14 @@ export function StaffPayrollManager({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Shift Notes</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {tr('Shift Notes', 'Műszak megjegyzés')}
+                </label>
                 <input
                   type="text"
                   value={scNotes}
                   onChange={(e) => setScNotes(e.target.value)}
-                  placeholder="Optional note..."
+                  placeholder={tr('Optional note...', 'Opcionális megjegyzés...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2078,7 +2229,7 @@ export function StaffPayrollManager({
                     className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Remove
+                    {tr('Remove', 'Eltávolítás')}
                   </button>
                 ) : (
                   <span />
@@ -2090,14 +2241,14 @@ export function StaffPayrollManager({
                     onClick={() => setSchedModalTarget(null)}
                     className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                   >
-                    Cancel
+                    {tr('Cancel', 'Mégse')}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
                     className="rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
                   >
-                    {submitting ? 'Saving...' : 'Save Shift'}
+                    {submitting ? tr('Saving...', 'Mentés...') : tr('Save Shift', 'Műszak mentése')}
                   </button>
                 </div>
               </div>
@@ -2113,17 +2264,15 @@ export function StaffPayrollManager({
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Record Payout / Advance ({selectedMonth})
+                  {tr('Record Payout / Advance', 'Kifizetés / Előleg rögzítése')} ({selectedMonth})
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
                   {payModalMember.full_name}
                 </h3>
                 <p className="text-[11px] font-semibold text-stone-500">
-                  Agreement:{' '}
-                  {PAYOUT_FREQUENCY_LABELS[payModalMember.payout_frequency ?? 'monthly']} •{' '}
-                  {(payModalMember.default_payment_method ?? 'cash') === 'cash'
-                    ? 'Cash'
-                    : 'Bank Transfer'}
+                  {tr('Agreement:', 'Megállapodás:')}{' '}
+                  {getPayoutFreqLabel(payModalMember.payout_frequency ?? 'monthly')} •{' '}
+                  {getPaymentMethodLabel(payModalMember.default_payment_method ?? 'cash')}
                 </p>
               </div>
               <button
@@ -2141,7 +2290,9 @@ export function StaffPayrollManager({
               return (
                 <div className="mt-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-stone-700">Remaining Balance Due:</span>
+                    <span className="font-bold text-stone-700">
+                      {tr('Remaining Balance Due:', 'Hátralévő fizetendő:')}
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
@@ -2150,7 +2301,7 @@ export function StaffPayrollManager({
                       }}
                       className="font-mono font-black text-[#EA580C] underline"
                     >
-                      {formatPrice(s.netBalanceDue, currency)} (Full Balance)
+                      {formatPrice(s.netBalanceDue, currency)} ({tr('Full Balance', 'Teljes egyenleg')})
                     </button>
                   </div>
 
@@ -2164,12 +2315,12 @@ export function StaffPayrollManager({
                             setPType('salary');
                             setPAmount(String(s.suggestedInstallment));
                             setPNotes(
-                              `${PAYOUT_SHORT_LABELS[payModalMember.payout_frequency ?? 'weekly']} installment`
+                              `${getPayoutShortLabel(payModalMember.payout_frequency ?? 'weekly')} ${tr('installment', 'részlet')}`
                             );
                           }}
                           className="rounded-lg bg-[#EA580C] px-2.5 py-1 text-[10px] font-black text-white"
                         >
-                          Fill {PAYOUT_SHORT_LABELS[payModalMember.payout_frequency ?? 'weekly']}:{' '}
+                          {tr('Fill', 'Kitöltés')} {getPayoutShortLabel(payModalMember.payout_frequency ?? 'weekly')}:{' '}
                           {formatPrice(s.suggestedInstallment, currency)}
                         </button>
                       )}
@@ -2180,22 +2331,22 @@ export function StaffPayrollManager({
                           onClick={() => {
                             setPType('salary');
                             setPAmount(String(Math.round((s.grossEarned / 4) * 100) / 100));
-                            setPNotes('Weekly cash installment');
+                            setPNotes(tr('Weekly cash installment', 'Heti készpénzes részlet'));
                           }}
                           className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10px] font-bold text-stone-700 hover:border-[#EA580C]"
                         >
-                          1/4 Weekly ({formatPrice(s.grossEarned / 4, currency)})
+                          {tr('1/4 Weekly', '1/4 Heti')} ({formatPrice(s.grossEarned / 4, currency)})
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             setPType('salary');
                             setPAmount(String(Math.round((s.grossEarned / 3) * 100) / 100));
-                            setPNotes('10-day cash installment');
+                            setPNotes(tr('10-day cash installment', '10 napos készpénzes részlet'));
                           }}
                           className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10px] font-bold text-stone-700 hover:border-[#EA580C]"
                         >
-                          1/3 Every 10d ({formatPrice(s.grossEarned / 3, currency)})
+                          {tr('1/3 Every 10d', '1/3 10 naponta')} ({formatPrice(s.grossEarned / 3, currency)})
                         </button>
                       </>
                     )}
@@ -2208,27 +2359,27 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Payment Type
+                    {tr('Payment Type', 'Kifizetés típusa')}
                   </label>
                   <select
                     value={pType}
                     onChange={(e) => setPType(e.target.value as StaffPaymentType)}
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#EA580C]"
                   >
-                    <option value="salary">Salary Payout / Installment</option>
-                    <option value="advance">Cash Advance</option>
-                    <option value="bonus">Extra Bonus</option>
+                    <option value="salary">{tr('Salary Payout / Installment', 'Bérkifizetés / Részlet')}</option>
+                    <option value="advance">{tr('Cash Advance', 'Készpénzes előleg')}</option>
+                    <option value="bonus">{tr('Extra Bonus', 'Extra bónusz')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Method</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Method', 'Mód')}</label>
                   <select
                     value={pMethod}
                     onChange={(e) => setPMethod(e.target.value as StaffPaymentMethod)}
                     className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#EA580C]"
                   >
-                    <option value="cash">Cash</option>
-                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cash">{tr('Cash', 'Készpénz')}</option>
+                    <option value="bank_transfer">{tr('Bank Transfer', 'Banki átutalás')}</option>
                   </select>
                 </div>
               </div>
@@ -2236,7 +2387,7 @@ export function StaffPayrollManager({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Amount ({currencySymbol}) *
+                    {tr('Amount', 'Összeg')} ({currencySymbol}) *
                   </label>
                   <input
                     type="number"
@@ -2251,7 +2402,7 @@ export function StaffPayrollManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Payment Date *
+                    {tr('Payment Date *', 'Kifizetés dátuma *')}
                   </label>
                   <input
                     type="date"
@@ -2264,12 +2415,12 @@ export function StaffPayrollManager({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Notes</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Notes', 'Megjegyzés')}</label>
                 <input
                   type="text"
                   value={pNotes}
                   onChange={(e) => setPNotes(e.target.value)}
-                  placeholder="Week 1 cash envelope, 10-day cycle..."
+                  placeholder={tr('Week 1 cash envelope, 10-day cycle...', '1. heti boríték, 10 napos ciklus...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -2280,14 +2431,14 @@ export function StaffPayrollManager({
                   onClick={() => setPayModalMember(null)}
                   className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
                 >
-                  {submitting ? 'Recording...' : 'Record Payment'}
+                  {submitting ? tr('Recording...', 'Rögzítés...') : tr('Record Payment', 'Kifizetés rögzítése')}
                 </button>
               </div>
             </form>
@@ -2302,16 +2453,16 @@ export function StaffPayrollManager({
             <div className="flex items-center justify-between border-b border-stone-200 bg-white px-5 py-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Worker Statement • {selectedMonth}
+                  {tr('Worker Statement', 'Munkatársi kimutatás')} • {selectedMonth}
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
                   {historyMember.full_name} ({historyMember.role})
                 </h3>
                 <p className="text-[11px] font-semibold text-stone-500">
-                  {PAYOUT_FREQUENCY_LABELS[historyMember.payout_frequency ?? 'monthly']} •{' '}
+                  {getPayoutFreqLabel(historyMember.payout_frequency ?? 'monthly')} •{' '}
                   {(historyMember.salary_calc_mode ?? 'fixed') === 'schedule_hours'
-                    ? 'Hour-based salary'
-                    : 'Fixed base rate'}
+                    ? tr('Hour-based salary', 'Óraalapú bér')
+                    : tr('Fixed base rate', 'Fix alapbér')}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -2321,7 +2472,7 @@ export function StaffPayrollManager({
                   className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
-                  Edit
+                  {tr('Edit', 'Szerkesztés')}
                 </button>
                 <button
                   type="button"
@@ -2341,26 +2492,26 @@ export function StaffPayrollManager({
                   <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-stone-200 bg-white p-4 text-xs">
                     <div>
                       <span className="text-stone-500">
-                        Base Earned ({s.regularHours.toFixed(1)}h)
+                        {tr('Base Earned', 'Alapbér')} ({s.regularHours.toFixed(1)}{tr('h', 'ó')})
                       </span>
                       <p className="font-mono text-sm font-black text-[#18181B]">
                         {formatPrice(s.baseEarned, currency)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-stone-500">OT, Extra &amp; Tips</span>
+                      <span className="text-stone-500">{tr('OT, Extra & Tips', 'Túlóra, extra és borravaló')}</span>
                       <p className="font-mono text-sm font-black text-emerald-700">
                         +{formatPrice(s.extraPayTotal, currency)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-stone-500">Advances &amp; Paid</span>
+                      <span className="text-stone-500">{tr('Advances & Paid', 'Előlegek és kifizetve')}</span>
                       <p className="font-mono text-sm font-black text-amber-800">
                         -{formatPrice(s.totalPaid, currency)}
                       </p>
                     </div>
                     <div>
-                      <span className="font-bold text-[#EA580C]">Net Balance Due</span>
+                      <span className="font-bold text-[#EA580C]">{tr('Net Balance Due', 'Fizetendő egyenleg')}</span>
                       <p className="font-mono text-base font-black text-[#EA580C]">
                         {formatPrice(s.netBalanceDue, currency)}
                       </p>
@@ -2374,20 +2525,22 @@ export function StaffPayrollManager({
                 <div className="flex items-center justify-between">
                   <h4 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#18181B]">
                     <Clock className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Shifts &amp; Extra Hours ({historyLogs.length})
+                    {tr('Shifts & Extra Hours', 'Műszakok és túlórák')} ({historyLogs.length})
                   </h4>
                   <button
                     type="button"
                     onClick={() => openShiftModal(historyMember, 'shift')}
                     className="text-xs font-bold text-[#EA580C] hover:underline"
                   >
-                    + Log Shift / Extra
+                    {tr('+ Log Shift / Extra', '+ Műszak / Túlóra')}
                   </button>
                 </div>
                 {historyLogs.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-stone-200 bg-white p-4 text-xs text-stone-500">
-                    No manual shift overrides logged for {selectedMonth}. (Active weekly schedule
-                    hours are automatically counted.)
+                    {tr(
+                      `No manual shift overrides logged for ${selectedMonth}. (Active weekly schedule hours are automatically counted.)`,
+                      `Nincs manuális műszakmódosítás rögzítve erre a hónapra: ${selectedMonth}. (Az aktív heti beosztás órái automatikusan beleszámítanak.)`
+                    )}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -2398,16 +2551,16 @@ export function StaffPayrollManager({
                       >
                         <div>
                           <p className="font-bold text-[#18181B]">
-                            {log.work_date} • {log.hours_worked}h
+                            {log.work_date} • {log.hours_worked}{tr('h', 'ó')}
                             {(log.extra_hours ?? 0) > 0
-                              ? ` + ${log.extra_hours}h OT (${log.overtime_multiplier ?? 1.5}×)`
+                              ? ` + ${log.extra_hours}${tr('h OT', 'ó túlóra')} (${log.overtime_multiplier ?? 1.5}×)`
                               : ''}
                           </p>
                           <p className="text-[11px] text-stone-500">
                             {(log.extra_money ?? 0) > 0
-                              ? `Extra: ${formatPrice(log.extra_money ?? 0, currency)} • `
+                              ? `${tr('Extra:', 'Extra:')} ${formatPrice(log.extra_money ?? 0, currency)} • `
                               : ''}
-                            Tips: {formatPrice(log.tips_or_bonus, currency)}
+                            {tr('Tips:', 'Borravaló:')} {formatPrice(log.tips_or_bonus, currency)}
                             {log.notes ? ` • ${log.notes}` : ''}
                           </p>
                         </div>
@@ -2415,7 +2568,7 @@ export function StaffPayrollManager({
                           type="button"
                           onClick={() => void handleDeleteEntry('work_log', log.id)}
                           className="rounded-lg p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600"
-                          title="Delete entry"
+                          title={tr('Delete entry', 'Bejegyzés törlése')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -2430,19 +2583,22 @@ export function StaffPayrollManager({
                 <div className="flex items-center justify-between">
                   <h4 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#18181B]">
                     <UserCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Advances &amp; Salary Payouts ({historyPayments.length})
+                    {tr('Advances & Salary Payouts', 'Előlegek és bérkifizetések')} ({historyPayments.length})
                   </h4>
                   <button
                     type="button"
                     onClick={() => openPaymentModal(historyMember, 'salary')}
                     className="text-xs font-bold text-[#EA580C] hover:underline"
                   >
-                    + Add Payout
+                    {tr('+ Add Payout', '+ Kifizetés hozzáadása')}
                   </button>
                 </div>
                 {historyPayments.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-stone-200 bg-white p-4 text-xs text-stone-500">
-                    No advances or salary payments recorded for {selectedMonth}.
+                    {tr(
+                      `No advances or salary payments recorded for ${selectedMonth}.`,
+                      `Nincs rögzített előleg vagy bérkifizetés erre a hónapra: ${selectedMonth}.`
+                    )}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -2457,10 +2613,10 @@ export function StaffPayrollManager({
                               {formatPrice(pay.amount, currency)}
                             </span>
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
-                              {pay.payment_type}
+                              {getPaymentTypeLabel(pay.payment_type)}
                             </span>
                             <span className="text-[10px] uppercase text-stone-500">
-                              {pay.payment_method.replace('_', ' ')}
+                              {getPaymentMethodLabel(pay.payment_method)}
                             </span>
                           </div>
                           <p className="text-[11px] text-stone-500">
@@ -2472,7 +2628,7 @@ export function StaffPayrollManager({
                           type="button"
                           onClick={() => void handleDeleteEntry('payment', pay.id)}
                           className="rounded-lg p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600"
-                          title="Delete payment entry"
+                          title={tr('Delete payment entry', 'Kifizetés törlése')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -2490,14 +2646,14 @@ export function StaffPayrollManager({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete Worker
+                {tr('Delete Worker', 'Munkatárs törlése')}
               </button>
               <button
                 type="button"
                 onClick={() => setHistoryMember(null)}
                 className="rounded-xl bg-[#18181B] px-4 py-2 text-xs font-bold text-white"
               >
-                Close Drawer
+                {tr('Close Drawer', 'Panel bezárása')}
               </button>
             </div>
           </div>

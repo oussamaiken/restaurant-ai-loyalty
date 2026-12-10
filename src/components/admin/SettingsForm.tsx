@@ -7,6 +7,7 @@ import { normalizeSocialUrl } from '@/lib/social';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { BrushBadge } from '@/components/BrushBadge';
 import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
+import { useLanguage } from '@/lib/i18n';
 import {
   getIndustryPreset,
   normalizeBusinessCategory,
@@ -45,10 +46,11 @@ export function SettingsForm({
   mode,
   restaurant,
   defaultOwnerEmail,
-  planBadgeText = '1 / 1 Restaurant Active',
+  planBadgeText,
   onSaved,
   onPresetApplied,
 }: SettingsFormProps) {
+  const { tr, lang } = useLanguage();
   const [businessCategory, setBusinessCategory] = useState<BusinessCategory>(() =>
     normalizeBusinessCategory(restaurant?.business_category)
   );
@@ -113,7 +115,7 @@ export function SettingsForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to upload image');
+        setError(data.error || tr('Failed to upload image', 'Nem sikerült feltölteni a képet'));
         return;
       }
 
@@ -125,7 +127,9 @@ export function SettingsForm({
       setSavedNotice(true);
       onSaved(data.restaurant);
     } catch {
-      setError('Network error while uploading image');
+      setError(
+        tr('Network error while uploading image', 'Hálózati hiba a kép feltöltése közben')
+      );
     } finally {
       if (kind === 'cover') setUploadingCover(false);
       else setUploadingLogo(false);
@@ -147,7 +151,7 @@ export function SettingsForm({
       const res = await fetch(`/api/admin/logo?kind=${kind}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to remove image');
+        setError(data.error || tr('Failed to remove image', 'Nem sikerült eltávolítani a képet'));
         return;
       }
       if (kind === 'cover') setCoverImageUrl('');
@@ -155,7 +159,9 @@ export function SettingsForm({
       setSavedNotice(true);
       onSaved(data.restaurant);
     } catch {
-      setError('Network error while removing image');
+      setError(
+        tr('Network error while removing image', 'Hálózati hiba a kép eltávolítása közben')
+      );
     } finally {
       if (kind === 'cover') setUploadingCover(false);
       else setUploadingLogo(false);
@@ -192,7 +198,10 @@ export function SettingsForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not apply store type preset');
+        setError(
+          data.error ||
+            tr('Could not apply store type preset', 'Nem sikerült alkalmazni az üzlettípus sablont')
+        );
         return;
       }
 
@@ -200,7 +209,10 @@ export function SettingsForm({
         setWelcomeOfferText(data.restaurant.welcome_offer_text);
       }
       setPresetNotice(
-        `Loaded recommended Wheel Offers, QR Labels & AI Concierge prompts for ${data.presetLabel}!`
+        tr(
+          `Loaded recommended Wheel Offers, QR Labels & AI Concierge prompts for ${data.presetLabel}!`,
+          `Az ajánlott nyereménykerék-ajánlatok, QR-címkék és AI-pincér beállítások betöltve (${data.presetLabel})!`
+        )
       );
       onSaved(data.restaurant);
       onPresetApplied?.({
@@ -209,7 +221,12 @@ export function SettingsForm({
         menuItems: data.menuItems ?? [],
       });
     } catch {
-      setError('Network error while loading industry presets');
+      setError(
+        tr(
+          'Network error while loading industry presets',
+          'Hálózati hiba az iparági sablonok betöltésekor'
+        )
+      );
     } finally {
       setApplyingPreset(false);
     }
@@ -250,17 +267,35 @@ export function SettingsForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not save settings');
+        setError(
+          data.error || tr('Could not save settings', 'Nem sikerült menteni a beállításokat')
+        );
         return;
       }
       setSavedNotice(true);
       onSaved(data.restaurant);
     } catch {
-      setError('Network error while saving settings');
+      setError(
+        tr('Network error while saving settings', 'Hálózati hiba a beállítások mentésekor')
+      );
     } finally {
       setSaving(false);
     }
   }
+
+  const activePreset = getIndustryPreset(businessCategory);
+  const presetLabelDisplay =
+    lang === 'hu'
+      ? activePreset.id === 'cafe'
+        ? 'Kávézó és Pékség'
+        : 'Étterem és Bisztró'
+      : activePreset.label;
+  const presetQrLocationDisplay =
+    lang === 'hu'
+      ? activePreset.id === 'cafe'
+        ? 'Asztal és Pult QR'
+        : 'Asztali QR'
+      : activePreset.qrLocationLabel;
 
   return (
     <form
@@ -270,10 +305,15 @@ export function SettingsForm({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-black uppercase tracking-tight text-[#18181B]">
-            {mode === 'create' ? 'Set Up Your Business' : 'Business & Automation Settings'}
+            {mode === 'create'
+              ? tr('Set Up Your Business', 'Üzlet beállítása')
+              : tr('Business & Automation Settings', 'Üzleti és automatizálási beállítások')}
           </h2>
           <p className="text-xs text-stone-500">
-            Configure branding, Google Review funnel, Staff PIN, and messaging sender details.
+            {tr(
+              'Configure branding, Google Review funnel, Staff PIN, and messaging sender details.',
+              'Állítsd be az arculatot, a Google-értékelés folyamatot, a személyzeti PIN-kódot és az üzenetküldő adatokat.'
+            )}
           </p>
         </div>
         {mode === 'edit' && (
@@ -284,11 +324,11 @@ export function SettingsForm({
               className="px-5 py-1.5"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-amber-300 whitespace-nowrap"
             >
-              Active: {getIndustryPreset(businessCategory).label}
+              {tr('Active:', 'Aktív:')} {presetLabelDisplay}
             </BrushBadge>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {planBadgeText}
+              {planBadgeText ?? tr('1 / 1 Restaurant Active', '1 / 1 aktív üzlet')}
             </span>
           </div>
         )}
@@ -302,7 +342,7 @@ export function SettingsForm({
       {savedNotice && (
         <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
           <CheckCircle2 className="h-4 w-4" />
-          Settings saved successfully!
+          {tr('Settings saved successfully!', 'Beállítások sikeresen mentve!')}
         </div>
       )}
       {presetNotice && (
@@ -317,10 +357,13 @@ export function SettingsForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-[#18181B]">
-              Store Type &amp; AI Concierge Preset
+              {tr('Store Type & AI Concierge Preset', 'Üzlettípus és AI-asszisztens sablon')}
             </p>
             <p className="text-[11px] text-stone-500">
-              Switch categories or load tailored Wheel Offers, QR labels &amp; AI prompts anytime.
+              {tr(
+                'Switch categories or load tailored Wheel Offers, QR labels & AI prompts anytime.',
+                'Bármikor válthatsz kategóriát, vagy betöltheted a testreszabott keréknyereményeket, QR-címkéket és AI-utasításokat.'
+              )}
             </p>
           </div>
           <BrushBadge
@@ -329,7 +372,7 @@ export function SettingsForm({
             className="px-4 py-1"
             contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
           >
-            {getIndustryPreset(businessCategory).qrLocationLabel}
+            {presetQrLocationDisplay}
           </BrushBadge>
         </div>
 
@@ -359,11 +402,17 @@ export function SettingsForm({
                 ) : (
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                 )}
-                Load Recommended Offers &amp; AI Prompts for My Store Type
+                {tr(
+                  'Load Recommended Offers & AI Prompts for My Store Type',
+                  'Ajánlott ajánlatok és AI-utasítások betöltése az üzlettípusomhoz'
+                )}
               </BrushBadge>
             </button>
             <span className="text-[11px] text-stone-500">
-              Updates Wheel prizes, welcome offer &amp; AI prompt focus
+              {tr(
+                'Updates Wheel prizes, welcome offer & AI prompt focus',
+                'Frissíti a keréknyereményeket, az üdvözlő ajánlatot és az AI fókuszát'
+              )}
             </span>
           </div>
         )}
@@ -372,7 +421,7 @@ export function SettingsForm({
       {/* Restaurant Profile Image / Logo */}
       <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 flex flex-wrap items-center gap-4">
         <RestaurantAvatar
-          name={name || 'Restaurant'}
+          name={name || tr('Restaurant', 'Étterem')}
           logoUrl={logoUrl}
           primaryColor={brandPrimaryColor}
           sizeClass="h-16 w-16"
@@ -381,9 +430,14 @@ export function SettingsForm({
         />
         <div className="flex-1 min-w-[220px] space-y-2">
           <div>
-            <p className="text-xs font-bold text-stone-800">Business Profile Image / Logo</p>
+            <p className="text-xs font-bold text-stone-800">
+              {tr('Business Profile Image / Logo', 'Üzlet profilképe / Logó')}
+            </p>
             <p className="text-[11px] text-stone-500">
-              Shown on your counter, chair, or table QR hub, welcome offer, digital VIP pass, and admin header (PNG/JPG/WebP, max 2 MB).
+              {tr(
+                'Shown on your counter, chair, or table QR hub, welcome offer, digital VIP pass, and admin header (PNG/JPG/WebP, max 2 MB).',
+                'Megjelenik a pult-, vagy asztali QR-oldalon, az üdvözlő ajánlatnál, a digitális VIP kártyán és az admin fejlécben (PNG/JPG/WebP, max. 2 MB).'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -394,8 +448,8 @@ export function SettingsForm({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                {uploadingLogo ? 'Uploading...' : 'Upload Image'}
-                  <input
+                {uploadingLogo ? tr('Uploading...', 'Feltöltés...') : tr('Upload Image', 'Kép feltöltése')}
+                <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
                   disabled={uploadingLogo}
@@ -412,14 +466,17 @@ export function SettingsForm({
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Remove
+                {tr('Remove', 'Eltávolítás')}
               </button>
             )}
             <input
               type="url"
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
-              placeholder="Or paste image URL (https://...)"
+              placeholder={tr(
+                'Or paste image URL (https://...)',
+                'Vagy illeszd be a kép URL-jét (https://...)'
+              )}
               className="flex-1 min-w-[180px] rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
             />
           </div>
@@ -431,10 +488,16 @@ export function SettingsForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-bold text-stone-800">
-              Restaurant Cover Banner (Wolt-style Hero Header)
+              {tr(
+                'Restaurant Cover Banner (Wolt-style Hero Header)',
+                'Éttermi borítókép (Wolt-stílusú fejléc)'
+              )}
             </p>
             <p className="text-[11px] text-stone-500">
-              Wide banner photo displayed behind your circular logo at the top of your guest menu (PNG/JPG/WebP, max 4 MB).
+              {tr(
+                'Wide banner photo displayed behind your circular logo at the top of your guest menu (PNG/JPG/WebP, max 4 MB).',
+                'Széles borítókép, amely a kör alakú logó mögött jelenik meg a vendégétlap tetején (PNG/JPG/WebP, max. 4 MB).'
+              )}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -445,7 +508,9 @@ export function SettingsForm({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                {uploadingCover ? 'Uploading...' : 'Upload Cover'}
+                {uploadingCover
+                  ? tr('Uploading...', 'Feltöltés...')
+                  : tr('Upload Cover', 'Borító feltöltése')}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif"
@@ -463,7 +528,7 @@ export function SettingsForm({
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Remove
+                {tr('Remove', 'Eltávolítás')}
               </button>
             )}
           </div>
@@ -474,12 +539,18 @@ export function SettingsForm({
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={coverImageUrl}
-              alt={`${name || 'Restaurant'} cover banner`}
+              alt={tr(
+                `${name || 'Restaurant'} cover banner`,
+                `${name || 'Étterem'} borítókép`
+              )}
               className="h-full w-full object-cover"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-xs font-semibold text-white/85">
-              Default warm hospitality gradient banner (upload an appetizing photo above)
+              {tr(
+                'Default warm hospitality gradient banner (upload an appetizing photo above)',
+                'Alapértelmezett meleg színátmenetes borító (tölts fel egy étvágygerjesztő fotót fent)'
+              )}
             </div>
           )}
         </div>
@@ -488,7 +559,10 @@ export function SettingsForm({
           type="url"
           value={coverImageUrl}
           onChange={(e) => setCoverImageUrl(e.target.value)}
-          placeholder="Or paste cover photo URL (https://...)"
+          placeholder={tr(
+            'Or paste cover photo URL (https://...)',
+            'Vagy illeszd be a borítókép URL-jét (https://...)'
+          )}
           className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
         />
       </div>
@@ -496,21 +570,21 @@ export function SettingsForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Restaurant Name
+            {tr('Restaurant Name', 'Étterem / Üzlet neve')}
           </label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => handleNameChange(e.target.value)}
-            placeholder="Saffron & Oak Bistro"
+            placeholder={tr('Saffron & Oak Bistro', 'Sáfrány és Tölgy Bisztró')}
             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            URL Slug (used in /r/[slug])
+            {tr('URL Slug (used in /r/[slug])', 'URL azonosító (a /r/[slug] címben)')}
           </label>
           <input
             type="text"
@@ -525,7 +599,7 @@ export function SettingsForm({
 
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Welcome Offer Headline
+            {tr('Welcome Offer Headline', 'Üdvözlő ajánlat címsora')}
           </label>
           <input
             type="text"
@@ -538,7 +612,7 @@ export function SettingsForm({
 
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Google Business Profile Review URL
+            {tr('Google Business Profile Review URL', 'Google Cégprofil értékelési URL')}
           </label>
           <input
             type="url"
@@ -552,10 +626,16 @@ export function SettingsForm({
         <div className="sm:col-span-2 rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700">
-              Social Media Contacts (Shown on Customer Menu &amp; Digital Pass)
+              {tr(
+                'Social Media Contacts (Shown on Customer Menu & Digital Pass)',
+                'Közösségi média linkek (megjelennek a vendégétlapon és a digitális kártyán)'
+              )}
             </h3>
             <p className="text-[11px] text-stone-500">
-              Enter a full profile URL or just your @username.
+              {tr(
+                'Enter a full profile URL or just your @username.',
+                'Add meg a teljes profil URL-t vagy csak a @felhasználónevedet.'
+              )}
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -565,7 +645,7 @@ export function SettingsForm({
                 type="text"
                 value={instagramUrl}
                 onChange={(e) => setInstagramUrl(e.target.value)}
-                placeholder="@yourrestaurant or URL"
+                placeholder={tr('@yourrestaurant or URL', '@ettermed vagy URL')}
                 className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
               />
             </div>
@@ -575,7 +655,7 @@ export function SettingsForm({
                 type="text"
                 value={facebookUrl}
                 onChange={(e) => setFacebookUrl(e.target.value)}
-                placeholder="facebook.com/yourpage"
+                placeholder={tr('facebook.com/yourpage', 'facebook.com/oldalad')}
                 className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
               />
             </div>
@@ -585,7 +665,7 @@ export function SettingsForm({
                 type="text"
                 value={tiktokUrl}
                 onChange={(e) => setTiktokUrl(e.target.value)}
-                placeholder="@yourrestaurant or URL"
+                placeholder={tr('@yourrestaurant or URL', '@ettermed vagy URL')}
                 className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
               />
             </div>
@@ -594,7 +674,7 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Staff Portal 4-Digit PIN
+            {tr('Staff Portal 4-Digit PIN', 'Személyzeti portál 4 jegyű PIN-kódja')}
           </label>
           <input
             type="text"
@@ -610,7 +690,10 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Restaurant Timezone (for 10 AM Cron Jobs)
+            {tr(
+              'Restaurant Timezone (for 10 AM Cron Jobs)',
+              'Étterem időzónája (10:00 órás automatizmusokhoz)'
+            )}
           </label>
           <select
             value={timezone}
@@ -627,7 +710,7 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Menu Currency
+            {tr('Menu Currency', 'Étlap pénzneme')}
           </label>
           <select
             value={currency}
@@ -644,7 +727,10 @@ export function SettingsForm({
 
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Default Guest Language (QR Menu, Bookings &amp; Digital Pass)
+            {tr(
+              'Default Guest Language (QR Menu, Bookings & Digital Pass)',
+              'Alapértelmezett vendégnyelv (QR-étlap, foglalás és digitális kártya)'
+            )}
           </label>
           <select
             value={defaultLanguage}
@@ -658,7 +744,7 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Brand Primary Color
+            {tr('Brand Primary Color', 'Elsődleges márkaszín')}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -678,7 +764,7 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Brand Accent Color
+            {tr('Brand Accent Color', 'Kiegészítő márkaszín')}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -698,33 +784,42 @@ export function SettingsForm({
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Owner Alert Email (1–3 Star Private Feedback)
+            {tr(
+              'Owner Alert Email (1–3 Star Private Feedback)',
+              'Tulajdonosi értesítő e-mail (1–3 csillagos privát visszajelzéshez)'
+            )}
           </label>
           <input
             type="email"
             value={ownerEmail}
             onChange={(e) => setOwnerEmail(e.target.value)}
-            placeholder="manager@restaurant.com"
+            placeholder={tr('manager@restaurant.com', 'vezeto@etterem.hu')}
             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Resend Sender Display Name (optional)
+            {tr(
+              'Resend Sender Display Name (optional)',
+              'Resend feladó megjelenített neve (opcionális)'
+            )}
           </label>
           <input
             type="text"
             value={senderName}
             onChange={(e) => setSenderName(e.target.value)}
-            placeholder="Saffron & Oak VIP"
+            placeholder={tr('Saffron & Oak VIP', 'Sáfrány és Tölgy VIP')}
             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm"
           />
         </div>
 
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold text-stone-700 mb-1">
-            Custom Twilio SMS Sender Number (optional E.164 override)
+            {tr(
+              'Custom Twilio SMS Sender Number (optional E.164 override)',
+              'Egyedi Twilio SMS küldőszám (opcionális E.164 felülírás)'
+            )}
           </label>
           <input
             type="text"
@@ -748,7 +843,9 @@ export function SettingsForm({
           contentClassName="gap-2 text-xs sm:text-sm font-black uppercase tracking-wider text-white whitespace-nowrap"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          {mode === 'create' ? 'Create Business & Launch' : 'Save Business Settings'}
+          {mode === 'create'
+            ? tr('Create Business & Launch', 'Üzlet létrehozása és indítás')
+            : tr('Save Business Settings', 'Üzleti beállítások mentése')}
         </BrushBadge>
       </button>
     </form>

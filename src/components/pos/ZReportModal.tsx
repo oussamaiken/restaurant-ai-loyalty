@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import type { DailyZReport } from '@/types/database';
 
 interface LiveDrawerSummary {
@@ -43,6 +44,7 @@ export function ZReportModal({
   onClose,
   onSaved,
 }: ZReportModalProps) {
+  const { tr, lang } = useLanguage();
   const currency = restaurant.currency || 'USD';
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -62,7 +64,7 @@ export function ZReportModal({
   });
   const [recentReports, setRecentReports] = useState<DailyZReport[]>([]);
 
-  const [closedBy, setClosedBy] = useState('Cashier');
+  const [closedBy, setClosedBy] = useState(() => tr('Cashier', 'Pénztáros'));
   const [openingFloat, setOpeningFloat] = useState('0');
   const [countedCash, setCountedCash] = useState('');
   const [notes, setNotes] = useState('');
@@ -86,7 +88,10 @@ export function ZReportModal({
           error?: string;
         };
         if (!res.ok) {
-          setErrorMsg(json.error || 'Could not load cash drawer summary');
+          setErrorMsg(
+            json.error ||
+              tr('Could not load cash drawer summary', 'Nem sikerült betölteni a kasszaösszesítőt')
+          );
           return;
         }
         setTablesAvailable(json.zReportTablesAvailable ?? true);
@@ -98,12 +103,17 @@ export function ZReportModal({
         }
         setRecentReports(json.recentReports ?? []);
       } catch {
-        setErrorMsg('Network error loading Z-Report drawer totals');
+        setErrorMsg(
+          tr(
+            'Network error loading Z-Report drawer totals',
+            'Hálózati hiba a Z-jelentés kasszaadatainak betöltésekor'
+          )
+        );
       } finally {
         setLoading(false);
       }
     },
-    [restaurant.slug]
+    [restaurant.slug, tr]
   );
 
   useEffect(() => {
@@ -133,7 +143,7 @@ export function ZReportModal({
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
           report_date: reportDate,
-          closed_by: closedBy.trim() || 'Cashier',
+          closed_by: closedBy.trim() || tr('Cashier', 'Pénztáros'),
           opening_float: numericOpening,
           counted_cash: numericCounted,
           notes,
@@ -144,14 +154,16 @@ export function ZReportModal({
         error?: string;
       };
       if (!res.ok || !json.report) {
-        setErrorMsg(json.error || 'Could not save Z-Report');
+        setErrorMsg(json.error || tr('Could not save Z-Report', 'Nem sikerült menteni a Z-jelentést'));
         return;
       }
       setSavedReport(json.report);
       onSaved?.(json.report);
       await loadDrawer(reportDate);
     } catch {
-      setErrorMsg('Network error closing day Z-Report');
+      setErrorMsg(
+        tr('Network error closing day Z-Report', 'Hálózati hiba a napi Z-jelentés lezárásakor')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -168,10 +180,10 @@ export function ZReportModal({
         <div className="flex items-center justify-between border-b border-stone-100 pb-3 print:hidden">
           <div>
             <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-              End-of-Day Cash Drawer Closing
+              {tr('End-of-Day Cash Drawer Closing', 'Napi pénztárzárás')}
             </p>
             <h3 className="text-lg font-black text-[#18181B]">
-              Daily Z-Report • {restaurant.name}
+              {tr('Daily Z-Report', 'Napi Z-jelentés')} • {restaurant.name}
             </h3>
           </div>
           <div className="flex items-center gap-2">
@@ -199,29 +211,35 @@ export function ZReportModal({
         <div className="hidden font-mono text-xs text-black print:block">
           <div className="border-b border-dashed border-black pb-2 text-center">
             <p className="text-sm font-bold uppercase">{restaurant.name}</p>
-            <p className="font-bold">*** END-OF-DAY Z-REPORT ***</p>
-            <p>Date: {savedReport?.report_date ?? reportDate}</p>
-            <p>Closed By: {savedReport?.closed_by ?? closedBy}</p>
+            <p className="font-bold">
+              {tr('*** END-OF-DAY Z-REPORT ***', '*** NAPI ZÁRÁS (Z-JELENTÉS) ***')}
+            </p>
+            <p>
+              {tr('Date:', 'Dátum:')} {savedReport?.report_date ?? reportDate}
+            </p>
+            <p>
+              {tr('Closed By:', 'Lezárta:')} {savedReport?.closed_by ?? closedBy}
+            </p>
           </div>
           <div className="space-y-1 border-b border-dashed border-black py-2">
             <div className="flex justify-between">
-              <span>Orders Paid:</span>
+              <span>{tr('Orders Paid:', 'Fizetett rendelések:')}</span>
               <span>{savedReport?.total_orders_count ?? liveSummary.totalOrdersCount}</span>
             </div>
             <div className="flex justify-between">
-              <span>Gross Sales:</span>
+              <span>{tr('Gross Sales:', 'Bruttó forgalom:')}</span>
               <span>
                 {formatPrice(savedReport?.total_gross_sales ?? liveSummary.totalGrossSales, currency)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Card Sales:</span>
+              <span>{tr('Card Sales:', 'Bankkártyás forgalom:')}</span>
               <span>
                 {formatPrice(savedReport?.card_sales_total ?? liveSummary.cardSalesTotal, currency)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Split Sales:</span>
+              <span>{tr('Split Sales:', 'Megosztott fizetés:')}</span>
               <span>
                 {formatPrice(savedReport?.split_sales_total ?? liveSummary.splitSalesTotal, currency)}
               </span>
@@ -229,11 +247,11 @@ export function ZReportModal({
           </div>
           <div className="space-y-1 border-b border-dashed border-black py-2">
             <div className="flex justify-between">
-              <span>Opening Float:</span>
+              <span>{tr('Opening Float:', 'Nyitó váltópénz:')}</span>
               <span>{formatPrice(savedReport?.opening_float ?? numericOpening, currency)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Expected Cash:</span>
+              <span>{tr('Expected Cash:', 'Elvárt készpénz:')}</span>
               <span>
                 {formatPrice(
                   savedReport?.expected_cash_sales ?? liveSummary.expectedCashSales,
@@ -242,19 +260,22 @@ export function ZReportModal({
               </span>
             </div>
             <div className="flex justify-between font-bold">
-              <span>Counted Cash:</span>
+              <span>{tr('Counted Cash:', 'Számolt készpénz:')}</span>
               <span>{formatPrice(savedReport?.counted_cash ?? numericCounted, currency)}</span>
             </div>
             <div className="flex justify-between font-bold">
-              <span>Cash Variance:</span>
+              <span>{tr('Cash Variance:', 'Kasszaeltérés:')}</span>
               <span>{formatPrice(savedReport?.cash_difference ?? cashDifference, currency)}</span>
             </div>
           </div>
           {(savedReport?.notes || notes) && (
-            <p className="pt-2 text-[11px]">Notes: {savedReport?.notes || notes}</p>
+            <p className="pt-2 text-[11px]">
+              {tr('Notes:', 'Megjegyzések:')} {savedReport?.notes || notes}
+            </p>
           )}
           <p className="pt-3 text-center text-[10px]">
-            Printed {new Date().toLocaleString()}
+            {tr('Printed', 'Nyomtatva:')}{' '}
+            {new Date().toLocaleString(lang === 'hu' ? 'hu-HU' : 'en-US')}
           </p>
         </div>
 
@@ -262,8 +283,18 @@ export function ZReportModal({
         <div className="mt-4 space-y-4 print:hidden">
           {!tablesAvailable && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
-              <code>daily_z_reports</code> table is not migrated yet. Run{' '}
-              <code>supabase/migrations/add_inventory_finance_zreport.sql</code> in Supabase.
+              {lang === 'hu' ? (
+                <>
+                  A <code>daily_z_reports</code> tábla még nincs migrálva. Futtasd a{' '}
+                  <code>supabase/migrations/add_inventory_finance_zreport.sql</code> fájlt a
+                  Supabase-ben.
+                </>
+              ) : (
+                <>
+                  <code>daily_z_reports</code> table is not migrated yet. Run{' '}
+                  <code>supabase/migrations/add_inventory_finance_zreport.sql</code> in Supabase.
+                </>
+              )}
             </div>
           )}
 
@@ -276,7 +307,7 @@ export function ZReportModal({
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-stone-500">
               <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-              Calculating cash drawer totals...
+              {tr('Calculating cash drawer totals...', 'Kasszaösszegek számítása...')}
             </div>
           ) : (
             <>
@@ -284,49 +315,54 @@ export function ZReportModal({
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3">
                   <span className="text-[10px] font-bold uppercase text-stone-500">
-                    Expected Cash
+                    {tr('Expected Cash', 'Elvárt készpénz')}
                   </span>
                   <p className="mt-1 font-mono text-base font-black text-[#18181B]">
                     {formatPrice(liveSummary.expectedCashSales, currency)}
                   </p>
                   <p className="text-[10px] text-stone-500">
-                    {formatPrice(liveSummary.cashSalesTotal, currency)} cash -{' '}
-                    {formatPrice(liveSummary.cashExpensesToday, currency)} exp
+                    {formatPrice(liveSummary.cashSalesTotal, currency)} {tr('cash', 'kp')} -{' '}
+                    {formatPrice(liveSummary.cashExpensesToday, currency)} {tr('exp', 'kiadás')}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3">
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-stone-500">
                     <CreditCard className="h-3 w-3 text-[#EA580C]" />
-                    Card Sales
+                    {tr('Card Sales', 'Kártyás forgalom')}
                   </span>
                   <p className="mt-1 font-mono text-base font-black text-[#18181B]">
                     {formatPrice(liveSummary.cardSalesTotal, currency)}
                   </p>
                   <p className="text-[10px] text-stone-500">
-                    +{formatPrice(liveSummary.splitSalesTotal, currency)} split
+                    +{formatPrice(liveSummary.splitSalesTotal, currency)}{' '}
+                    {tr('split', 'megosztott')}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3">
                   <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-stone-500">
                     <Receipt className="h-3 w-3 text-[#EA580C]" />
-                    Paid Orders
+                    {tr('Paid Orders', 'Fizetett rendelések')}
                   </span>
                   <p className="mt-1 font-mono text-base font-black text-[#18181B]">
                     {liveSummary.totalOrdersCount}
                   </p>
-                  <p className="text-[10px] text-stone-500">Settled on {reportDate}</p>
+                  <p className="text-[10px] text-stone-500">
+                    {tr('Settled on', 'Lezárva:')} {reportDate}
+                  </p>
                 </div>
 
                 <div className="rounded-2xl border border-[#EA580C]/30 bg-orange-50 p-3">
                   <span className="text-[10px] font-bold uppercase text-[#EA580C]">
-                    Total Gross Sales
+                    {tr('Total Gross Sales', 'Összes bruttó forgalom')}
                   </span>
                   <p className="mt-1 font-mono text-base font-black text-[#EA580C]">
                     {formatPrice(liveSummary.totalGrossSales, currency)}
                   </p>
-                  <p className="text-[10px] text-stone-600">Cash + Card + Split</p>
+                  <p className="text-[10px] text-stone-600">
+                    {tr('Cash + Card + Split', 'Készpénz + Kártya + Megosztott')}
+                  </p>
                 </div>
               </div>
 
@@ -335,12 +371,15 @@ export function ZReportModal({
                   <div className="flex items-center gap-2 text-emerald-800">
                     <CheckCircle2 className="h-5 w-5" />
                     <h4 className="text-sm font-black uppercase">
-                      Z-Report Saved &amp; Drawer Closed ({savedReport.report_date})
+                      {tr('Z-Report Saved & Drawer Closed', 'Z-jelentés mentve és kassza lezárva')} (
+                      {savedReport.report_date})
                     </h4>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div>
-                      <span className="text-stone-600">Expected in Drawer</span>
+                      <span className="text-stone-600">
+                        {tr('Expected in Drawer', 'Elvárt kasszaösszeg')}
+                      </span>
                       <p className="font-mono font-bold text-[#18181B]">
                         {formatPrice(
                           savedReport.opening_float + savedReport.expected_cash_sales,
@@ -349,13 +388,15 @@ export function ZReportModal({
                       </p>
                     </div>
                     <div>
-                      <span className="text-stone-600">Counted Cash</span>
+                      <span className="text-stone-600">
+                        {tr('Counted Cash', 'Számolt készpénz')}
+                      </span>
                       <p className="font-mono font-bold text-[#18181B]">
                         {formatPrice(savedReport.counted_cash, currency)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-stone-600">Difference</span>
+                      <span className="text-stone-600">{tr('Difference', 'Eltérés')}</span>
                       <p
                         className={`font-mono font-black ${
                           savedReport.cash_difference < 0
@@ -376,7 +417,7 @@ export function ZReportModal({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-4 py-2 text-xs font-black text-[#F59E0B]"
                     >
                       <Printer className="h-4 w-4" />
-                      Print 80mm Z-Report
+                      {tr('Print 80mm Z-Report', '80mm Z-jelentés nyomtatása')}
                     </button>
                   </div>
                 </div>
@@ -385,7 +426,7 @@ export function ZReportModal({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold text-stone-600">
-                        Opening Float in Drawer ({currencySymbol})
+                        {tr('Opening Float in Drawer', 'Nyitó váltópénz a kasszában')} ({currencySymbol})
                       </label>
                       <input
                         type="number"
@@ -398,7 +439,7 @@ export function ZReportModal({
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-stone-600">
-                        Closed By (Cashier / Manager)
+                        {tr('Closed By (Cashier / Manager)', 'Lezárta (Pénztáros / Vezető)')}
                       </label>
                       <input
                         type="text"
@@ -414,7 +455,10 @@ export function ZReportModal({
                   <div className="rounded-3xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-stone-600">
-                        Expected Total Cash in Drawer (Float + Cash Sales - Cash Exp):
+                        {tr(
+                          'Expected Total Cash in Drawer (Float + Cash Sales - Cash Exp):',
+                          'Elvárt teljes készpénz a kasszában (Váltó + Készpénzes eladás - Kiadás):'
+                        )}
                       </span>
                       <span className="font-mono text-sm font-black text-[#18181B]">
                         {formatPrice(expectedTotalInDrawer, currency)}
@@ -423,7 +467,7 @@ export function ZReportModal({
 
                     <div>
                       <label className="mb-1 block text-xs font-black uppercase tracking-wider text-[#EA580C]">
-                        Physical Counted Cash ({currencySymbol}) *
+                        {tr('Physical Counted Cash', 'Ténylegesen számolt készpénz')} ({currencySymbol}) *
                       </label>
                       <input
                         type="number"
@@ -452,10 +496,10 @@ export function ZReportModal({
                           <Banknote className="h-4 w-4" />
                         )}
                         {Math.abs(cashDifference) < 0.01
-                          ? 'Drawer Balanced (Exact Match)'
+                          ? tr('Drawer Balanced (Exact Match)', 'A kassza egyezik (Pontos egyezés)')
                           : cashDifference < 0
-                            ? 'Cash Shortage'
-                            : 'Cash Surplus'}
+                            ? tr('Cash Shortage', 'Kasszahiány')
+                            : tr('Cash Surplus', 'Kasszatöbblet')}
                       </span>
                       <span className="font-mono text-sm">
                         {cashDifference > 0 ? '+' : ''}
@@ -466,35 +510,50 @@ export function ZReportModal({
 
                   <div>
                     <label className="mb-1 block text-xs font-bold text-stone-600">
-                      Closing Notes
+                      {tr('Closing Notes', 'Zárási megjegyzések')}
                     </label>
                     <input
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Shift handover notes, safe drop amount..."
+                      placeholder={tr(
+                        'Shift handover notes, safe drop amount...',
+                        'Műszakátadási megjegyzések, széfbetét összege...'
+                      )}
                       className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                     />
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                    <ActionTooltip text="Prints an 80mm thermal summary of cash sales, expected drawer balance, and variance.">
+                    <ActionTooltip
+                      text={tr(
+                        'Prints an 80mm thermal summary of cash sales, expected drawer balance, and variance.',
+                        '80 mm-es hőnyomtatós összesítőt nyomtat a készpénzes forgalomról, az elvárt egyenlegről és az eltérésről.'
+                      )}
+                    >
                       <button
                         type="button"
                         onClick={handlePrintThermal}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C]"
                       >
                         <Printer className="h-4 w-4 text-[#EA580C]" />
-                        Print Preview (80mm)
+                        {tr('Print Preview (80mm)', 'Nyomtatási előnézet (80mm)')}
                       </button>
                     </ActionTooltip>
-                    <ActionTooltip text="Locks in today's counted cash drawer total and saves the closing Z-Report.">
+                    <ActionTooltip
+                      text={tr(
+                        "Locks in today's counted cash drawer total and saves the closing Z-Report.",
+                        'Rögzíti a mai számolt kasszaösszeget és elmenti a záró Z-jelentést.'
+                      )}
+                    >
                       <button
                         type="submit"
                         disabled={submitting}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50"
                       >
-                        {submitting ? 'Closing...' : 'Close Day & Save Z-Report'}
+                        {submitting
+                          ? tr('Closing...', 'Zárás...')
+                          : tr('Close Day & Save Z-Report', 'Nap zárása és Z-jelentés mentése')}
                       </button>
                     </ActionTooltip>
                   </div>
@@ -504,7 +563,7 @@ export function ZReportModal({
               {recentReports.length > 0 && (
                 <div className="border-t border-stone-100 pt-3">
                   <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-stone-500">
-                    Recent Cash Closings
+                    {tr('Recent Cash Closings', 'Korábbi napi zárások')}
                   </p>
                   <div className="max-h-36 space-y-1.5 overflow-y-auto text-xs">
                     {recentReports.slice(0, 5).map((r) => (
@@ -518,7 +577,7 @@ export function ZReportModal({
                         </div>
                         <div className="flex items-center gap-3 font-mono">
                           <span className="font-bold text-[#18181B]">
-                            {formatPrice(r.total_gross_sales, currency)} sales
+                            {formatPrice(r.total_gross_sales, currency)} {tr('sales', 'forgalom')}
                           </span>
                           <span
                             className={`font-black ${

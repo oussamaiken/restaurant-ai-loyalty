@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import { DishThumbnail } from '@/components/DishThumbnail';
 import { BrushBadge } from '@/components/BrushBadge';
 import { InventoryManager } from '@/components/admin/InventoryManager';
@@ -56,13 +57,21 @@ function splitCsvLine(line: string): string[] {
   return result;
 }
 
-function parseMenuImportText(rawText: string) {
+function parseMenuImportText(
+  rawText: string,
+  tr: (en: string, hu: string) => string
+) {
   const trimmed = rawText.trim();
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     const parsed = JSON.parse(trimmed);
     const list = Array.isArray(parsed) ? parsed : parsed.items;
     if (!Array.isArray(list)) {
-      throw new Error('JSON must be an array of dishes or { "items": [...] }');
+      throw new Error(
+        tr(
+          'JSON must be an array of dishes or { "items": [...] }',
+          'A JSON-nak ételek tömbjének vagy { "items": [...] } objektumnak kell lennie'
+        )
+      );
     }
     return list.map((item) => ({
       category: String(item.category || 'Mains'),
@@ -90,7 +99,12 @@ function parseMenuImportText(rawText: string) {
   // Parse CSV: category,name,description,price,ingredients,allergens,dietary_tags
   const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) {
-    throw new Error('CSV must contain a header row and at least one dish row.');
+    throw new Error(
+      tr(
+        'CSV must contain a header row and at least one dish row.',
+        'A CSV-nek tartalmaznia kell egy fejlécsort és legalább egy ételsort.'
+      )
+    );
   }
 
   const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
@@ -130,6 +144,7 @@ export function MenuManager({
   onCurrencyChange,
   onPaymentTimingChange,
 }: MenuManagerProps) {
+  const { tr } = useLanguage();
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [menuSubTab, setMenuSubTab] = useState<'catalog' | 'inventory'>('catalog');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -211,13 +226,13 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not upload dish photo');
+        setError(data.error || tr('Could not upload dish photo', 'Nem sikerült feltölteni az ételfotót'));
         return;
       }
       setImageUrl(data.image_url);
-      setStatusMsg('Dish photo uploaded — click Save / Add Dish to apply.');
+      setStatusMsg(tr('Dish photo uploaded — click Save / Add Dish to apply.', 'Ételfotó feltöltve — kattints a Mentés / Hozzáadás gombra az alkalmazáshoz.'));
     } catch {
-      setError('Network error uploading dish photo');
+      setError(tr('Network error uploading dish photo', 'Hálózati hiba az ételfotó feltöltésekor'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -235,13 +250,13 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not update currency');
+        setError(data.error || tr('Could not update currency', 'Nem sikerült frissíteni a pénznemet'));
         return;
       }
       onCurrencyChange(nextCurrency);
-      setStatusMsg(`Store currency updated to ${nextCurrency}`);
+      setStatusMsg(tr(`Store currency updated to ${nextCurrency}`, `Üzlet pénzneme frissítve: ${nextCurrency}`));
     } catch {
-      setError('Network error updating currency');
+      setError(tr('Network error updating currency', 'Hálózati hiba a pénznem frissítésekor'));
     } finally {
       setSavingCurrency(false);
     }
@@ -260,18 +275,24 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not update billing workflow mode');
+        setError(data.error || tr('Could not update billing workflow mode', 'Nem sikerült frissíteni a számlázási módot'));
         return;
       }
       setCurrentPaymentTiming(nextTiming);
       onPaymentTimingChange?.(nextTiming);
       setStatusMsg(
         nextTiming === 'pay_before'
-          ? 'Billing Workflow updated: Pay Before Eating (Counter / Fast-Casual / Café)'
-          : 'Billing Workflow updated: Pay After Eating (Full-Service Restaurant)'
+          ? tr(
+              'Billing Workflow updated: Pay Before Eating (Counter / Fast-Casual / Café)',
+              'Számlázási mód frissítve: Fizetés rendeléskor (Pultos / Gyorsétterem / Kávézó)'
+            )
+          : tr(
+              'Billing Workflow updated: Pay After Eating (Full-Service Restaurant)',
+              'Számlázási mód frissítve: Fizetés étkezés után (Asztalszervizes étterem)'
+            )
       );
     } catch {
-      setError('Network error updating billing workflow mode');
+      setError(tr('Network error updating billing workflow mode', 'Hálózati hiba a számlázási mód frissítésekor'));
     } finally {
       setSavingPaymentTiming(false);
     }
@@ -340,20 +361,20 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to save dish');
+        setError(data.error || tr('Failed to save dish', 'Nem sikerült menteni a fogást'));
         return;
       }
 
       if (editingId) {
         setItems((prev) => prev.map((it) => (it.id === editingId ? data.item : it)));
-        setStatusMsg(`Updated "${data.item.name}"`);
+        setStatusMsg(tr(`Updated "${data.item.name}"`, `Frissítve: "${data.item.name}"`));
       } else {
         setItems((prev) => [...prev, data.item]);
-        setStatusMsg(`Added "${data.item.name}"`);
+        setStatusMsg(tr(`Added "${data.item.name}"`, `Hozzáadva: "${data.item.name}"`));
       }
       resetForm();
     } catch {
-      setError('Network error saving menu item');
+      setError(tr('Network error saving menu item', 'Hálózati hiba a menüelem mentésekor'));
     } finally {
       setSaving(false);
     }
@@ -392,7 +413,7 @@ export function MenuManager({
     setStatusMsg(null);
     setSaving(true);
     try {
-      const parsedItems = parseMenuImportText(bulkText);
+      const parsedItems = parseMenuImportText(bulkText, tr);
       const res = await fetch('/api/admin/menu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -400,15 +421,15 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Bulk import failed');
+        setError(data.error || tr('Bulk import failed', 'A tömeges importálás sikertelen'));
         return;
       }
       setItems((prev) => [...prev, ...(data.items || [])]);
-      setStatusMsg(`Imported ${data.items?.length ?? 0} menu items!`);
+      setStatusMsg(tr(`Imported ${data.items?.length ?? 0} menu items!`, `${data.items?.length ?? 0} menüelem importálva!`));
       setBulkText('');
       setBulkOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid CSV/JSON format');
+      setError(err instanceof Error ? err.message : tr('Invalid CSV/JSON format', 'Érvénytelen CSV/JSON formátum'));
     } finally {
       setSaving(false);
     }
@@ -426,13 +447,18 @@ export function MenuManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Could not seed starter menu');
+        setError(data.error || tr('Could not seed starter menu', 'Nem sikerült betölteni a kezdő menüt'));
         return;
       }
       setItems((prev) => [...prev, ...(data.items || [])]);
-      setStatusMsg(`Seeded ${data.items?.length ?? 8} restaurant & café dishes for your POS!`);
+      setStatusMsg(
+        tr(
+          `Seeded ${data.items?.length ?? 8} restaurant & café dishes for your POS!`,
+          `${data.items?.length ?? 8} éttermi és kávézói tétel betöltve a kasszába!`
+        )
+      );
     } catch {
-      setError('Network error seeding starter menu');
+      setError(tr('Network error seeding starter menu', 'Hálózati hiba a kezdő menü betöltésekor'));
     } finally {
       setSeedingMenu(false);
     }
@@ -445,7 +471,7 @@ export function MenuManager({
         <div className="rounded-2xl border border-[#18181B]/10 bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-              Today&apos;s POS Sales
+              {tr("Today's POS Sales", 'Mai kasszaforgalom')}
             </span>
             <Receipt className="h-4 w-4 text-[#EA580C]" />
           </div>
@@ -453,30 +479,41 @@ export function MenuManager({
             {formatPrice(todayPosSummary?.revenue ?? 0, currency)}
           </p>
           <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-            {todayPosSummary?.paidCount ?? 0} settled • {todayPosSummary?.openCount ?? 0} open checks
+            {todayPosSummary?.paidCount ?? 0} {tr('settled', 'lezárt')} • {todayPosSummary?.openCount ?? 0} {tr('open checks', 'nyitott asztal')}
           </p>
         </div>
 
         <div className="rounded-2xl border border-[#18181B]/10 bg-white p-4 shadow-xs">
           <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-            Active Menu &amp; POS Catalog
+            {tr('Active Menu & POS Catalog', 'Aktív étlap és kasszakatalógus')}
           </span>
-          <p className="mt-1 text-2xl font-black text-[#18181B]">{items.length} Items</p>
+          <p className="mt-1 text-2xl font-black text-[#18181B]">
+            {items.length} {tr('Items', 'tétel')}
+          </p>
           <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
-            {items.filter((i) => i.is_available).length} available for Table POS &amp; AI Concierge
+            {items.filter((i) => i.is_available).length}{' '}
+            {tr('available for Table POS & AI Concierge', 'elérhető az asztali kasszában és az AI Concierge-ben')}
           </p>
         </div>
 
         <div className="flex flex-col justify-between rounded-2xl border border-stone-800 bg-[#18181B] p-4 text-white shadow-xs">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B]">
-              Live Service Tools
+              {tr('Live Service Tools', 'Élő kiszolgálási eszközök')}
             </span>
             <p className="mt-1 text-xs text-stone-300">
-              Open the Kitchen Display or start table checks from Bookings -&gt; Floor Plan.
+              {tr(
+                'Open the Kitchen Display or start table checks from Bookings -> Floor Plan.',
+                'Nyisd meg a konyhai kijelzőt vagy indíts asztalszámlákat a Foglalások -> Alaprajz nézetből.'
+              )}
             </p>
           </div>
-          <ActionTooltip text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready.">
+          <ActionTooltip
+            text={tr(
+              'Opens the live kitchen screen where chefs mark orders as Preparing or Ready.',
+              'Megnyitja az élő konyhai kijelzőt, ahol a szakácsok Készül vagy Kész állapotra állíthatják a rendeléseket.'
+            )}
+          >
             <Link
               href={
                 restaurantSlug
@@ -486,7 +523,7 @@ export function MenuManager({
               className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white transition hover:bg-[#C2410C]"
             >
               <ChefHat className="h-3.5 w-3.5" />
-              Launch Kitchen Display (KDS)
+              {tr('Launch Kitchen Display (KDS)', 'Konyhai kijelző (KDS) megnyitása')}
             </Link>
           </ActionTooltip>
         </div>
@@ -504,9 +541,14 @@ export function MenuManager({
           }`}
         >
           <ChefHat className="h-4 w-4" />
-          Catalog &amp; POS Settings ({items.length})
+          {tr('Catalog & POS Settings', 'Katalógus és kasszabeállítások')} ({items.length})
         </button>
-        <ActionTooltip text="Manage raw ingredient stockroom levels and build per-dish recipes with profit margins.">
+        <ActionTooltip
+          text={tr(
+            'Manage raw ingredient stockroom levels and build per-dish recipes with profit margins.',
+            'Kezeld az alapanyagok raktárkészletét és állíts össze receptúrákat haszonkulccsal.'
+          )}
+        >
           <button
             type="button"
             onClick={() => setMenuSubTab('inventory')}
@@ -517,7 +559,7 @@ export function MenuManager({
             }`}
           >
             <Package className="h-4 w-4" />
-            Inventory &amp; Recipes
+            {tr('Inventory & Recipes', 'Készlet és receptúrák')}
           </button>
         </ActionTooltip>
       </div>
@@ -531,17 +573,19 @@ export function MenuManager({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-              POS Billing Workflow Mode
+              {tr('POS Billing Workflow Mode', 'Kassza számlázási munkamenet')}
             </h2>
             <p className="text-xs text-stone-500">
-              Choose whether guests settle the bill after dining or pay upfront when placing their
-              order.
+              {tr(
+                'Choose whether guests settle the bill after dining or pay upfront when placing their order.',
+                'Válaszd ki, hogy a vendégek étkezés után fizessenek, vagy előre, a rendelés leadásakor.'
+              )}
             </p>
           </div>
           {savingPaymentTiming && (
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#EA580C]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Saving mode...
+              {tr('Saving mode...', 'Mód mentése...')}
             </span>
           )}
         </div>
@@ -560,17 +604,19 @@ export function MenuManager({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-black text-[#18181B]">
-                  1. Pay After Eating (Full-Service)
+                  {tr('1. Pay After Eating (Full-Service)', '1. Fizetés étkezés után (Asztalszerviz)')}
                 </span>
                 {currentPaymentTiming === 'pay_after' && (
                   <span className="rounded-full bg-[#EA580C] px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
-                    Active
+                    {tr('Active', 'Aktív')}
                   </span>
                 )}
               </div>
               <p className="mt-1.5 text-xs text-stone-600">
-                Staff open table checks, send dishes to the kitchen, and collect payment after guests
-                finish dining (table automatically switches to Needs Cleaning).
+                {tr(
+                  'Staff open table checks, send dishes to the kitchen, and collect payment after guests finish dining (table automatically switches to Needs Cleaning).',
+                  'A személyzet megnyitja az asztalszámlát, elküldi az ételeket a konyhára, és étkezés után szedi be a fizetést (az asztal automatikusan Takarításra vár állapotba vált).'
+                )}
               </p>
             </div>
           </button>
@@ -588,18 +634,19 @@ export function MenuManager({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-black text-[#18181B]">
-                  2. Pay Before Eating (Counter / Café)
+                  {tr('2. Pay Before Eating (Counter / Café)', '2. Fizetés rendeléskor (Pult / Kávézó)')}
                 </span>
                 {currentPaymentTiming === 'pay_before' && (
                   <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
-                    Active
+                    {tr('Active', 'Aktív')}
                   </span>
                 )}
               </div>
               <p className="mt-1.5 text-xs text-stone-600">
-                Guests pay upfront when ordering. Completing payment sends the order straight to the
-                kitchen, prints the Order Tracker QR receipt, and keeps the table Occupied (PAID)
-                until guests leave.
+                {tr(
+                  'Guests pay upfront when ordering. Completing payment sends the order straight to the kitchen, prints the Order Tracker QR receipt, and keeps the table Occupied (PAID) until guests leave.',
+                  'A vendégek rendeléskor előre fizetnek. A fizetés lezárása azonnal továbbítja a rendelést a konyhára, kinyomtatja a rendeléskövető QR-blokkot, és az asztalt Foglalt (FIZETVE) állapotban tartja távozásig.'
+                )}
               </p>
             </div>
           </button>
@@ -610,10 +657,17 @@ export function MenuManager({
       <div className="rounded-2xl border border-[#18181B]/10 bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-            {editingId ? 'Edit Menu / POS Dish' : 'Add New Menu / POS Dish'}
+            {editingId
+              ? tr('Edit Menu / POS Dish', 'Étlap / Kassza tétel szerkesztése')
+              : tr('Add New Menu / POS Dish', 'Új étlap / kassza tétel hozzáadása')}
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <ActionTooltip text="Adds sample dishes and drinks with one click so you can test the POS right away.">
+            <ActionTooltip
+              text={tr(
+                'Adds sample dishes and drinks with one click so you can test the POS right away.',
+                'Egy kattintással mintaételeket és italokat ad hozzá, hogy azonnal kipróbálhasd a kasszát.'
+              )}
+            >
               <button
                 type="button"
                 disabled={seedingMenu}
@@ -625,16 +679,18 @@ export function MenuManager({
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
-                {seedingMenu ? 'Seeding...' : 'Seed Starter Menu'}
+                {seedingMenu
+                  ? tr('Seeding...', 'Betöltés...')
+                  : tr('Seed Starter Menu', 'Kezdő menü betöltése')}
               </button>
             </ActionTooltip>
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
-              Currency:
+              {tr('Currency:', 'Pénznem:')}
               <select
                 value={currency}
                 disabled={savingCurrency}
                 onChange={(e) => void handleCurrencySelect(e.target.value)}
-                aria-label="Store Currency"
+                aria-label={tr('Store Currency', 'Üzlet pénzneme')}
                 className="rounded-xl border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-bold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
               >
                 {SUPPORTED_CURRENCIES.map((c) => (
@@ -644,14 +700,19 @@ export function MenuManager({
                 ))}
               </select>
             </label>
-            <ActionTooltip text="Imports multiple dishes at once from a CSV spreadsheet or JSON payload.">
+            <ActionTooltip
+              text={tr(
+                'Imports multiple dishes at once from a CSV spreadsheet or JSON payload.',
+                'Több ételt importál egyszerre CSV-táblázatból vagy JSON-fájlból.'
+              )}
+            >
               <button
                 type="button"
                 onClick={() => setBulkOpen((v) => !v)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Bulk Import CSV / JSON
+                {tr('Bulk Import CSV / JSON', 'Tömeges CSV / JSON import')}
               </button>
             </ActionTooltip>
           </div>
@@ -672,9 +733,11 @@ export function MenuManager({
           <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-stone-700">
-                Upload a <code>.csv</code> or <code>.json</code> file, or paste below. CSV columns:{' '}
+                {tr('Upload a', 'Tölts fel egy')} <code>.csv</code> {tr('or', 'vagy')}{' '}
+                <code>.json</code> {tr('file, or paste below. CSV columns:', 'fájlt, vagy illeszd be alább. CSV oszlopok:')}{' '}
                 <code>category,name,description,price,ingredients,allergens,dietary_tags</code>{' '}
-                (separate multiple allergens/tags with <code>;</code>).
+                ({tr('separate multiple allergens/tags with', 'több allergént/címkét válassz el')}{' '}
+                <code>;</code> {tr('', 'jellel')}).
               </p>
               <input
                 type="file"
@@ -696,7 +759,7 @@ export function MenuManager({
                 onClick={() => setBulkOpen(false)}
                 className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-600"
               >
-                Cancel
+                {tr('Cancel', 'Mégse')}
               </button>
               <button
                 type="button"
@@ -710,7 +773,7 @@ export function MenuManager({
                   className="px-6 py-2"
                   contentClassName="text-xs font-black uppercase tracking-wider text-white"
                 >
-                  {saving ? 'Importing...' : 'Import Items'}
+                  {saving ? tr('Importing...', 'Importálás...') : tr('Import Items', 'Tételek importálása')}
                 </BrushBadge>
               </button>
             </div>
@@ -719,30 +782,34 @@ export function MenuManager({
 
         <form onSubmit={handleSaveItem} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Category</label>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              {tr('Category', 'Kategória')}
+            </label>
             <input
               type="text"
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="Appetizers, Mains, Drinks"
-              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Dish Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Truffle Mushroom Risotto"
+              placeholder={tr('Appetizers, Mains, Drinks', 'Előételek, Főételek, Italok')}
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-stone-600 mb-1">
-              Price ({getCurrencySymbol(currency)})
+              {tr('Dish Name', 'Étel / tétel neve')}
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={tr('Truffle Mushroom Risotto', 'Szarvasgombás rizottó')}
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              {tr('Price', 'Ár')} ({getCurrencySymbol(currency)})
             </label>
             <input
               type="number"
@@ -763,81 +830,94 @@ export function MenuManager({
                 onChange={(e) => setIsAvailable(e.target.checked)}
                 className="h-4 w-4 rounded border-stone-300"
               />
-              Available on live menu
+              {tr('Available on live menu', 'Elérhető az élő étlapon')}
             </label>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Description</label>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              {tr('Description', 'Leírás')}
+            </label>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Creamy arborio rice with wild mushrooms & aged parmesan"
-              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-stone-600 mb-1">Ingredients</label>
-            <input
-              type="text"
-              value={ingredients}
-              onChange={(e) => setIngredients(e.target.value)}
-              placeholder="arborio rice, mushrooms, butter, parmesan, truffle oil"
+              placeholder={tr(
+                'Creamy arborio rice with wild mushrooms & aged parmesan',
+                'Krémes arborio rizs erdei gombával és érlelt parmezánnal'
+              )}
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-stone-600 mb-1">
-              Allergens (comma-separated)
+              {tr('Ingredients', 'Összetevők')}
+            </label>
+            <input
+              type="text"
+              value={ingredients}
+              onChange={(e) => setIngredients(e.target.value)}
+              placeholder={tr(
+                'arborio rice, mushrooms, butter, parmesan, truffle oil',
+                'arborio rizs, gomba, vaj, parmezán, szarvasgombaolaj'
+              )}
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              {tr('Allergens (comma-separated)', 'Allergének (vesszővel elválasztva)')}
             </label>
             <input
               type="text"
               value={allergensText}
               onChange={(e) => setAllergensText(e.target.value)}
-              placeholder="dairy, nuts, gluten, shellfish"
+              placeholder={tr('dairy, nuts, gluten, shellfish', 'tej, diófélék, glutén, rákfélék')}
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-stone-600 mb-1">
-              Dietary Tags (comma-separated)
+              {tr('Dietary Tags (comma-separated)', 'Diétás címkék (vesszővel elválasztva)')}
             </label>
             <input
               type="text"
               value={dietaryText}
               onChange={(e) => setDietaryText(e.target.value)}
-              placeholder="vegan, gluten-free, halal, spicy"
+              placeholder={tr('vegan, gluten-free, halal, spicy', 'vegán, gluténmentes, halal, csípős')}
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="sm:col-span-2 lg:col-span-4">
             <label className="block text-xs font-semibold text-stone-600 mb-1">
-              POS Smart Server Upsell Pairing (optional)
+              {tr('POS Smart Server Upsell Pairing (optional)', 'Kassza okos ajánlási párosítás (opcionális)')}
             </label>
             <input
               type="text"
               value={upsellHint}
               onChange={(e) => setUpsellHint(e.target.value)}
-              placeholder="e.g. Pair with Artisan Iced Matcha Latte or Truffle Fries"
+              placeholder={tr(
+                'e.g. Pair with Artisan Iced Matcha Latte or Truffle Fries',
+                'pl. Ajánld mellé a Jeges Matcha Lattét vagy a Szarvasgombás hasábburgonyát'
+              )}
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-stone-200 bg-stone-50/70 p-3 flex flex-wrap items-center gap-3">
             <DishThumbnail
-              name={name || 'Dish'}
+              name={name || tr('Dish', 'Étel')}
               imageUrl={imageUrl}
               sizeClass="h-14 w-14"
               roundedClass="rounded-xl"
             />
             <div className="flex-1 min-w-[200px] space-y-1.5">
               <label className="block text-xs font-semibold text-stone-700">
-                Dish Food Photo (optional)
+                {tr('Dish Food Photo (optional)', 'Ételfotó (opcionális)')}
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-stone-800 transition">
@@ -846,7 +926,7 @@ export function MenuManager({
                   ) : (
                     <Upload className="h-3.5 w-3.5" />
                   )}
-                  {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
+                  {uploadingPhoto ? tr('Uploading...', 'Feltöltés...') : tr('Upload Photo', 'Fotó feltöltése')}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/gif"
@@ -861,14 +941,14 @@ export function MenuManager({
                     onClick={() => setImageUrl('')}
                     className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
                   >
-                    Clear
+                    {tr('Clear', 'Törlés')}
                   </button>
                 )}
                 <input
                   type="url"
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="Or paste photo URL (https://...)"
+                  placeholder={tr('Or paste photo URL (https://...)', 'Vagy illeszd be a kép URL-jét (https://...)')}
                   className="flex-1 min-w-[180px] rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs"
                 />
               </div>
@@ -883,7 +963,7 @@ export function MenuManager({
                 className="inline-flex items-center gap-1 rounded-xl border border-stone-200 px-4 py-2 text-xs font-semibold text-stone-600"
               >
                 <X className="h-3.5 w-3.5" />
-                Cancel Edit
+                {tr('Cancel Edit', 'Szerkesztés megszakítása')}
               </button>
             )}
             <button
@@ -904,7 +984,7 @@ export function MenuManager({
                 ) : (
                   <Plus className="h-3.5 w-3.5" />
                 )}
-                {editingId ? 'Save Changes' : 'Add to Catalog'}
+                {editingId ? tr('Save Changes', 'Módosítások mentése') : tr('Add to Catalog', 'Hozzáadás a katalógushoz')}
               </BrushBadge>
             </button>
           </div>
@@ -915,10 +995,10 @@ export function MenuManager({
       <div className="rounded-2xl border border-[#18181B]/10 bg-white shadow-xs overflow-hidden">
         <div className="border-b border-[#18181B]/10 bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between">
           <h3 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-            Catalog Knowledge Base ({items.length} items)
+            {tr('Catalog Knowledge Base', 'Katalógus tudásbázis')} ({items.length} {tr('items', 'tétel')})
           </h3>
           <span className="text-xs font-medium text-stone-500">
-            AI Concierge reads only available items
+            {tr('AI Concierge reads only available items', 'Az AI Concierge csak az elérhető tételeket olvassa')}
           </span>
         </div>
 
@@ -926,19 +1006,22 @@ export function MenuManager({
           <table className="w-full text-left text-xs">
             <thead className="bg-stone-50 text-stone-500 uppercase">
               <tr>
-                <th className="px-4 py-3 font-semibold">Dish</th>
-                <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 font-semibold">Price</th>
-                <th className="px-4 py-3 font-semibold">Allergens &amp; Tags</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                <th className="px-4 py-3 font-semibold">{tr('Dish', 'Tétel')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Category', 'Kategória')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Price', 'Ár')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Allergens & Tags', 'Allergének és címkék')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Status', 'Állapot')}</th>
+                <th className="px-4 py-3 font-semibold text-right">{tr('Actions', 'Műveletek')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
-                    No dishes added yet. Add dishes above or bulk import via CSV/JSON.
+                    {tr(
+                      'No dishes added yet. Add dishes above or bulk import via CSV/JSON.',
+                      'Még nincs hozzáadott étel. Adj hozzá fent vagy importálj CSV/JSON-ból.'
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -961,7 +1044,7 @@ export function MenuManager({
                           )}
                           {item.upsell_hint && (
                             <div className="mt-0.5 text-[10px] font-bold text-[#EA580C]">
-                              Upsell: {item.upsell_hint}
+                              {tr('Upsell:', 'Ajánlás:')} {item.upsell_hint}
                             </div>
                           )}
                         </div>
@@ -1001,7 +1084,7 @@ export function MenuManager({
                             : 'bg-stone-200 text-stone-600'
                         }`}
                       >
-                        {item.is_available ? 'Available' : 'Hidden'}
+                        {item.is_available ? tr('Available', 'Elérhető') : tr('Hidden', 'Rejtett')}
                       </button>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
@@ -1009,7 +1092,7 @@ export function MenuManager({
                         type="button"
                         onClick={() => startEdit(item)}
                         className="inline-flex items-center rounded-lg p-1.5 text-stone-600 hover:bg-stone-100"
-                        title="Edit dish"
+                        title={tr('Edit dish', 'Étel szerkesztése')}
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -1017,7 +1100,7 @@ export function MenuManager({
                         type="button"
                         onClick={() => void handleDelete(item.id)}
                         className="inline-flex items-center rounded-lg p-1.5 text-red-600 hover:bg-red-50"
-                        title="Delete dish"
+                        title={tr('Delete dish', 'Étel törlése')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

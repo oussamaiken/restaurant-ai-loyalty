@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Download, Printer, ExternalLink, Wifi, AlertCircle } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { getIndustryPreset } from '@/lib/industryPresets';
+import { useLanguage } from '@/lib/i18n';
 import type { Restaurant } from '@/types/database';
 
 interface QrGeneratorProps {
@@ -14,7 +15,20 @@ interface QrGeneratorProps {
 }
 
 export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGeneratorProps) {
+  const { tr, lang } = useLanguage();
   const preset = getIndustryPreset(restaurant.business_category);
+  const stationWord =
+    lang === 'hu'
+      ? preset.qrStationWord === 'Table'
+        ? 'Asztal'
+        : preset.qrStationWord
+      : preset.qrStationWord;
+  const locationLabel =
+    lang === 'hu'
+      ? preset.id === 'cafe'
+        ? 'Asztal és Pult QR'
+        : 'Asztali QR'
+      : preset.qrLocationLabel;
   const [baseUrl, setBaseUrl] = useState(appUrl);
   const [startTable, setStartTable] = useState(1);
   const [endTable, setEndTable] = useState(8);
@@ -51,7 +65,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
       ctx.fillStyle = '#111827';
       ctx.font = 'bold 34px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${restaurant.name} — Table ${tableNum}`, size / 2, size + 25);
+      ctx.fillText(`${restaurant.name} — ${stationWord} ${tableNum}`, size / 2, size + 25);
 
       ctx.fillStyle = '#6B7280';
       ctx.font = '22px sans-serif';
@@ -74,7 +88,9 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="block text-xs font-bold text-stone-600 mb-1">
-                From {preset.qrStationWord} # ({preset.qrLocationLabel})
+                {lang === 'hu'
+                  ? `${stationWord} számtól (${locationLabel})`
+                  : `From ${stationWord} # (${locationLabel})`}
               </label>
               <input
                 type="number"
@@ -87,7 +103,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
             </div>
             <div>
               <label className="block text-xs font-bold text-stone-600 mb-1">
-                To # (max 30/batch)
+                {tr('To # (max 30/batch)', 'Záró # (max. 30/csoport)')}
               </label>
               <input
                 type="number"
@@ -100,13 +116,13 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
             </div>
             <div className="min-w-[260px] flex-1">
               <label className="block text-xs font-bold text-stone-600 mb-1">
-                QR Target Base URL
+                {tr('QR Target Base URL', 'QR cél alap URL')}
               </label>
               <input
                 type="url"
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://your-domain.com"
+                placeholder={tr('https://your-domain.com', 'https://sajat-domain.hu')}
                 className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3 py-2 font-mono text-sm focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
             </div>
@@ -124,7 +140,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
               contentClassName="gap-2 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
             >
               <Printer className="h-4 w-4" />
-              Print QR Stand Cards
+              {tr('Print QR Stand Cards', 'QR asztalkártyák nyomtatása')}
             </BrushBadge>
           </button>
         </div>
@@ -134,9 +150,13 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
             <div className="flex items-start gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
               <span>
-                <strong>Scanning with a phone?</strong> Phones cannot open{' '}
-                <code>localhost</code>. Switch the QR Base URL to your local Wi-Fi IP or deployed
-                HTTPS domain.
+                <strong>{tr('Scanning with a phone?', 'Telefonnal olvasnád be?')}</strong>{' '}
+                {tr('Phones cannot open', 'A telefonok nem tudják megnyitni a')}{' '}
+                <code>localhost</code>
+                {tr(
+                  '. Switch the QR Base URL to your local Wi-Fi IP or deployed HTTPS domain.',
+                  ' címet. Állítsd át a QR alap URL-t a helyi Wi-Fi IP-címre vagy az éles HTTPS domainre.'
+                )}
               </span>
             </div>
             {suggestedNetworkUrl && (
@@ -146,7 +166,10 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
               >
                 <Wifi className="h-3.5 w-3.5" />
-                Use Wi-Fi URL ({suggestedNetworkUrl})
+                {tr(
+                  `Use Wi-Fi URL (${suggestedNetworkUrl})`,
+                  `Wi-Fi URL használata (${suggestedNetworkUrl})`
+                )}
               </button>
             )}
           </div>
@@ -165,7 +188,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 className="rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white"
                 style={{ backgroundColor: restaurant.brand_primary_color || '#EA580C' }}
               >
-                {preset.qrStationWord} {tableNum} · {preset.qrLocationLabel}
+                {stationWord} {tableNum} · {locationLabel}
               </div>
               <h4 className="text-sm font-extrabold text-stone-900">{restaurant.name}</h4>
 
@@ -198,7 +221,7 @@ export function QrGenerator({ restaurant, appUrl, suggestedNetworkUrl }: QrGener
                 className="print:hidden inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
               >
                 <Download className="h-3.5 w-3.5" />
-                Download PNG
+                {tr('Download PNG', 'PNG letöltése')}
               </button>
             </div>
           );

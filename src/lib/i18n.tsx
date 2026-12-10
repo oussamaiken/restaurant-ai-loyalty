@@ -28,6 +28,7 @@ interface LanguageContextValue {
   hasExplicitChoice: boolean;
   setLang: (next: AppLanguage) => void;
   t: (key: TranslationKey, fallback?: string) => string;
+  tr: (enText: string, huText: string) => string;
   translateTooltip: (englishText: string) => string;
 }
 
@@ -83,15 +84,21 @@ export function LanguageProvider({
     [lang]
   );
 
+  const tr = useCallback(
+    (enText: string, huText: string): string => (lang === 'hu' ? huText : enText),
+    [lang]
+  );
+
   const value = useMemo<LanguageContextValue>(
     () => ({
       lang,
       hasExplicitChoice,
       setLang,
       t,
+      tr,
       translateTooltip,
     }),
-    [lang, hasExplicitChoice, setLang, t, translateTooltip]
+    [lang, hasExplicitChoice, setLang, t, tr, translateTooltip]
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
@@ -122,6 +129,7 @@ export function VenueLanguageScope({
           effective === 'hu'
             ? huTranslations[key] ?? enTranslations[key] ?? fallback ?? key
             : enTranslations[key] ?? fallback ?? key,
+        tr: (enText, huText) => (effective === 'hu' ? huText : enText),
         translateTooltip: (txt) => (effective === 'hu' ? tooltipEnToHu[txt] ?? txt : txt),
       };
     }
@@ -137,6 +145,7 @@ export function VenueLanguageScope({
         effectiveLang === 'hu'
           ? huTranslations[key] ?? enTranslations[key] ?? fallback ?? key
           : enTranslations[key] ?? fallback ?? key,
+      tr: (enText, huText) => (effectiveLang === 'hu' ? huText : enText),
       translateTooltip: (txt) =>
         effectiveLang === 'hu' ? tooltipEnToHu[txt] ?? txt : txt,
     };
@@ -153,6 +162,7 @@ export function useLanguage(): LanguageContextValue {
       hasExplicitChoice: false,
       setLang: () => undefined,
       t: (key, fallback) => enTranslations[key] ?? fallback ?? key,
+      tr: (enText) => enText,
       translateTooltip: (txt) => txt,
     };
   }

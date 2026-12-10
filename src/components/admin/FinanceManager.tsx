@@ -20,6 +20,7 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { ZReportModal } from '@/components/pos/ZReportModal';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import type {
   BusinessExpense,
   DailyZReport,
@@ -134,7 +135,38 @@ export function FinanceManager({
   restaurantSlug,
   restaurantId,
 }: FinanceManagerProps) {
+  const { tr } = useLanguage();
   const currencySymbol = getCurrencySymbol(currency);
+
+  function getCategoryLabel(cat: ExpenseCategory): string {
+    switch (cat) {
+      case 'supplier_stock':
+        return tr('Supplier Stock / Ingredients', 'Beszállítói készlet / Alapanyagok');
+      case 'utilities':
+        return tr('Utilities (Electric / Water / Gas)', 'Rezsi (Áram / Víz / Gáz)');
+      case 'rent':
+        return tr('Rent & Lease', 'Bérleti díj és lízing');
+      case 'maintenance':
+        return tr('Equipment & Maintenance', 'Eszközök és karbantartás');
+      case 'marketing':
+        return tr('Marketing & Promos', 'Marketing és promóciók');
+      case 'other':
+        return tr('Other Operating Expense', 'Egyéb működési költség');
+    }
+  }
+
+  function getPaymentMethodLabel(method: string): string {
+    switch (method) {
+      case 'cash':
+        return tr('Cash', 'Készpénz');
+      case 'card':
+        return tr('Card', 'Kártya');
+      case 'bank_transfer':
+        return tr('Bank Transfer', 'Átutalás');
+      default:
+        return method.replace('_', ' ');
+    }
+  }
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [todayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [subTab, setSubTab] = useState<'expenses' | 'daily' | 'zreports'>('expenses');
@@ -189,7 +221,7 @@ export function FinanceManager({
       });
       const json = (await res.json().catch(() => ({}))) as FinanceResponse;
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not load finance report');
+        setErrorMsg(json.error || tr('Could not load finance report', 'Nem sikerült betölteni a pénzügyi jelentést'));
         return;
       }
       setTablesAvailable(json.financeTablesAvailable);
@@ -205,11 +237,11 @@ export function FinanceManager({
         setTakeawayVatInput(String(json.vatSettings.vat_takeaway_percent ?? 5));
       }
     } catch {
-      setErrorMsg('Network error loading finance data');
+      setErrorMsg(tr('Network error loading finance data', 'Hálózati hiba a pénzügyi adatok betöltésekor'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     let active = true;
@@ -238,13 +270,13 @@ export function FinanceManager({
       });
       const json = (await res.json().catch(() => ({}))) as { image_url?: string; error?: string };
       if (!res.ok || !json.image_url) {
-        setErrorMsg(json.error || 'Could not upload receipt photo');
+        setErrorMsg(json.error || tr('Could not upload receipt photo', 'Nem sikerült feltölteni a számlafotót'));
         return;
       }
       setExpReceiptUrl(json.image_url);
-      setStatusMsg('Invoice photo uploaded and attached.');
+      setStatusMsg(tr('Invoice photo uploaded and attached.', 'Számlafotó feltöltve és csatolva.'));
     } catch {
-      setErrorMsg('Network error uploading receipt photo');
+      setErrorMsg(tr('Network error uploading receipt photo', 'Hálózati hiba a számlafotó feltöltésekor'));
     } finally {
       setUploadingReceipt(false);
     }
@@ -275,11 +307,14 @@ export function FinanceManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save expense');
+        setErrorMsg(json.error || tr('Could not save expense', 'Nem sikerült menteni a kiadást'));
         return;
       }
       setStatusMsg(
-        `Logged ${CATEGORY_LABELS[expCategory]} expense (${formatPrice(Number(expAmount || 0), currency)})${expRestockId && Number(expRestockQty) > 0 ? ' + restocked inventory' : ''}`
+        tr(
+          `Logged ${CATEGORY_LABELS[expCategory]} expense (${formatPrice(Number(expAmount || 0), currency)})${expRestockId && Number(expRestockQty) > 0 ? ' + restocked inventory' : ''}`,
+          `Rögzítve: ${getCategoryLabel(expCategory)} (${formatPrice(Number(expAmount || 0), currency)})${expRestockId && Number(expRestockQty) > 0 ? ' + készlet feltöltve' : ''}`
+        )
       );
       setExpVendor('');
       setExpInvoiceNo('');
@@ -290,7 +325,7 @@ export function FinanceManager({
       setExpNotes('');
       await loadFinance(selectedMonth);
     } catch {
-      setErrorMsg('Network error recording expense');
+      setErrorMsg(tr('Network error recording expense', 'Hálózati hiba a kiadás rögzítésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -304,12 +339,12 @@ export function FinanceManager({
       });
       if (!res.ok) {
         const json = (await res.json().catch(() => ({}))) as { error?: string };
-        setErrorMsg(json.error || 'Could not delete expense');
+        setErrorMsg(json.error || tr('Could not delete expense', 'Nem sikerült törölni a kiadást'));
         return;
       }
       await loadFinance(selectedMonth);
     } catch {
-      setErrorMsg('Network error deleting expense');
+      setErrorMsg(tr('Network error deleting expense', 'Hálózati hiba a kiadás törlésekor'));
     }
   }
 
@@ -362,15 +397,18 @@ export function FinanceManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not update VAT settings');
+        setErrorMsg(json.error || tr('Could not update VAT settings', 'Nem sikerült frissíteni az ÁFA-beállításokat'));
         return;
       }
       setStatusMsg(
-        `VAT rates updated: Dine-In ${dineInVatInput}% • Takeaway ${takeawayVatInput}%`
+        tr(
+          `VAT rates updated: Dine-In ${dineInVatInput}% • Takeaway ${takeawayVatInput}%`,
+          `ÁFA-kulcsok frissítve: Helyben fogyasztás ${dineInVatInput}% • Elvitel ${takeawayVatInput}%`
+        )
       );
       await loadFinance(selectedMonth);
     } catch {
-      setErrorMsg('Network error updating VAT settings');
+      setErrorMsg(tr('Network error updating VAT settings', 'Hálózati hiba az ÁFA-beállítások frissítésekor'));
     } finally {
       setSavingVat(false);
     }
@@ -424,14 +462,17 @@ export function FinanceManager({
             className="px-3.5 py-0.5"
             contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
           >
-            FINANCE, SUPPLIER INVOICES &amp; NET PROFIT
+            {tr('FINANCE, SUPPLIER INVOICES & NET PROFIT', 'PÉNZÜGYEK, BESZÁLLÍTÓI SZÁMLÁK ÉS NETTÓ PROFIT')}
           </BrushBadge>
           <h2 className="font-display text-2xl font-black uppercase tracking-tight text-[#18181B]">
-            Profit, Expenses &amp; Cash Closing
+            {tr('Profit, Expenses & Cash Closing', 'Profit, kiadások és pénztárzárás')}
           </h2>
           <p className="text-xs text-stone-500">
-            Track gross POS sales vs supplier bills, utility expenses, staff payroll, and Z-Report
-            closings for <strong>{restaurantName}</strong> ({currency}).
+            {tr(
+              'Track gross POS sales vs supplier bills, utility expenses, staff payroll, and Z-Report closings for',
+              'Kövesd a bruttó kasszaforgalmat, beszállítói számlákat, rezsit, bérszámfejtést és Z-jelentéseket:'
+            )}{' '}
+            <strong>{restaurantName}</strong> ({currency}).
           </p>
         </div>
 
@@ -443,12 +484,15 @@ export function FinanceManager({
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="bg-transparent font-bold outline-none"
-              aria-label="Finance month"
+              aria-label={tr('Finance month', 'Pénzügyi hónap')}
             />
           </label>
 
           <ActionTooltip
-            text="Counts the cash drawer at closing time and compares expected vs. actual cash."
+            text={tr(
+              'Counts the cash drawer at closing time and compares expected vs. actual cash.',
+              'Záráskor összeszámolja a kasszafiókot, és összehasonlítja a várt és a tényleges készpénzt.'
+            )}
             placement="bottom"
           >
             <button
@@ -457,12 +501,15 @@ export function FinanceManager({
               className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
             >
               <Receipt className="h-4 w-4" />
-              End-of-Day Z-Report
+              {tr('End-of-Day Z-Report', 'Napi Z-jelentés')}
             </button>
           </ActionTooltip>
 
           <ActionTooltip
-            text="Downloads this month's logged supplier invoices and expenses as a CSV spreadsheet."
+            text={tr(
+              "Downloads this month's logged supplier invoices and expenses as a CSV spreadsheet.",
+              'Letölti a hónap rögzített beszállítói számláit és kiadásait CSV-táblázatként.'
+            )}
             placement="bottom"
           >
             <button
@@ -472,7 +519,7 @@ export function FinanceManager({
               className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-black text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] disabled:opacity-45"
             >
               <Download className="h-4 w-4 text-[#EA580C]" />
-              Export Expenses CSV
+              {tr('Export Expenses CSV', 'Kiadások exportálása (CSV)')}
             </button>
           </ActionTooltip>
         </div>
@@ -480,9 +527,11 @@ export function FinanceManager({
 
       {!tablesAvailable && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900">
-          Finance tables (<code>business_expenses</code>, <code>daily_z_reports</code>) have not
-          been migrated in Supabase yet. Run{' '}
-          <code>supabase/migrations/add_inventory_finance_zreport.sql</code> in Supabase.
+          {tr('Finance tables', 'A pénzügyi táblák')} (<code>business_expenses</code>,{' '}
+          <code>daily_z_reports</code>){' '}
+          {tr('have not been migrated in Supabase yet. Run', 'még nincsenek migrálva a Supabase-ben. Futtasd a')}{' '}
+          <code>supabase/migrations/add_inventory_finance_zreport.sql</code>{' '}
+          {tr('in Supabase.', 'fájlt a Supabase-ben.')}
         </div>
       )}
 
@@ -490,7 +539,7 @@ export function FinanceManager({
         <div className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
           <span>{errorMsg}</span>
           <button type="button" onClick={() => setErrorMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -499,7 +548,7 @@ export function FinanceManager({
         <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           <span>{statusMsg}</span>
           <button type="button" onClick={() => setStatusMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -509,7 +558,7 @@ export function FinanceManager({
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Gross POS Sales
+              {tr('Gross POS Sales', 'Bruttó kasszaforgalom')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-[#EA580C]">
               <Receipt className="h-4 w-4" />
@@ -519,8 +568,8 @@ export function FinanceManager({
             {formatPrice(summary.grossPosSales, currency)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            {summary.totalOrdersCount} paid orders • Cash{' '}
-            {formatPrice(summary.cashSales, currency)} / Card{' '}
+            {summary.totalOrdersCount} {tr('paid orders', 'fizetett rendelés')} • {tr('Cash', 'Készpénz')}{' '}
+            {formatPrice(summary.cashSales, currency)} / {tr('Card', 'Kártya')}{' '}
             {formatPrice(summary.cardSales, currency)}
           </p>
         </div>
@@ -528,7 +577,7 @@ export function FinanceManager({
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Supplier &amp; Bills Expenses
+              {tr('Supplier & Bills Expenses', 'Beszállítói és egyéb kiadások')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-[#18181B]">
               <Banknote className="h-4 w-4" />
@@ -538,14 +587,14 @@ export function FinanceManager({
             {formatPrice(summary.totalExpenses, currency)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            {expenses.length} recorded invoices &amp; bills ({selectedMonth})
+            {expenses.length} {tr('recorded invoices & bills', 'rögzített számla és tétel')} ({selectedMonth})
           </p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Staff Payroll
+              {tr('Staff Payroll', 'Személyzeti bérköltség')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-[#EA580C]">
               <Wallet className="h-4 w-4" />
@@ -554,7 +603,9 @@ export function FinanceManager({
           <p className="mt-3 font-display text-3xl font-black text-[#18181B]">
             {formatPrice(summary.staffPayroll, currency)}
           </p>
-          <p className="mt-1 text-xs text-stone-500">Salaries, advances &amp; bonuses paid</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {tr('Salaries, advances & bonuses paid', 'Kifizetett fizetések, előlegek és bónuszok')}
+          </p>
         </div>
 
         <div
@@ -570,7 +621,7 @@ export function FinanceManager({
                 summary.trueNetProfit >= 0 ? 'text-emerald-700' : 'text-red-700'
               }`}
             >
-              True Net Profit
+              {tr('True Net Profit', 'Tényleges nettó profit')}
             </span>
             <span
               className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${
@@ -588,7 +639,7 @@ export function FinanceManager({
             {formatPrice(summary.trueNetProfit, currency)}
           </p>
           <p className="mt-1 text-xs font-bold text-stone-600">
-            Net Margin: {summary.profitMarginPct.toFixed(1)}%
+            {tr('Net Margin:', 'Nettó árrés:')} {summary.profitMarginPct.toFixed(1)}%
           </p>
         </div>
       </div>
@@ -603,19 +654,24 @@ export function FinanceManager({
               className="px-3.5 py-0.5"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
-              AUTOMATIC VAT SPLITTING
+              {tr('AUTOMATIC VAT SPLITTING', 'AUTOMATIKUS ÁFA-MEGOSZTÁS')}
             </BrushBadge>
             <h3 className="mt-1 text-base font-black uppercase tracking-tight text-[#18181B]">
-              Tax Settings &amp; Accountant VAT Summary
+              {tr('Tax Settings & Accountant VAT Summary', 'Adóbeállítások és könyvelői ÁFA-összesítő')}
             </h3>
             <p className="text-xs text-stone-500">
-              POS orders automatically apply Dine-In vs. Takeaway VAT rates and export ready-to-file
-              bookkeeping CSVs.
+              {tr(
+                'POS orders automatically apply Dine-In vs. Takeaway VAT rates and export ready-to-file bookkeeping CSVs.',
+                'A kasszarendelések automatikusan alkalmazzák a helyben fogyasztás vs. elviteli ÁFA-kulcsokat, és könyvelésre kész CSV-t exportálnak.'
+              )}
             </p>
           </div>
 
           <ActionTooltip
-            text="Exports monthly sales split by Dine-In and Takeaway VAT rates for your accountant."
+            text={tr(
+              'Exports monthly sales split by Dine-In and Takeaway VAT rates for your accountant.',
+              'Exportálja a havi forgalmat helyben fogyasztási és elviteli ÁFA-kulcsok szerint a könyvelő számára.'
+            )}
             placement="left"
           >
             <button
@@ -625,7 +681,7 @@ export function FinanceManager({
               className="inline-flex items-center gap-1.5 rounded-2xl bg-[#18181B] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-[#F59E0B] hover:bg-stone-800 disabled:opacity-45 transition"
             >
               <Download className="h-4 w-4" />
-              Download Accountant Report (CSV)
+              {tr('Download Accountant Report (CSV)', 'Könyvelői jelentés letöltése (CSV)')}
             </button>
           </ActionTooltip>
         </div>
@@ -637,7 +693,7 @@ export function FinanceManager({
           >
             <div>
               <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                Dine-In VAT %
+                {tr('Dine-In VAT %', 'Helyben fogyasztás ÁFA %')}
               </label>
               <input
                 type="number"
@@ -651,7 +707,7 @@ export function FinanceManager({
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                Takeaway VAT %
+                {tr('Takeaway VAT %', 'Elviteles ÁFA %')}
               </label>
               <input
                 type="number"
@@ -670,7 +726,7 @@ export function FinanceManager({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
-                {savingVat ? 'Saving...' : 'Save VAT Rates'}
+                {savingVat ? tr('Saving...', 'Mentés...') : tr('Save VAT Rates', 'ÁFA-kulcsok mentése')}
               </button>
             </div>
           </form>
@@ -678,39 +734,39 @@ export function FinanceManager({
           <div className="lg:col-span-7 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
             <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5">
               <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                Dine-In ({vatSummary?.dineInRate ?? Number(dineInVatInput)}%)
+                {tr('Dine-In', 'Helyben')} ({vatSummary?.dineInRate ?? Number(dineInVatInput)}%)
               </p>
               <p className="mt-1 font-mono text-base font-black text-[#18181B]">
                 {formatPrice(vatSummary?.dineInGross ?? 0, currency)}
               </p>
               <p className="mt-0.5 text-[11px] text-stone-600">
-                Net {formatPrice(vatSummary?.dineInNet ?? 0, currency)} · VAT{' '}
+                {tr('Net', 'Nettó')} {formatPrice(vatSummary?.dineInNet ?? 0, currency)} · {tr('VAT', 'ÁFA')}{' '}
                 {formatPrice(vatSummary?.dineInVat ?? 0, currency)}
               </p>
             </div>
 
             <div className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-3.5">
               <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                Takeaway ({vatSummary?.takeawayRate ?? Number(takeawayVatInput)}%)
+                {tr('Takeaway', 'Elvitel')} ({vatSummary?.takeawayRate ?? Number(takeawayVatInput)}%)
               </p>
               <p className="mt-1 font-mono text-base font-black text-[#18181B]">
                 {formatPrice(vatSummary?.takeawayGross ?? 0, currency)}
               </p>
               <p className="mt-0.5 text-[11px] text-stone-600">
-                Net {formatPrice(vatSummary?.takeawayNet ?? 0, currency)} · VAT{' '}
+                {tr('Net', 'Nettó')} {formatPrice(vatSummary?.takeawayNet ?? 0, currency)} · {tr('VAT', 'ÁFA')}{' '}
                 {formatPrice(vatSummary?.takeawayVat ?? 0, currency)}
               </p>
             </div>
 
             <div className="rounded-2xl border border-[#EA580C]/25 bg-orange-50/70 p-3.5">
               <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                Total VAT Collected
+                {tr('Total VAT Collected', 'Összes beszedett ÁFA')}
               </p>
               <p className="mt-1 font-mono text-base font-black text-[#EA580C]">
                 {formatPrice(vatSummary?.totalVatCollected ?? 0, currency)}
               </p>
               <p className="mt-0.5 text-[11px] font-bold text-stone-600">
-                Pre-Tax Net: {formatPrice(vatSummary?.totalNetSales ?? 0, currency)}
+                {tr('Pre-Tax Net:', 'Adózás előtti nettó:')} {formatPrice(vatSummary?.totalNetSales ?? 0, currency)}
               </p>
             </div>
           </div>
@@ -722,18 +778,20 @@ export function FinanceManager({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-              Log Supplier Invoice or Daily Expense
+              {tr('Log Supplier Invoice or Daily Expense', 'Beszállítói számla vagy napi kiadás rögzítése')}
             </h3>
             <p className="text-xs text-stone-500">
-              Optionally link a supplier invoice to auto-increment raw ingredient stock and restore
-              sold-out dishes.
+              {tr(
+                'Optionally link a supplier invoice to auto-increment raw ingredient stock and restore sold-out dishes.',
+                'Opcionálisan köss össze egy beszállítói számlát az alapanyagkészlet automatikus növeléséhez és a kifogyott ételek visszaállításához.'
+              )}
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSaveExpense} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-xs font-bold text-stone-600">Date *</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Date *', 'Dátum *')}</label>
             <input
               type="date"
               required
@@ -744,37 +802,35 @@ export function FinanceManager({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-stone-600">Category *</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Category *', 'Kategória *')}</label>
             <select
               value={expCategory}
               onChange={(e) => setExpCategory(e.target.value as ExpenseCategory)}
               className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
             >
-              {(Object.entries(CATEGORY_LABELS) as [ExpenseCategory, string][]).map(
-                ([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                )
-              )}
+              {(Object.keys(CATEGORY_LABELS) as ExpenseCategory[]).map((key) => (
+                <option key={key} value={key}>
+                  {getCategoryLabel(key)}
+                </option>
+              ))}
             </select>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-stone-600">Vendor / Payee *</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Vendor / Payee *', 'Szállító / Kedvezményezett *')}</label>
             <input
               type="text"
               required
               value={expVendor}
               onChange={(e) => setExpVendor(e.target.value)}
-              placeholder="Metro Wholesale, Electric Co..."
+              placeholder={tr('Metro Wholesale, Electric Co...', 'Metro Nagyker, Áramszolgáltató...')}
               className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C]"
             />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-bold text-stone-600">
-              Amount ({currencySymbol}) *
+              {tr('Amount', 'Összeg')} ({currencySymbol}) *
             </label>
             <input
               type="number"
@@ -789,7 +845,7 @@ export function FinanceManager({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-stone-600">Invoice #</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Invoice #', 'Számlaszám')}</label>
             <input
               type="text"
               value={expInvoiceNo}
@@ -800,28 +856,28 @@ export function FinanceManager({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-stone-600">Payment Method</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Payment Method', 'Fizetési mód')}</label>
             <select
               value={expMethod}
               onChange={(e) => setExpMethod(e.target.value as ExpensePaymentMethod)}
               className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
             >
-              <option value="cash">Cash (Deducts from Drawer)</option>
-              <option value="card">Business Card</option>
-              <option value="bank_transfer">Bank Transfer</option>
+              <option value="cash">{tr('Cash (Deducts from Drawer)', 'Készpénz (Kasszafiókból levonva)')}</option>
+              <option value="card">{tr('Business Card', 'Céges kártya')}</option>
+              <option value="bank_transfer">{tr('Bank Transfer', 'Banki átutalás')}</option>
             </select>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-bold text-stone-600">
-              Auto-Restock Ingredient (Optional)
+              {tr('Auto-Restock Ingredient (Optional)', 'Automatikus alapanyag-feltöltés (Opcionális)')}
             </label>
             <select
               value={expRestockId}
               onChange={(e) => setExpRestockId(e.target.value)}
               className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
             >
-              <option value="">None (Expense only)</option>
+              <option value="">{tr('None (Expense only)', 'Nincs (Csak kiadás)')}</option>
               {inventoryOptions.map((inv) => (
                 <option key={inv.id} value={inv.id}>
                   {inv.name} ({inv.current_stock} {inv.unit})
@@ -832,7 +888,7 @@ export function FinanceManager({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-stone-600">
-              Restock Qty
+              {tr('Restock Qty', 'Feltöltési mennyiség')}
             </label>
             <input
               type="number"
@@ -841,18 +897,18 @@ export function FinanceManager({
               disabled={!expRestockId}
               value={expRestockQty}
               onChange={(e) => setExpRestockQty(e.target.value)}
-              placeholder="e.g. 20"
+              placeholder={tr('e.g. 20', 'pl. 20')}
               className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C] disabled:bg-stone-100"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-bold text-stone-600">Notes</label>
+            <label className="mb-1 block text-xs font-bold text-stone-600">{tr('Notes', 'Megjegyzés')}</label>
             <input
               type="text"
               value={expNotes}
               onChange={(e) => setExpNotes(e.target.value)}
-              placeholder="Weekly mozzarella & flour delivery..."
+              placeholder={tr('Weekly mozzarella & flour delivery...', 'Heti mozzarella és lisztszállítmány...')}
               className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C]"
             />
           </div>
@@ -864,7 +920,7 @@ export function FinanceManager({
               ) : (
                 <Upload className="h-3.5 w-3.5 text-[#EA580C]" />
               )}
-              {expReceiptUrl ? 'Invoice Attached' : 'Attach Invoice Photo'}
+              {expReceiptUrl ? tr('Invoice Attached', 'Számla csatolva') : tr('Attach Invoice Photo', 'Számlafotó csatolása')}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
@@ -880,7 +936,7 @@ export function FinanceManager({
               className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
             >
               <Plus className="h-4 w-4" />
-              {submitting ? 'Saving...' : 'Record Expense'}
+              {submitting ? tr('Saving...', 'Mentés...') : tr('Record Expense', 'Kiadás rögzítése')}
             </button>
           </div>
         </form>
@@ -892,9 +948,9 @@ export function FinanceManager({
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['expenses', `Expense & Invoice Ledger (${expenses.length})`],
-                ['daily', `Daily Profit Breakdown (${dailyBreakdown.length})`],
-                ['zreports', `Cash Z-Report History (${zReports.length})`],
+                ['expenses', `${tr('Expense & Invoice Ledger', 'Kiadási és számlakönyv')} (${expenses.length})`],
+                ['daily', `${tr('Daily Profit Breakdown', 'Napi profit bontás')} (${dailyBreakdown.length})`],
+                ['zreports', `${tr('Cash Z-Report History', 'Készpénzes Z-jelentés előzmények')} (${zReports.length})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -916,27 +972,27 @@ export function FinanceManager({
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-stone-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-            Loading finance ledger...
+            {tr('Loading finance ledger...', 'Pénzügyi főkönyv betöltése...')}
           </div>
         ) : subTab === 'expenses' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-black">Date</th>
-                  <th className="px-4 py-3 font-black">Vendor &amp; Category</th>
-                  <th className="px-4 py-3 font-black">Invoice #</th>
-                  <th className="px-4 py-3 font-black">Method</th>
-                  <th className="px-4 py-3 font-black">Amount</th>
-                  <th className="px-4 py-3 font-black">Restock / Receipt</th>
-                  <th className="px-4 py-3 font-black text-right">Actions</th>
+                  <th className="px-4 py-3 font-black">{tr('Date', 'Dátum')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Vendor & Category', 'Szállító és kategória')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Invoice #', 'Számlaszám')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Method', 'Fizetési mód')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Amount', 'Összeg')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Restock / Receipt', 'Feltöltés / Számla')}</th>
+                  <th className="px-4 py-3 font-black text-right">{tr('Actions', 'Műveletek')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {expenses.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-stone-500">
-                      No expenses recorded for {selectedMonth}.
+                      {tr(`No expenses recorded for ${selectedMonth}.`, `Nincs rögzített kiadás erre a hónapra: ${selectedMonth}.`)}
                     </td>
                   </tr>
                 ) : (
@@ -945,13 +1001,13 @@ export function FinanceManager({
                       <td className="px-4 py-3 font-semibold text-stone-700">{exp.expense_date}</td>
                       <td className="px-4 py-3">
                         <p className="font-bold text-[#18181B]">{exp.vendor_name}</p>
-                        <p className="text-[11px] text-stone-500">{CATEGORY_LABELS[exp.category]}</p>
+                        <p className="text-[11px] text-stone-500">{getCategoryLabel(exp.category)}</p>
                       </td>
                       <td className="px-4 py-3 font-mono text-stone-600">
                         {exp.invoice_number || '—'}
                       </td>
                       <td className="px-4 py-3 uppercase text-[10px] font-bold text-stone-600">
-                        {exp.payment_method.replace('_', ' ')}
+                        {getPaymentMethodLabel(exp.payment_method)}
                       </td>
                       <td className="px-4 py-3 font-mono font-black text-[#18181B]">
                         {formatPrice(exp.amount, currency)}
@@ -960,7 +1016,7 @@ export function FinanceManager({
                         <div className="flex flex-wrap items-center gap-1.5">
                           {exp.restock_quantity > 0 && (
                             <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                              <PackagePlus className="h-3 w-3" />+{exp.restock_quantity} stock
+                              <PackagePlus className="h-3 w-3" />+{exp.restock_quantity} {tr('stock', 'készlet')}
                             </span>
                           )}
                           {exp.receipt_image_url && (
@@ -971,7 +1027,7 @@ export function FinanceManager({
                               className="inline-flex items-center gap-1 rounded bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-[#EA580C] hover:underline"
                             >
                               <ExternalLink className="h-3 w-3" />
-                              Invoice
+                              {tr('Invoice', 'Számla')}
                             </a>
                           )}
                         </div>
@@ -981,7 +1037,7 @@ export function FinanceManager({
                           type="button"
                           onClick={() => void handleDeleteExpense(exp.id)}
                           className="rounded-lg p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600"
-                          title="Delete expense"
+                          title={tr('Delete expense', 'Kiadás törlése')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -997,19 +1053,22 @@ export function FinanceManager({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-black">Date</th>
-                  <th className="px-4 py-3 font-black">Paid Orders</th>
-                  <th className="px-4 py-3 font-black">Gross Sales</th>
-                  <th className="px-4 py-3 font-black">Expenses</th>
-                  <th className="px-4 py-3 font-black">Payroll Paid</th>
-                  <th className="px-4 py-3 font-black text-right">Net Day Profit</th>
+                  <th className="px-4 py-3 font-black">{tr('Date', 'Dátum')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Paid Orders', 'Fizetett rendelések')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Gross Sales', 'Bruttó forgalom')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Expenses', 'Kiadások')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Payroll Paid', 'Kifizetett bér')}</th>
+                  <th className="px-4 py-3 font-black text-right">{tr('Net Day Profit', 'Napi nettó profit')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {dailyBreakdown.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
-                      No POS orders, expenses, or payroll entries yet in {selectedMonth}.
+                      {tr(
+                        `No POS orders, expenses, or payroll entries yet in ${selectedMonth}.`,
+                        `Még nincs kasszarendelés, kiadás vagy bérbejegyzés ebben a hónapban: ${selectedMonth}.`
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -1046,20 +1105,21 @@ export function FinanceManager({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-black">Report Date</th>
-                  <th className="px-4 py-3 font-black">Closed By</th>
-                  <th className="px-4 py-3 font-black">Gross Sales</th>
-                  <th className="px-4 py-3 font-black">Expected Cash</th>
-                  <th className="px-4 py-3 font-black">Counted Cash</th>
-                  <th className="px-4 py-3 font-black text-right">Cash Variance</th>
+                  <th className="px-4 py-3 font-black">{tr('Report Date', 'Jelentés dátuma')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Closed By', 'Lezárta')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Gross Sales', 'Bruttó forgalom')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Expected Cash', 'Várt készpénz')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Counted Cash', 'Számolt készpénz')}</th>
+                  <th className="px-4 py-3 font-black text-right">{tr('Cash Variance', 'Kasszaeltérés')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {zReports.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
-                      No End-of-Day Z-Reports saved in {selectedMonth}. Click{' '}
-                      <strong>End-of-Day Z-Report</strong> above to close today&apos;s drawer.
+                      {tr(`No End-of-Day Z-Reports saved in ${selectedMonth}. Click`, `Nincs mentett napi Z-jelentés ebben a hónapban: ${selectedMonth}. Kattints a`)}{' '}
+                      <strong>{tr('End-of-Day Z-Report', 'Napi Z-jelentés')}</strong>{' '}
+                      {tr("above to close today's drawer.", 'gombra a mai kasszafiók lezárásához.')}
                     </td>
                   </tr>
                 ) : (

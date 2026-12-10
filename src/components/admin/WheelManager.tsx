@@ -28,6 +28,7 @@ import {
   resolveStampIconUrl,
   type LoyaltyAssetOption,
 } from '@/lib/loyalty-cards';
+import { useLanguage } from '@/lib/i18n';
 import type { Restaurant, WheelPrize } from '@/types/database';
 
 interface WheelManagerProps {
@@ -49,6 +50,7 @@ export function WheelManager({
   onGamificationChange,
   onRestaurantUpdated,
 }: WheelManagerProps) {
+  const { tr } = useLanguage();
   const [gamificationEnabled, setGamificationEnabled] = useState(
     restaurant.gamification_enabled
   );
@@ -109,18 +111,21 @@ export function WheelManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to update wheel mode');
+        setError(data.error || tr('Failed to update wheel mode', 'Nem sikerült frissíteni a szerencsekerék módot'));
         return;
       }
       setGamificationEnabled(next);
       onGamificationChange(next);
       setStatusMsg(
         next
-          ? 'Spin-the-Wheel mode enabled for counter, chair, and table QR scans.'
-          : 'Static Welcome Offer mode enabled.'
+          ? tr(
+              'Spin-the-Wheel mode enabled for counter, chair, and table QR scans.',
+              'Szerencsekerék mód engedélyezve a pultos, székes és asztali QR-beolvasásokhoz.'
+            )
+          : tr('Static Welcome Offer mode enabled.', 'Statikus üdvözlő ajánlat mód engedélyezve.')
       );
     } catch {
-      setError('Network error updating wheel mode');
+      setError(tr('Network error updating wheel mode', 'Hálózati hiba a szerencsekerék mód frissítésekor'));
     } finally {
       setSavingToggle(false);
     }
@@ -147,13 +152,18 @@ export function WheelManager({
         error?: string;
       };
       if (!res.ok || !json.image_url) {
-        setError(json.error || 'Could not upload custom card background');
+        setError(json.error || tr('Could not upload custom card background', 'Nem sikerült feltölteni az egyedi kártyahátteret'));
         return;
       }
       setStampCardBg(json.image_url);
-      setStatusMsg('Custom background uploaded! Click "Save Card Design" to publish to customers.');
+      setStatusMsg(
+        tr(
+          'Custom background uploaded! Click "Save Card Design" to publish to customers.',
+          'Egyedi háttér feltöltve! Kattints a „Kártyadizájn mentése” gombra a közzétételhez.'
+        )
+      );
     } catch {
-      setError('Network error uploading custom background');
+      setError(tr('Network error uploading custom background', 'Hálózati hiba az egyedi háttér feltöltésekor'));
     } finally {
       setUploadingCustomBg(false);
     }
@@ -200,7 +210,7 @@ export function WheelManager({
         error?: string;
       };
       if (!res.ok) {
-        setError(data.error || 'Could not save Digital Stamp Card settings');
+        setError(data.error || tr('Could not save Digital Stamp Card settings', 'Nem sikerült menteni a digitális pecsétkártya beállításait'));
         return;
       }
       if (data.restaurant) {
@@ -208,11 +218,14 @@ export function WheelManager({
       }
       setStatusMsg(
         stampEnabled
-          ? `Card Design saved! Eat ${safeTarget} times -> ${stampRewardTitle}`
-          : 'Digital Stamp Card disabled.'
+          ? tr(
+              `Card Design saved! Eat ${safeTarget} times -> ${stampRewardTitle}`,
+              `Kártyadizájn mentve! ${safeTarget} látogatás után -> ${stampRewardTitle}`
+            )
+          : tr('Digital Stamp Card disabled.', 'Digitális pecsétkártya kikapcsolva.')
       );
     } catch {
-      setError('Network error updating Stamp Card settings');
+      setError(tr('Network error updating Stamp Card settings', 'Hálózati hiba a pecsétkártya beállításainak frissítésekor'));
     } finally {
       setSavingStamp(false);
     }
@@ -237,15 +250,15 @@ export function WheelManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to add prize');
+        setError(data.error || tr('Failed to add prize', 'Nem sikerült hozzáadni a nyereményt'));
         return;
       }
       setPrizes((prev) => [...prev, data.prize]);
       setNewLabel('');
       setNewWeight('25');
-      setStatusMsg(`Added prize "${data.prize.label}"`);
+      setStatusMsg(tr(`Added prize "${data.prize.label}"`, `Nyeremény hozzáadva: "${data.prize.label}"`));
     } catch {
-      setError('Network error adding prize');
+      setError(tr('Network error adding prize', 'Hálózati hiba a nyeremény hozzáadásakor'));
     } finally {
       setAdding(false);
     }
@@ -270,13 +283,13 @@ export function WheelManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to save prize');
+        setError(data.error || tr('Failed to save prize', 'Nem sikerült menteni a nyereményt'));
         return;
       }
       setPrizes((prev) => prev.map((p) => (p.id === prize.id ? data.prize : p)));
-      setStatusMsg(`Saved "${data.prize.label}"`);
+      setStatusMsg(tr(`Saved "${data.prize.label}"`, `Mentve: "${data.prize.label}"`));
     } catch {
-      setError('Network error saving prize');
+      setError(tr('Network error saving prize', 'Hálózati hiba a nyeremény mentésekor'));
     } finally {
       setBusyId(null);
     }
@@ -317,10 +330,10 @@ export function WheelManager({
         setPrizes((prev) => prev.filter((p) => p.id !== id));
       } else {
         const data = await res.json();
-        setError(data.error || 'Failed to delete prize');
+        setError(data.error || tr('Failed to delete prize', 'Nem sikerült törölni a nyereményt'));
       }
     } catch {
-      setError('Network error deleting prize');
+      setError(tr('Network error deleting prize', 'Hálózati hiba a nyeremény törlésekor'));
     } finally {
       setBusyId(null);
     }
@@ -338,15 +351,21 @@ export function WheelManager({
             contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
           >
             <Sparkles className="h-3 w-3" />
-            Gamified Lead Capture
+            {tr('Gamified Lead Capture', 'Játékosított vendégszerzés')}
           </BrushBadge>
           <h2 className="text-lg font-black uppercase tracking-tight text-[#18181B]">
-            Spin-the-Wheel Reward Mode
+            {tr('Spin-the-Wheel Reward Mode', 'Szerencsekerék jutalmazási mód')}
           </h2>
           <p className="text-xs text-stone-500">
             {gamificationEnabled
-              ? 'Guests spin your customized prize wheel after entering their details.'
-              : `Wheel is OFF — guests receive your static offer: "${restaurant.welcome_offer_text}"`}
+              ? tr(
+                  'Guests spin your customized prize wheel after entering their details.',
+                  'A vendégek adataik megadása után megpörgethetik az egyedi nyereménykereket.'
+                )
+              : tr(
+                  `Wheel is OFF — guests receive your static offer: "${restaurant.welcome_offer_text}"`,
+                  `A kerék KI van kapcsolva — a vendégek a statikus ajánlatot kapják: "${restaurant.welcome_offer_text}"`
+                )}
           </p>
         </div>
 
@@ -361,7 +380,9 @@ export function WheelManager({
           }`}
         >
           {savingToggle && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {gamificationEnabled ? 'Spin Wheel: ON' : 'Spin Wheel: OFF'}
+          {gamificationEnabled
+            ? tr('Spin Wheel: ON', 'Szerencsekerék: BE')
+            : tr('Spin Wheel: OFF', 'Szerencsekerék: KI')}
         </button>
       </div>
 
@@ -391,19 +412,27 @@ export function WheelManager({
               contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
               <Palette className="h-3 w-3" />
-              LOYALTY CARD DESIGN STUDIO
+              {tr('LOYALTY CARD DESIGN STUDIO', 'HŰSÉGKÁRTYA TERVEZŐ STÚDIÓ')}
             </BrushBadge>
             <h3 className="mt-1.5 text-base sm:text-lg font-black uppercase tracking-tight text-[#18181B]">
-              Digital Stamp Card (&ldquo;Eat {stampTarget} Times, Get #{stampTarget + 1} Free&rdquo;)
+              {tr(
+                `Digital Stamp Card ("Eat ${stampTarget} Times, Get #${stampTarget + 1} Free")`,
+                `Digitális pecsétkártya („Fogyassz ${stampTarget}×, a ${stampTarget + 1}. ingyenes”)`
+              )}
             </h3>
             <p className="text-xs text-stone-500">
-              Customize your vector background, stamp icon, contrast tint, and reward goal — and test
-              every stamp live on the phone preview.
+              {tr(
+                'Customize your vector background, stamp icon, contrast tint, and reward goal — and test every stamp live on the phone preview.',
+                'Szabd testre a vektorhátteret, a pecsétikont, a kontraszt-árnyalatot és a jutalomcélt — és teszteld minden pecsétet élőben a telefonos előnézeten.'
+              )}
             </p>
           </div>
 
           <ActionTooltip
-            text="Rewards repeat guests with a free dish after they complete a set number of paid visits."
+            text={tr(
+              'Rewards repeat guests with a free dish after they complete a set number of paid visits.',
+              'Ingyenes fogással jutalmazza a visszatérő vendégeket meghatározott számú fizetett látogatás után.'
+            )}
             placement="left"
           >
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-200 bg-[#FAF8F5] px-4 py-2 text-xs font-black text-[#18181B]">
@@ -413,7 +442,7 @@ export function WheelManager({
                 onChange={(e) => setStampEnabled(e.target.checked)}
                 className="h-4 w-4 accent-[#EA580C]"
               />
-              {stampEnabled ? 'Stamp Card Active' : 'Stamp Card Off'}
+              {stampEnabled ? tr('Stamp Card Active', 'Pecsétkártya aktív') : tr('Stamp Card Off', 'Pecsétkártya ki')}
             </label>
           </ActionTooltip>
         </div>
@@ -425,7 +454,7 @@ export function WheelManager({
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-black uppercase tracking-wider text-[#18181B]">
-                  1. Choose Card Background
+                  {tr('1. Choose Card Background', '1. Válassz kártyahátteret')}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-[11px] font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition">
                   {uploadingCustomBg ? (
@@ -433,7 +462,9 @@ export function WheelManager({
                   ) : (
                     <Upload className="h-3.5 w-3.5 text-[#EA580C]" />
                   )}
-                  {uploadingCustomBg ? 'Uploading...' : 'Upload Custom Background (.svg / .png)'}
+                  {uploadingCustomBg
+                    ? tr('Uploading...', 'Feltöltés...')
+                    : tr('Upload Custom Background (.svg / .png)', 'Egyedi háttér feltöltése (.svg / .png)')}
                   <input
                     type="file"
                     accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
@@ -495,7 +526,7 @@ export function WheelManager({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={resolveCardBackgroundUrl(stampCardBg)}
-                          alt="Custom Background"
+                          alt={tr('Custom Background', 'Egyedi háttér')}
                           className="h-full w-full object-cover"
                         />
                         <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#EA580C] text-white shadow">
@@ -503,7 +534,7 @@ export function WheelManager({
                         </span>
                       </div>
                       <p className="truncate px-1.5 py-1 text-[10px] font-bold text-[#EA580C]">
-                        Custom Upload
+                        {tr('Custom Upload', 'Egyedi feltöltés')}
                       </p>
                     </button>
                   )}
@@ -513,7 +544,7 @@ export function WheelManager({
             {/* 2. Choose Stamp Icon */}
             <div className="space-y-2">
               <label className="block text-xs font-black uppercase tracking-wider text-[#18181B]">
-                2. Choose Stamp Icon
+                {tr('2. Choose Stamp Icon', '2. Válassz pecsétikont')}
               </label>
               <div className="flex flex-wrap gap-2.5">
                 {availableStampIcons.map((icon) => {
@@ -558,10 +589,10 @@ export function WheelManager({
                   htmlFor="stamp-bg-overlay-slider"
                   className="font-black uppercase tracking-wider text-[#18181B]"
                 >
-                  3. Text Readability Tint
+                  {tr('3. Text Readability Tint', '3. Szöveg olvashatósági árnyalat')}
                 </label>
                 <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 font-mono text-[11px] font-black text-[#F59E0B]">
-                  {Math.round(stampBgOverlay * 100)}% Dark Tint
+                  {Math.round(stampBgOverlay * 100)}% {tr('Dark Tint', 'Sötétítés')}
                 </span>
               </div>
               <input
@@ -575,9 +606,9 @@ export function WheelManager({
                 className="w-full cursor-pointer accent-[#EA580C]"
               />
               <div className="flex justify-between text-[10px] font-semibold text-stone-500">
-                <span>15% (Vibrant Vector)</span>
-                <span>35% (Balanced)</span>
-                <span>65% (High Contrast)</span>
+                <span>{tr('15% (Vibrant Vector)', '15% (Élénk vektor)')}</span>
+                <span>{tr('35% (Balanced)', '35% (Kiegyensúlyozott)')}</span>
+                <span>{tr('65% (High Contrast)', '65% (Magas kontraszt)')}</span>
               </div>
             </div>
 
@@ -585,7 +616,7 @@ export function WheelManager({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-5">
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  4. Visits Target
+                  {tr('4. Visits Target', '4. Látogatási cél')}
                 </label>
                 <select
                   value={stampTarget}
@@ -598,28 +629,33 @@ export function WheelManager({
                 >
                   {[3, 4, 5, 6, 8, 9, 10].map((n) => (
                     <option key={n} value={n}>
-                      {n} paid visits ({n + 1}th dish FREE)
+                      {tr(`${n} paid visits (${n + 1}th dish FREE)`, `${n} fizetett látogatás (${n + 1}. fogás INGYENES)`)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="sm:col-span-7">
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Unlocked Reward Label
+                  {tr('Unlocked Reward Label', 'Elérhető jutalom megnevezése')}
                 </label>
                 <input
                   type="text"
                   required
                   value={stampRewardTitle}
                   onChange={(e) => setStampRewardTitle(e.target.value)}
-                  placeholder="Free Main Dish on Your Next Visit"
+                  placeholder={tr('Free Main Dish on Your Next Visit', 'Ingyenes főétel a következő látogatáskor')}
                   className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <ActionTooltip text="Saves your stamp card background, icon, readability tint, visit target, and reward text.">
+              <ActionTooltip
+                text={tr(
+                  'Saves your stamp card background, icon, readability tint, visit target, and reward text.',
+                  'Menti a pecsétkártya hátterét, ikonját, olvashatósági árnyalatát, látogatási célját és jutalomszövegét.'
+                )}
+              >
                 <button
                   type="submit"
                   disabled={savingStamp}
@@ -630,7 +666,9 @@ export function WheelManager({
                   ) : (
                     <Save className="h-4 w-4" />
                   )}
-                  {savingStamp ? 'Saving Card Design...' : 'Save Card Design'}
+                  {savingStamp
+                    ? tr('Saving Card Design...', 'Kártyadizájn mentése...')
+                    : tr('Save Card Design', 'Kártyadizájn mentése')}
                 </button>
               </ActionTooltip>
             </div>
@@ -643,11 +681,11 @@ export function WheelManager({
               <div className="mb-3 flex items-center justify-between px-2">
                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-stone-500">
                   <Smartphone className="h-3 w-3 text-[#EA580C]" />
-                  Live Phone Preview
+                  {tr('Live Phone Preview', 'Élő telefonos előnézet')}
                 </span>
                 <div className="h-1.5 w-12 rounded-full bg-stone-300" />
                 <span className="font-mono text-[10px] font-bold text-emerald-700">
-                  {previewFreeDishes > 0 ? 'UNLOCKED' : `${previewStamps}/${stampTarget}`}
+                  {previewFreeDishes > 0 ? tr('UNLOCKED', 'FELOLDVA') : `${previewStamps}/${stampTarget}`}
                 </span>
               </div>
 
@@ -657,12 +695,12 @@ export function WheelManager({
                 restaurantName={restaurant.name}
                 restaurantLogoUrl={restaurant.logo_url}
                 brandPrimaryColor={restaurant.brand_primary_color || '#EA580C'}
-                customerName="Sofia Rossi (VIP Preview)"
+                customerName={tr('Sofia Rossi (VIP Preview)', 'Kovács Anna (VIP előnézet)')}
                 walletSerial="VL-PREVIEW1"
                 visitStamps={previewStamps}
                 stampTarget={stampTarget}
                 freeDishesAvailable={previewFreeDishes}
-                rewardTitle={stampRewardTitle || 'Free Main Dish on Your Next Visit'}
+                rewardTitle={stampRewardTitle || tr('Free Main Dish on Your Next Visit', 'Ingyenes főétel a következő látogatáskor')}
                 cardBg={stampCardBg}
                 stampIcon={stampCardIcon}
                 bgOverlay={stampBgOverlay}
@@ -676,12 +714,12 @@ export function WheelManager({
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#EA580C] px-3 py-2.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] active:scale-[0.98] transition"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  Simulate Customer Visit (+1 Stamp)
+                  {tr('Simulate Customer Visit (+1 Stamp)', 'Vendéglátogatás szimulálása (+1 pecsét)')}
                 </button>
                 <button
                   type="button"
                   onClick={handleResetPreview}
-                  title="Reset simulator stamps"
+                  title={tr('Reset simulator stamps', 'Szimulátor pecsétjeinek visszaállítása')}
                   className="inline-flex items-center justify-center rounded-2xl border border-stone-200 bg-white p-2.5 text-stone-600 hover:bg-stone-100 transition"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -697,9 +735,14 @@ export function WheelManager({
         <div className="lg:col-span-5">
           <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs text-center space-y-4 lg:sticky lg:top-24">
             <div>
-              <h3 className="text-sm font-extrabold text-stone-900">Live Wheel Preview</h3>
+              <h3 className="text-sm font-extrabold text-stone-900">
+                {tr('Live Wheel Preview', 'Élő kerék előnézet')}
+              </h3>
               <p className="text-xs text-stone-500">
-                Showing {activePrizes.length} active prize slice{activePrizes.length === 1 ? '' : 's'}
+                {tr(
+                  `Showing ${activePrizes.length} active prize slice${activePrizes.length === 1 ? '' : 's'}`,
+                  `${activePrizes.length} aktív nyereményszelet látható`
+                )}
               </p>
             </div>
             <SpinWheel
@@ -720,24 +763,26 @@ export function WheelManager({
             onSubmit={handleAddPrize}
             className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs space-y-4"
           >
-            <h3 className="text-sm font-extrabold text-stone-900">Add Wheel Prize Slice</h3>
+            <h3 className="text-sm font-extrabold text-stone-900">
+              {tr('Add Wheel Prize Slice', 'Új kerékszelet hozzáadása')}
+            </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
               <div className="sm:col-span-6">
                 <label className="block text-xs font-semibold text-stone-600 mb-1">
-                  Prize Label
+                  {tr('Prize Label', 'Nyeremény neve')}
                 </label>
                 <input
                   type="text"
                   required
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder="Free Espresso"
+                  placeholder={tr('Free Espresso', 'Ingyenes eszpresszó')}
                   className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-stone-600 mb-1">
-                  Probability Weight
+                  {tr('Probability Weight', 'Valószínűségi súly')}
                 </label>
                 <input
                   type="number"
@@ -751,7 +796,7 @@ export function WheelManager({
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-xs font-semibold text-stone-600 mb-1">
-                  Slice Color
+                  {tr('Slice Color', 'Szelet színe')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -768,7 +813,7 @@ export function WheelManager({
                         onClick={() => setNewColor(c)}
                         className="h-4 w-4 rounded-full border border-black/10"
                         style={{ backgroundColor: c }}
-                        aria-label={`Select color ${c}`}
+                        aria-label={tr(`Select color ${c}`, `Szín kiválasztása: ${c}`)}
                       />
                     ))}
                   </div>
@@ -788,7 +833,7 @@ export function WheelManager({
                 contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
               >
                 {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Add Slice to Wheel
+                {tr('Add Slice to Wheel', 'Szelet hozzáadása a kerékhez')}
               </BrushBadge>
             </button>
           </form>
@@ -797,15 +842,20 @@ export function WheelManager({
           <div className="rounded-2xl border border-[#18181B]/10 bg-white shadow-xs overflow-hidden">
             <div className="border-b border-[#18181B]/10 bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between">
               <h3 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-                Wheel Slices ({prizes.length})
+                {tr('Wheel Slices', 'Kerékszeletek')} ({prizes.length})
               </h3>
-              <span className="text-xs text-stone-500">Total active weight: {totalActiveWeight}</span>
+              <span className="text-xs text-stone-500">
+                {tr('Total active weight:', 'Összes aktív súly:')} {totalActiveWeight}
+              </span>
             </div>
 
             <div className="divide-y divide-stone-100">
               {prizes.length === 0 ? (
                 <div className="p-6 text-center text-xs text-stone-500">
-                  No prizes configured yet. Add your first slice above.
+                  {tr(
+                    'No prizes configured yet. Add your first slice above.',
+                    'Még nincs beállított nyeremény. Add hozzá az első szeletet fent.'
+                  )}
                 </div>
               ) : (
                 prizes.map((prize, idx) => (
@@ -817,7 +867,7 @@ export function WheelManager({
                           style={{ backgroundColor: prize.color }}
                         />
                         <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                          {getChancePercent(prize)} chance
+                          {getChancePercent(prize)} {tr('chance', 'esély')}
                         </span>
                         <label className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 cursor-pointer">
                           <input
@@ -832,7 +882,7 @@ export function WheelManager({
                             }}
                             className="h-3.5 w-3.5 rounded border-stone-300"
                           />
-                          Active
+                          {tr('Active', 'Aktív')}
                         </label>
                       </div>
 
@@ -842,7 +892,7 @@ export function WheelManager({
                           disabled={idx === 0}
                           onClick={() => void handleMove(idx, -1)}
                           className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 disabled:opacity-30"
-                          title="Move up"
+                          title={tr('Move up', 'Mozgatás fel')}
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
@@ -851,7 +901,7 @@ export function WheelManager({
                           disabled={idx === prizes.length - 1}
                           onClick={() => void handleMove(idx, 1)}
                           className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 disabled:opacity-30"
-                          title="Move down"
+                          title={tr('Move down', 'Mozgatás le')}
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
@@ -860,7 +910,7 @@ export function WheelManager({
                           disabled={busyId === prize.id}
                           onClick={() => void handleDelete(prize.id)}
                           className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
-                          title="Delete slice"
+                          title={tr('Delete slice', 'Szelet törlése')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -898,7 +948,7 @@ export function WheelManager({
                             )
                           }
                           className="w-full rounded-xl border border-stone-300 px-2.5 py-1.5 text-sm font-mono"
-                          title="Probability weight"
+                          title={tr('Probability weight', 'Valószínűségi súly')}
                         />
                       </div>
                       <div className="sm:col-span-2 flex items-center gap-1.5">
@@ -927,7 +977,7 @@ export function WheelManager({
                           ) : (
                             <Save className="h-3 w-3" />
                           )}
-                          Save
+                          {tr('Save', 'Mentés')}
                         </button>
                       </div>
                     </div>

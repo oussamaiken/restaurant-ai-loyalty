@@ -8,6 +8,8 @@ import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { Booking, PaymentTiming, Restaurant, VenueTable } from '@/types/database';
 
 type StaffPosRestaurant = Pick<
@@ -39,6 +41,7 @@ export function StaffPosClient({
   initialBookings,
   initialTakeawayOpen = false,
 }: StaffPosClientProps) {
+  const { tr } = useLanguage();
   const [restaurant, setRestaurant] = useState<StaffPosRestaurant | null>(initialRestaurant);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [venueTables, setVenueTables] = useState<VenueTable[]>(initialVenueTables);
@@ -55,7 +58,7 @@ export function StaffPosClient({
     e.preventDefault();
     const targetSlug = (restaurant?.slug || slugInput).trim();
     if (!targetSlug) {
-      setPinError('Please enter your restaurant slug.');
+      setPinError(tr('Please enter your restaurant slug.', 'Kérjük, add meg az étterem azonosítóját (slug).'));
       return;
     }
 
@@ -72,7 +75,13 @@ export function StaffPosClient({
       });
       const verifyData = (await verifyRes.json().catch(() => ({}))) as { error?: string };
       if (!verifyRes.ok) {
-        setPinError(verifyData.error || 'Invalid Staff PIN. Check your Owner Dashboard.');
+        setPinError(
+          verifyData.error ||
+            tr(
+              'Invalid Staff PIN. Check your Owner Dashboard.',
+              'Érvénytelen személyzeti PIN. Ellenőrizd a Tulajdonosi Vezérlőpulton.'
+            )
+        );
         return;
       }
 
@@ -91,7 +100,10 @@ export function StaffPosClient({
       };
 
       if (!bookingsRes.ok) {
-        setPinError(bookingsData.error || 'Could not load restaurant POS.');
+        setPinError(
+          bookingsData.error ||
+            tr('Could not load restaurant POS.', 'Nem sikerült betölteni az éttermi POS rendszert.')
+        );
         return;
       }
 
@@ -107,7 +119,12 @@ export function StaffPosClient({
       setAuthenticated(true);
       setPin('');
     } catch {
-      setPinError('Network error verifying Staff PIN. Please try again.');
+      setPinError(
+        tr(
+          'Network error verifying Staff PIN. Please try again.',
+          'Hálózati hiba a személyzeti PIN ellenőrzésekor. Kérjük, próbáld újra.'
+        )
+      );
     } finally {
       setVerifying(false);
     }
@@ -128,19 +145,22 @@ export function StaffPosClient({
     return (
       <div className="min-h-screen w-full bg-[#FAF8F5] px-4 py-10 text-[#18181B]">
         <div className="mx-auto max-w-md">
-          <div className="mb-8 flex items-center justify-between">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
             <Link href="/" className="inline-flex items-center gap-2">
               <VisitLoopLogo tone="on-light" />
             </Link>
-            <BrushBadge
-              variant="tag"
-              brushClassName="text-[#EA580C]/15"
-              className="px-3.5 py-1"
-              contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              CASHIER POS TERMINAL
-            </BrushBadge>
+            <div className="flex items-center gap-2">
+              <BrushBadge
+                variant="tag"
+                brushClassName="text-[#EA580C]/15"
+                className="px-3.5 py-1"
+                contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {tr('CASHIER POS TERMINAL', 'KASSZA POS TERMINÁL')}
+              </BrushBadge>
+              <LanguageToggle />
+            </div>
           </div>
 
           <div className="rounded-3xl border border-stone-200 bg-white p-7 shadow-xl shadow-stone-900/5">
@@ -159,10 +179,13 @@ export function StaffPosClient({
               )}
               <div>
                 <h1 className="text-xl font-black tracking-tight text-[#18181B]">
-                  {restaurant ? `${restaurant.name} POS` : 'Staff Cashier POS'}
+                  {restaurant ? `${restaurant.name} POS` : tr('Staff Cashier POS', 'Személyzeti Kassza POS')}
                 </h1>
                 <p className="text-xs font-medium text-stone-500">
-                  Enter your 4-digit Staff PIN to open tables, ring orders, and settle checks
+                  {tr(
+                    'Enter your 4-digit Staff PIN to open tables, ring orders, and settle checks',
+                    'Add meg a 4 jegyű személyzeti PIN-kódot az asztalok megnyitásához, rendelésfelvételhez és fizettetéshez'
+                  )}
                 </p>
               </div>
             </div>
@@ -173,14 +196,14 @@ export function StaffPosClient({
               {!restaurant?.slug && (
                 <div>
                   <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-stone-600">
-                    Restaurant Slug
+                    {tr('Restaurant Slug', 'Étterem azonosító (Slug)')}
                   </label>
                   <input
                     type="text"
                     required
                     value={slugInput}
                     onChange={(e) => setSlugInput(e.target.value)}
-                    placeholder="e.g. trattoriamaestrale"
+                    placeholder={tr('e.g. trattoriamaestrale', 'pl. trattoriamaestrale')}
                     className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold text-[#18181B] outline-none focus:border-[#EA580C]"
                   />
                 </div>
@@ -189,7 +212,7 @@ export function StaffPosClient({
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-600">
                   <KeyRound className="h-3.5 w-3.5 text-[#EA580C]" />
-                  4-Digit Staff / Cashier PIN
+                  {tr('4-Digit Staff / Cashier PIN', '4 jegyű személyzeti / pénztáros PIN')}
                 </label>
                 <input
                   type="password"
@@ -216,19 +239,21 @@ export function StaffPosClient({
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-4 text-sm font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-50"
               >
                 <ShieldCheck className="h-4 w-4" />
-                {verifying ? 'Unlocking POS...' : 'Unlock Full-Screen Floor & POS'}
+                {verifying
+                  ? tr('Unlocking POS...', 'POS feloldása...')
+                  : tr('Unlock Full-Screen Floor & POS', 'Teljes képernyős Asztaltérkép és POS feloldása')}
               </button>
             </form>
 
             <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-4 text-xs font-semibold text-stone-500">
               <Link href="/staff/kitchen" className="hover:text-[#EA580C]">
-                Kitchen Display (KDS)
+                {tr('Kitchen Display (KDS)', 'Konyhai Kijelző (KDS)')}
               </Link>
               <Link href="/staff/bookings" className="hover:text-[#EA580C]">
-                Host Check-In
+                {tr('Host Check-In', 'Vendégfogadás')}
               </Link>
               <Link href="/admin" className="hover:text-[#EA580C]">
-                Owner Login
+                {tr('Owner Login', 'Tulajdonosi belépés')}
               </Link>
             </div>
           </div>
@@ -242,7 +267,7 @@ export function StaffPosClient({
       <StaffNavBar
         restaurant={restaurant}
         activeSection="pos"
-        subtitle="Cashier Floor & POS"
+        subtitle={tr('Cashier Floor & POS', 'Pénztár és Asztaltérkép')}
         onNewTakeaway={() => setTakeawaySignal((s) => s + 1)}
         onLock={() => void handleLockPos()}
       />

@@ -1,4 +1,7 @@
+'use client';
+
 import { normalizeSocialUrl } from '@/lib/social';
+import { useLanguage } from '@/lib/i18n';
 import type { PublicRestaurant } from '@/types/database';
 
 interface SocialLinksBarProps {
@@ -10,6 +13,7 @@ interface SocialLinksBarProps {
 }
 
 export function SocialLinksBar({ restaurant, compact = false }: SocialLinksBarProps) {
+  const { tr } = useLanguage();
   const igUrl = normalizeSocialUrl(restaurant.instagram_url, 'instagram');
   const fbUrl = normalizeSocialUrl(restaurant.facebook_url, 'facebook');
   const ttUrl = normalizeSocialUrl(restaurant.tiktok_url, 'tiktok');
@@ -65,7 +69,7 @@ export function SocialLinksBar({ restaurant, compact = false }: SocialLinksBarPr
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-          Follow us:
+          {tr('Follow us:', 'Kövess minket:')}
         </span>
         {links.map((item) => (
           <a
@@ -87,10 +91,13 @@ export function SocialLinksBar({ restaurant, compact = false }: SocialLinksBarPr
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs space-y-3">
       <div>
         <h3 className="text-base font-extrabold text-stone-900">
-          Follow {restaurant.name}
+          {tr(`Follow ${restaurant.name}`, `Kövess minket: ${restaurant.name}`)}
         </h3>
         <p className="text-xs text-stone-500">
-          Stay updated on daily specials, events &amp; VIP giveaways.
+          {tr(
+            'Stay updated on daily specials, events & VIP giveaways.',
+            'Értesülj a napi ajánlatokról, eseményekről és VIP nyereményekről.'
+          )}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

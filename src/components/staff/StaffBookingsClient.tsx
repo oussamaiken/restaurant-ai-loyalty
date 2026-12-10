@@ -10,6 +10,8 @@ import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import type { Booking, PaymentTiming, Restaurant, SlotAlert, VenueTable } from '@/types/database';
 
 type StaffBookingRestaurant = Pick<
@@ -43,6 +45,7 @@ export function StaffBookingsClient({
   initialFloorTableAvailable = true,
   initialSlotAlerts = [],
 }: StaffBookingsClientProps) {
+  const { tr } = useLanguage();
   const [restaurant, setRestaurant] = useState<StaffBookingRestaurant | null>(initialRestaurant);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
@@ -60,7 +63,9 @@ export function StaffBookingsClient({
     e.preventDefault();
     const targetSlug = (restaurant?.slug || slugInput).trim();
     if (!targetSlug) {
-      setPinError('Please enter your business venue slug.');
+      setPinError(
+        tr('Please enter your business venue slug.', 'Kérjük, add meg az üzlethelyiség azonosítóját (slug).')
+      );
       return;
     }
 
@@ -79,7 +84,13 @@ export function StaffBookingsClient({
       const verifyData = (await verifyRes.json().catch(() => ({}))) as { error?: string };
 
       if (!verifyRes.ok) {
-        setPinError(verifyData.error || 'Invalid Staff PIN. Check your Owner Dashboard.');
+        setPinError(
+          verifyData.error ||
+            tr(
+              'Invalid Staff PIN. Check your Owner Dashboard.',
+              'Érvénytelen személyzeti PIN. Ellenőrizd a Tulajdonosi Vezérlőpulton.'
+            )
+        );
         return;
       }
 
@@ -103,7 +114,10 @@ export function StaffBookingsClient({
       };
 
       if (!bookingsRes.ok) {
-        setPinError(bookingsData.error || 'Could not load host stand bookings.');
+        setPinError(
+          bookingsData.error ||
+            tr('Could not load host stand bookings.', 'Nem sikerült betölteni a foglalásokat.')
+        );
         return;
       }
 
@@ -123,7 +137,12 @@ export function StaffBookingsClient({
       setAuthenticated(true);
       setPin('');
     } catch {
-      setPinError('Network error verifying Staff PIN. Please try again.');
+      setPinError(
+        tr(
+          'Network error verifying Staff PIN. Please try again.',
+          'Hálózati hiba a személyzeti PIN ellenőrzésekor. Kérjük, próbáld újra.'
+        )
+      );
     } finally {
       setVerifying(false);
     }
@@ -145,7 +164,7 @@ export function StaffBookingsClient({
         <StaffNavBar
           restaurant={restaurant}
           activeSection="bookings"
-          subtitle="Host Stand & Bookings"
+          subtitle={tr('Host Stand & Bookings', 'Recepció és Foglalások')}
           onLock={() => void handleLockStand()}
           extraControls={
             <Link
@@ -153,7 +172,7 @@ export function StaffBookingsClient({
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
             >
               <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
-              Redemption
+              {tr('Redemption', 'Beváltás')}
             </Link>
           }
         />
@@ -163,7 +182,7 @@ export function StaffBookingsClient({
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3.5">
                 <Link href="/" className="shrink-0">
-                  <VisitLoopLogo tone="on-dark" subtitle="Host Check-In" />
+                  <VisitLoopLogo tone="on-dark" subtitle={tr('Host Check-In', 'Vendégfogadás')} />
                 </Link>
 
                 {restaurant && (
@@ -179,7 +198,7 @@ export function StaffBookingsClient({
                       <div>
                         <p className="text-sm font-black leading-tight text-white">{restaurant.name}</p>
                         <p className="text-[11px] font-medium text-stone-400">
-                          /{restaurant.slug} · Host Stand
+                          /{restaurant.slug} · {tr('Host Stand', 'Recepció')}
                         </p>
                       </div>
                     </div>
@@ -188,13 +207,14 @@ export function StaffBookingsClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                <LanguageToggle />
                 {restaurant && (
                   <Link
                     href={`/staff/${restaurant.slug}`}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition"
                   >
                     <Gift className="h-3.5 w-3.5 text-[#F59E0B]" />
-                    Redemption Terminal
+                    {tr('Redemption Terminal', 'Beváltó terminál')}
                   </Link>
                 )}
               </div>
@@ -221,7 +241,7 @@ export function StaffBookingsClient({
                 contentClassName="gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                HOST STAND CHECK-IN
+                {tr('HOST STAND CHECK-IN', 'RECEPCIÓS ÉRKEZTETÉS')}
               </BrushBadge>
               <SparkleDoodleBurst color="#F59E0B" className="h-8 w-8 shrink-0" />
             </div>
@@ -252,11 +272,15 @@ export function StaffBookingsClient({
                 )}
 
                 <h1 className="font-display text-2xl font-black uppercase tracking-tight text-[#18181B]">
-                  {restaurant ? `${restaurant.name} Host Stand` : 'Host & Staff Check-In'}
+                  {restaurant
+                    ? `${restaurant.name} ${tr('Host Stand', 'Recepció')}`
+                    : tr('Host & Staff Check-In', 'Recepciós és Személyzeti Belépés')}
                 </h1>
                 <p className="mt-1.5 text-xs text-stone-500">
-                  Enter your 4-digit Staff PIN to view today&apos;s booked guests, check in arrivals,
-                  and manage walk-ins.
+                  {tr(
+                    "Enter your 4-digit Staff PIN to view today's booked guests, check in arrivals, and manage walk-ins.",
+                    'Add meg a 4 jegyű személyzeti PIN-kódot a mai foglalások megtekintéséhez, az érkező vendégek beléptetéséhez és a betérő vendégek kezeléséhez.'
+                  )}
                 </p>
               </div>
 
@@ -264,14 +288,14 @@ export function StaffBookingsClient({
                 {!restaurant && (
                   <div>
                     <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                      Venue Slug
+                      {tr('Venue Slug', 'Helyszín azonosító (Slug)')}
                     </label>
                     <input
                       type="text"
                       required
                       value={slugInput}
                       onChange={(e) => setSlugInput(e.target.value)}
-                      placeholder="e.g. madame"
+                      placeholder={tr('e.g. madame', 'pl. madame')}
                       className="w-full rounded-xl border border-stone-300 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -279,7 +303,7 @@ export function StaffBookingsClient({
 
                 <div>
                   <label className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-stone-700">
-                    <span>4-Digit Staff PIN</span>
+                    <span>{tr('4-Digit Staff PIN', '4 jegyű személyzeti PIN')}</span>
                     <KeyRound className="h-3.5 w-3.5 text-[#EA580C]" />
                   </label>
                   <input
@@ -305,14 +329,19 @@ export function StaffBookingsClient({
                   disabled={verifying}
                   className="w-full rounded-2xl bg-[#EA580C] py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
                 >
-                  {verifying ? 'Verifying PIN...' : 'Unlock Host Check-In View'}
+                  {verifying
+                    ? tr('Verifying PIN...', 'PIN ellenőrzése...')
+                    : tr('Unlock Host Check-In View', 'Recepciós nézet feloldása')}
                 </button>
               </form>
 
               <p className="mt-5 text-center text-[11px] text-stone-500">
-                Owners can view or change the 4-digit Staff PIN inside{' '}
+                {tr(
+                  'Owners can view or change the 4-digit Staff PIN inside',
+                  'A tulajdonosok itt tekinthetik meg vagy módosíthatják a 4 jegyű személyzeti PIN-kódot:'
+                )}{' '}
                 <Link href="/admin" className="font-bold text-[#EA580C] hover:underline">
-                  Owner Dashboard
+                  {tr('Owner Dashboard', 'Tulajdonosi Vezérlőpult')}
                 </Link>
                 .
               </p>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { formatBookingShortDate, getTodayIsoDate } from '@/lib/bookings';
+import { useLanguage } from '@/lib/i18n';
 import type { Booking, Customer, Restaurant } from '@/types/database';
 
 interface PreShiftReportModalProps {
@@ -38,6 +39,7 @@ export function PreShiftReportModal({
   customers = [],
   onClose,
 }: PreShiftReportModalProps) {
+  const { tr } = useLanguage();
   const todayIso = getTodayIsoDate();
   const [checkedNoteIds, setCheckedNoteIds] = useState<Record<string, boolean>>({});
 
@@ -114,7 +116,7 @@ export function PreShiftReportModal({
               className="px-4 py-1"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-white"
             >
-              DAILY PRE-SHIFT BRIEFING
+              {tr('DAILY PRE-SHIFT BRIEFING', 'NAPI MŰSZAK ELŐTTI ELIGAZÍTÁS')}
             </BrushBadge>
             <h3
               id="preshift-title"
@@ -131,13 +133,13 @@ export function PreShiftReportModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print Sheet
+              {tr('Print Sheet', 'Lap nyomtatása')}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-xl border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
-              aria-label="Close Pre-Shift Report"
+              aria-label={tr('Close Pre-Shift Report', 'Műszak előtti jelentés bezárása')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -149,35 +151,41 @@ export function PreShiftReportModal({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-stone-500">
-                <span>Total Today</span>
+                <span>{tr('Total Today', 'Mai összesen')}</span>
                 <Users className="h-4 w-4 text-[#EA580C]" />
               </div>
               <p className="mt-2 font-display text-2xl font-black text-[#18181B]">
-                {summary.todaysCount} bookings
+                {summary.todaysCount} {tr('bookings', 'foglalás')}
               </p>
-              <p className="text-xs font-bold text-[#EA580C]">{summary.totalCovers} expected guests</p>
+              <p className="text-xs font-bold text-[#EA580C]">
+                {summary.totalCovers} {tr('expected guests', 'várható vendég')}
+              </p>
             </div>
 
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-stone-500">
-                <span>Morning / Lunch</span>
+                <span>{tr('Morning / Lunch', 'Délelőtt / Ebéd')}</span>
                 <Sun className="h-4 w-4 text-[#F59E0B]" />
               </div>
               <p className="mt-2 font-display text-2xl font-black text-[#18181B]">
-                {summary.lunchCount} bookings
+                {summary.lunchCount} {tr('bookings', 'foglalás')}
               </p>
-              <p className="text-xs text-stone-600">{summary.lunchCovers} guests before 15:00</p>
+              <p className="text-xs text-stone-600">
+                {summary.lunchCovers} {tr('guests before 15:00', 'vendég 15:00 előtt')}
+              </p>
             </div>
 
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-stone-500">
-                <span>Afternoon / Dinner</span>
+                <span>{tr('Afternoon / Dinner', 'Délután / Vacsora')}</span>
                 <Sunset className="h-4 w-4 text-[#18181B]" />
               </div>
               <p className="mt-2 font-display text-2xl font-black text-[#18181B]">
-                {summary.dinnerCount} bookings
+                {summary.dinnerCount} {tr('bookings', 'foglalás')}
               </p>
-              <p className="text-xs text-stone-600">{summary.dinnerCovers} guests 15:00+</p>
+              <p className="text-xs text-stone-600">
+                {summary.dinnerCovers} {tr('guests 15:00+', 'vendég 15:00-tól')}
+              </p>
             </div>
           </div>
 
@@ -186,12 +194,14 @@ export function PreShiftReportModal({
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-[#EA580C]" />
               <h4 className="text-xs font-black uppercase tracking-wider text-[#18181B]">
-                VIP &amp; Birthday Alerts ({summary.vipAndBirthdayGuests.length})
+                {tr('VIP & Birthday Alerts', 'VIP és születésnapi értesítések')} ({summary.vipAndBirthdayGuests.length})
               </h4>
             </div>
 
             {summary.vipAndBirthdayGuests.length === 0 ? (
-              <p className="text-xs text-stone-600">No flagged VIP or birthday visits today yet.</p>
+              <p className="text-xs text-stone-600">
+                {tr('No flagged VIP or birthday visits today yet.', 'Még nincs jelölt VIP vagy születésnapi látogatás mára.')}
+              </p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {summary.vipAndBirthdayGuests.map(({ booking, isVip, isBirthday, birthdayLabel }) => (
@@ -202,7 +212,7 @@ export function PreShiftReportModal({
                     <div>
                       <p className="font-black text-[#18181B]">{booking.guest_name}</p>
                       <p className="text-[11px] text-stone-500">
-                        {booking.time_slot} · {booking.party_size}G
+                        {booking.time_slot} · {booking.party_size}{tr('G', ' fő')}
                         {booking.service_or_table ? ` · ${booking.service_or_table}` : ''}
                       </p>
                     </div>
@@ -215,7 +225,9 @@ export function PreShiftReportModal({
                       {isBirthday && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900">
                           <Cake className="h-3 w-3 text-[#EA580C]" />
-                          {birthdayLabel ? `Bday ${birthdayLabel}` : 'Birthday'}
+                          {birthdayLabel
+                            ? tr(`Bday ${birthdayLabel}`, `Szülinap ${birthdayLabel}`)
+                            : tr('Birthday', 'Születésnap')}
                         </span>
                       )}
                     </div>
@@ -230,12 +242,17 @@ export function PreShiftReportModal({
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-[#EA580C]" />
               <h4 className="text-xs font-black uppercase tracking-wider text-[#18181B]">
-                Special Notes &amp; Allergies Checklist ({summary.notesChecklist.length})
+                {tr('Special Notes & Allergies Checklist', 'Különleges kérések és allergia lista')} ({summary.notesChecklist.length})
               </h4>
             </div>
 
             {summary.notesChecklist.length === 0 ? (
-              <p className="text-xs text-stone-500">No special requests or dietary allergies noted for today.</p>
+              <p className="text-xs text-stone-500">
+                {tr(
+                  'No special requests or dietary allergies noted for today.',
+                  'Mára nincs különleges kérés vagy ételallergia rögzítve.'
+                )}
+              </p>
             ) : (
               <div className="space-y-2">
                 {summary.notesChecklist.map((b) => {

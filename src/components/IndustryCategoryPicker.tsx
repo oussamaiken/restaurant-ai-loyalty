@@ -3,6 +3,7 @@
 import { Check, Coffee, UtensilsCrossed } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DoubleUnderline } from '@/components/HandDrawnAccents';
+import { useLanguage } from '@/lib/i18n';
 import {
   BUSINESS_CATEGORIES,
   INDUSTRY_PRESETS,
@@ -27,6 +28,7 @@ export function IndustryCategoryPicker({
   mode = 'full',
   showHeading = true,
 }: IndustryCategoryPickerProps) {
+  const { tr } = useLanguage();
   const isCompact = mode === 'compact';
 
   return (
@@ -39,24 +41,24 @@ export function IndustryCategoryPicker({
             className={isCompact ? 'px-5 py-1.5' : 'px-6 py-2'}
             contentClassName="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-white"
           >
-            1-CLICK DINING &amp; CAFÉ PRESETS
+            {tr('1-CLICK DINING & CAFÉ PRESETS', '1 KATTINTÁSOS ÉTTERMI ÉS KÁVÉZÓ SABLONOK')}
           </BrushBadge>
 
           {isCompact ? (
             <h4 className="text-sm font-black uppercase tracking-tight text-[#18181B]">
-              Choose Your{' '}
+              {tr('Choose Your', 'Válaszd ki a')}{' '}
               <DoubleUnderline color="#EA580C" className="pb-1">
-                Restaurant or Café
+                {tr('Restaurant or Café', 'Étterem vagy Kávézó')}
               </DoubleUnderline>{' '}
-              Style
+              {tr('Style', 'Stílusod')}
             </h4>
           ) : (
             <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-tight text-[#18181B]">
-              Choose Your{' '}
+              {tr('Choose Your', 'Válaszd ki a')}{' '}
               <DoubleUnderline color="#EA580C" className="pb-1.5">
-                Restaurant or Café
+                {tr('Restaurant or Café', 'Étterem vagy Kávézó')}
               </DoubleUnderline>{' '}
-              Style
+              {tr('Style', 'Stílusod')}
             </h2>
           )}
         </div>

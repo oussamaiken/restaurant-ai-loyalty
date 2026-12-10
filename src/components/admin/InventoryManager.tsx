@@ -17,6 +17,7 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { useLanguage } from '@/lib/i18n';
 import type { InventoryItem, InventoryUnit } from '@/types/database';
 
 interface RecipeLineSummary {
@@ -57,20 +58,34 @@ interface InventoryManagerProps {
 
 const UNITS: InventoryUnit[] = ['kg', 'g', 'L', 'ml', 'pcs'];
 
-function getFoodCostBadge(pct: number, hasIngredients: boolean): { label: string; cls: string } {
+function getFoodCostBadge(
+  pct: number,
+  hasIngredients: boolean,
+  tr: (en: string, hu: string) => string
+): { label: string; cls: string } {
   if (!hasIngredients) {
-    return { label: 'No Recipe', cls: 'bg-stone-100 text-stone-500 border-stone-200' };
+    return { label: tr('No Recipe', 'Nincs recept'), cls: 'bg-stone-100 text-stone-500 border-stone-200' };
   }
   if (pct < 30) {
-    return { label: `${pct.toFixed(1)}% (High Margin)`, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    return {
+      label: `${pct.toFixed(1)}% (${tr('High Margin', 'Magas árrés')})`,
+      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
   }
   if (pct <= 38) {
-    return { label: `${pct.toFixed(1)}% (Healthy)`, cls: 'bg-amber-50 text-amber-800 border-amber-300' };
+    return {
+      label: `${pct.toFixed(1)}% (${tr('Healthy', 'Egészséges')})`,
+      cls: 'bg-amber-50 text-amber-800 border-amber-300',
+    };
   }
-  return { label: `${pct.toFixed(1)}% (High Cost)`, cls: 'bg-red-50 text-red-700 border-red-200' };
+  return {
+    label: `${pct.toFixed(1)}% (${tr('High Cost', 'Magas költség')})`,
+    cls: 'bg-red-50 text-red-700 border-red-200',
+  };
 }
 
 export function InventoryManager({ currency, onMenuSynced }: InventoryManagerProps) {
+  const { tr } = useLanguage();
   const currencySymbol = getCurrencySymbol(currency);
   const [loading, setLoading] = useState(true);
   const [tablesAvailable, setTablesAvailable] = useState(true);
@@ -108,7 +123,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
       const res = await fetch('/api/admin/inventory', { cache: 'no-store' });
       const json = (await res.json().catch(() => ({}))) as InventoryResponse;
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not load inventory');
+        setErrorMsg(json.error || tr('Could not load inventory', 'Nem sikerült betölteni a készletet'));
         return;
       }
       setTablesAvailable(json.inventoryTablesAvailable);
@@ -116,11 +131,11 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
       setLowStockItems(json.lowStockItems ?? []);
       setMenuCostSummaries(json.menuCostSummaries ?? []);
     } catch {
-      setErrorMsg('Network error loading inventory data');
+      setErrorMsg(tr('Network error loading inventory data', 'Hálózati hiba a készletadatok betöltésekor'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     let active = true;
@@ -231,20 +246,22 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         enabledDishNames?: string[];
       };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save ingredient');
+        setErrorMsg(json.error || tr('Could not save ingredient', 'Nem sikerült menteni az alapanyagot'));
         return;
       }
 
       const reEnabledMsg =
         json.enabledDishNames && json.enabledDishNames.length > 0
-          ? ` — Auto-restored dishes: ${json.enabledDishNames.join(', ')}`
+          ? ` — ${tr('Auto-restored dishes:', 'Automatikusan visszaállított ételek:')} ${json.enabledDishNames.join(', ')}`
           : '';
-      setStatusMsg(`${editingIng ? 'Updated' : 'Added'} ${iName}${reEnabledMsg}`);
+      setStatusMsg(
+        `${editingIng ? tr('Updated', 'Frissítve:') : tr('Added', 'Hozzáadva:')} ${iName}${reEnabledMsg}`
+      );
       setIngModalOpen(false);
       await loadInventory();
       onMenuSynced?.();
     } catch {
-      setErrorMsg('Network error saving ingredient');
+      setErrorMsg(tr('Network error saving ingredient', 'Hálózati hiba az alapanyag mentésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -273,22 +290,25 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         enabledDishNames?: string[];
       };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Restock failed');
+        setErrorMsg(json.error || tr('Restock failed', 'A készletfeltöltés sikertelen'));
         return;
       }
 
       const restored =
         json.enabledDishNames && json.enabledDishNames.length > 0
-          ? ` • Re-enabled menu items: ${json.enabledDishNames.join(', ')}`
+          ? ` • ${tr('Re-enabled menu items:', 'Újraaktivált étlap tételek:')} ${json.enabledDishNames.join(', ')}`
           : '';
       setStatusMsg(
-        `Added +${restockQty} ${restockTarget.unit} to ${restockTarget.name}${restored}`
+        tr(
+          `Added +${restockQty} ${restockTarget.unit} to ${restockTarget.name}${restored}`,
+          `Hozzáadva +${restockQty} ${restockTarget.unit} (${restockTarget.name})${restored}`
+        )
       );
       setRestockTarget(null);
       await loadInventory();
       onMenuSynced?.();
     } catch {
-      setErrorMsg('Network error restocking ingredient');
+      setErrorMsg(tr('Network error restocking ingredient', 'Hálózati hiba az alapanyag feltöltésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -330,16 +350,16 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         enabledDishNames?: string[];
       };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not save recipe');
+        setErrorMsg(json.error || tr('Could not save recipe', 'Nem sikerült menteni a receptet'));
         return;
       }
 
-      setStatusMsg(`Saved recipe for ${recipeDish.dish_name}`);
+      setStatusMsg(tr(`Saved recipe for ${recipeDish.dish_name}`, `Recept mentve: ${recipeDish.dish_name}`));
       setRecipeDish(null);
       await loadInventory();
       onMenuSynced?.();
     } catch {
-      setErrorMsg('Network error saving recipe');
+      setErrorMsg(tr('Network error saving recipe', 'Hálózati hiba a recept mentésekor'));
     } finally {
       setSubmitting(false);
     }
@@ -353,12 +373,12 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
       });
       if (!res.ok) {
         const json = (await res.json().catch(() => ({}))) as { error?: string };
-        setErrorMsg(json.error || 'Could not delete ingredient');
+        setErrorMsg(json.error || tr('Could not delete ingredient', 'Nem sikerült törölni az alapanyagot'));
         return;
       }
       await loadInventory();
     } catch {
-      setErrorMsg('Network error deleting ingredient');
+      setErrorMsg(tr('Network error deleting ingredient', 'Hálózati hiba az alapanyag törlésekor'));
     }
   }
 
@@ -384,9 +404,11 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
     <div className="space-y-6">
       {!tablesAvailable && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold text-amber-900">
-          Inventory tables (<code>inventory_items</code>, <code>menu_item_recipes</code>) are not
-          migrated yet. Run <code>supabase/migrations/add_inventory_finance_zreport.sql</code> in
-          Supabase.
+          {tr('Inventory tables', 'A készletkezelő táblák')} (<code>inventory_items</code>,{' '}
+          <code>menu_item_recipes</code>){' '}
+          {tr('are not migrated yet. Run', 'még nincsenek migrálva. Futtasd a')}{' '}
+          <code>supabase/migrations/add_inventory_finance_zreport.sql</code>{' '}
+          {tr('in Supabase.', 'fájlt a Supabase-ben.')}
         </div>
       )}
 
@@ -400,11 +422,16 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               </span>
               <div>
                 <h3 className="text-sm font-black uppercase tracking-tight text-red-900">
-                  Low Stock Alert ({lowStockItems.length} Ingredients Below Minimum)
+                  {tr(
+                    `Low Stock Alert (${lowStockItems.length} Ingredients Below Minimum)`,
+                    `Alacsony készletszint (${lowStockItems.length} alapanyag a minimum alatt)`
+                  )}
                 </h3>
                 <p className="text-xs text-red-700">
-                  Dishes using out-of-stock ingredients automatically hide from POS &amp; QR menus.
-                  Click Restock to restore availability instantly.
+                  {tr(
+                    'Dishes using out-of-stock ingredients automatically hide from POS & QR menus. Click Restock to restore availability instantly.',
+                    'A kifogyott alapanyagokat használó ételek automatikusan elrejtésre kerülnek a kasszából és a QR-étlapról. Kattints a Feltöltés gombra az azonnali visszaállításhoz.'
+                  )}
                 </p>
               </div>
             </div>
@@ -419,7 +446,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                 <div>
                   <p className="font-black text-[#18181B]">{item.name}</p>
                   <p className="font-mono text-[11px] font-bold text-red-600">
-                    {item.current_stock} {item.unit} left (min {item.min_stock_alert})
+                    {item.current_stock} {item.unit} {tr('left', 'maradt')} ({tr('min', 'min.')} {item.min_stock_alert})
                   </p>
                 </div>
                 <button
@@ -428,7 +455,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                   className="inline-flex items-center gap-1 rounded-xl bg-[#EA580C] px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-[#C2410C] transition"
                 >
                   <PackagePlus className="h-3.5 w-3.5" />
-                  + Quick Restock
+                  {tr('+ Quick Restock', '+ Gyors feltöltés')}
                 </button>
               </div>
             ))}
@@ -440,7 +467,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         <div className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
           <span>{errorMsg}</span>
           <button type="button" onClick={() => setErrorMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -449,7 +476,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
           <span>{statusMsg}</span>
           <button type="button" onClick={() => setStatusMsg(null)} className="font-bold underline">
-            Dismiss
+            {tr('Dismiss', 'Bezárás')}
           </button>
         </div>
       )}
@@ -464,10 +491,10 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               className="px-3 py-0.5"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
-              RAW INGREDIENTS &amp; STOCK
+              {tr('RAW INGREDIENTS & STOCK', 'ALAPANYAGOK ÉS RAKTÁRKÉSZLET')}
             </BrushBadge>
             <h3 className="mt-1 text-base font-black uppercase tracking-tight text-[#18181B]">
-              Inventory Stockroom ({inventoryItems.length} items)
+              {tr('Inventory Stockroom', 'Raktárkészlet')} ({inventoryItems.length} {tr('items', 'tétel')})
             </h3>
           </div>
 
@@ -478,7 +505,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter ingredient or supplier..."
+                placeholder={tr('Filter ingredient or supplier...', 'Alapanyag vagy beszállító szűrése...')}
                 className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -488,7 +515,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               className="inline-flex items-center gap-1.5 rounded-2xl bg-[#EA580C] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
             >
               <Plus className="h-4 w-4" />
-              Add Ingredient
+              {tr('Add Ingredient', 'Alapanyag hozzáadása')}
             </button>
           </div>
         </div>
@@ -496,15 +523,19 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-stone-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-            Loading stockroom &amp; recipe costs...
+            {tr('Loading stockroom & recipe costs...', 'Raktárkészlet és receptköltségek betöltése...')}
           </div>
         ) : filteredIngredients.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
             <Package className="mb-2 h-9 w-9 text-[#EA580C]/60" />
-            <p className="text-sm font-black text-[#18181B]">No Raw Ingredients Added Yet</p>
+            <p className="text-sm font-black text-[#18181B]">
+              {tr('No Raw Ingredients Added Yet', 'Még nincs hozzáadott alapanyag')}
+            </p>
             <p className="mt-1 max-w-md text-xs text-stone-500">
-              Add ingredients like Flour, Mozzarella, Espresso Beans, or Takeaway Boxes to enable
-              live recipe costing and automatic POS stock deduction.
+              {tr(
+                'Add ingredients like Flour, Mozzarella, Espresso Beans, or Takeaway Boxes to enable live recipe costing and automatic POS stock deduction.',
+                'Adj hozzá alapanyagokat (pl. Liszt, Mozzarella, Kávébab vagy Elviteles doboz) az élő receptköltség-számításhoz és az automatikus kasszás készletlevonáshoz.'
+              )}
             </p>
           </div>
         ) : (
@@ -512,13 +543,13 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-black">Ingredient</th>
-                  <th className="px-4 py-3 font-black">Unit</th>
-                  <th className="px-4 py-3 font-black">Current Stock</th>
-                  <th className="px-4 py-3 font-black">Min Alert</th>
-                  <th className="px-4 py-3 font-black">Unit Cost</th>
-                  <th className="px-4 py-3 font-black">Supplier</th>
-                  <th className="px-4 py-3 font-black text-right">Actions</th>
+                  <th className="px-4 py-3 font-black">{tr('Ingredient', 'Alapanyag')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Unit', 'Egység')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Current Stock', 'Jelenlegi készlet')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Min Alert', 'Min. riasztás')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Unit Cost', 'Egységár')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Supplier', 'Beszállító')}</th>
+                  <th className="px-4 py-3 font-black text-right">{tr('Actions', 'Műveletek')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -550,32 +581,47 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <ActionTooltip text="Logs a quick stock delivery or manual count adjustment for this ingredient.">
+                          <ActionTooltip
+                            text={tr(
+                              'Logs a quick stock delivery or manual count adjustment for this ingredient.',
+                              'Gyors áruátvételt vagy kézi készletmódosítást rögzít ehhez az alapanyaghoz.'
+                            )}
+                          >
                             <button
                               type="button"
                               onClick={() => openQuickRestock(item)}
                               className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
                             >
                               <PackagePlus className="h-3 w-3 text-[#EA580C]" />
-                              + Restock
+                              {tr('+ Restock', '+ Feltöltés')}
                             </button>
                           </ActionTooltip>
-                          <ActionTooltip text="Edit ingredient name, unit, unit cost, or low-stock alert threshold.">
+                          <ActionTooltip
+                            text={tr(
+                              'Edit ingredient name, unit, unit cost, or low-stock alert threshold.',
+                              'Alapanyag nevének, egységének, egységárának vagy alacsony készletküszöbének szerkesztése.'
+                            )}
+                          >
                             <button
                               type="button"
                               onClick={() => openEditIngredient(item)}
                               className="rounded-lg p-1.5 text-stone-600 hover:bg-stone-100"
-                              aria-label={`Edit ${item.name}`}
+                              aria-label={tr(`Edit ${item.name}`, `${item.name} szerkesztése`)}
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
                           </ActionTooltip>
-                          <ActionTooltip text="Remove this raw ingredient from your stockroom list.">
+                          <ActionTooltip
+                            text={tr(
+                              'Remove this raw ingredient from your stockroom list.',
+                              'Alapanyag eltávolítása a raktárlistáról.'
+                            )}
+                          >
                             <button
                               type="button"
                               onClick={() => void handleDeleteIngredient(item.id)}
                               className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
-                              aria-label={`Delete ${item.name}`}
+                              aria-label={tr(`Delete ${item.name}`, `${item.name} törlése`)}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -595,11 +641,13 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
       <div className="overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-xs">
         <div className="border-b border-stone-100 bg-[#FAF8F5] px-5 py-4">
           <h3 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-            Dish Recipes &amp; Live Food Cost Margins ({menuCostSummaries.length} dishes)
+            {tr('Dish Recipes & Live Food Cost Margins', 'Ételreceptek és élő nyersanyaghányadok')} ({menuCostSummaries.length} {tr('dishes', 'étel')})
           </h3>
           <p className="text-xs text-stone-500">
-            Attach raw ingredients to each menu dish to calculate per-plate profitability and
-            automatically deduct stock when orders go to the kitchen or settle.
+            {tr(
+              'Attach raw ingredients to each menu dish to calculate per-plate profitability and automatically deduct stock when orders go to the kitchen or settle.',
+              'Rendelj alapanyagokat az egyes ételekhez az adagonkénti nyereségesség kiszámításához és a készlet automatikus levonásához.'
+            )}
           </p>
         </div>
 
@@ -607,18 +655,18 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
           <table className="w-full text-left text-xs">
             <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
               <tr>
-                <th className="px-4 py-3 font-black">Menu Dish</th>
-                <th className="px-4 py-3 font-black">Selling Price</th>
-                <th className="px-4 py-3 font-black">Recipe Cost</th>
-                <th className="px-4 py-3 font-black">Food Cost %</th>
-                <th className="px-4 py-3 font-black">Net Dish Profit</th>
-                <th className="px-4 py-3 font-black">Stock Status</th>
-                <th className="px-4 py-3 font-black text-right">Recipe</th>
+                <th className="px-4 py-3 font-black">{tr('Menu Dish', 'Étel')}</th>
+                <th className="px-4 py-3 font-black">{tr('Selling Price', 'Eladási ár')}</th>
+                <th className="px-4 py-3 font-black">{tr('Recipe Cost', 'Receptköltség')}</th>
+                <th className="px-4 py-3 font-black">{tr('Food Cost %', 'Nyersanyag %')}</th>
+                <th className="px-4 py-3 font-black">{tr('Net Dish Profit', 'Nettó árrés')}</th>
+                <th className="px-4 py-3 font-black">{tr('Stock Status', 'Készletállapot')}</th>
+                <th className="px-4 py-3 font-black text-right">{tr('Recipe', 'Recept')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {menuCostSummaries.map((dish) => {
-                const badge = getFoodCostBadge(dish.foodCostPct, dish.ingredients.length > 0);
+                const badge = getFoodCostBadge(dish.foodCostPct, dish.ingredients.length > 0, tr);
                 return (
                   <tr key={dish.menu_item_id} className="hover:bg-[#FAF8F5]/70">
                     <td className="px-4 py-3">
@@ -654,12 +702,15 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                             : 'bg-red-100 text-red-700'
                         }`}
                       >
-                        {dish.is_available ? 'In Stock' : 'Sold Out'}
+                        {dish.is_available ? tr('In Stock', 'Készleten') : tr('Sold Out', 'Elfogyott')}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <ActionTooltip
-                        text="Links raw ingredients to this dish to auto-deduct stock and calculate profit per plate."
+                        text={tr(
+                          'Links raw ingredients to this dish to auto-deduct stock and calculate profit per plate.',
+                          'Alapanyagokat kapcsol ehhez az ételhez az automatikus készletlevonáshoz és adagonkénti haszonkulcs-számításhoz.'
+                        )}
                         placement="left"
                       >
                         <button
@@ -668,7 +719,9 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                           className="inline-flex items-center gap-1 rounded-xl bg-[#18181B] px-3 py-1.5 text-[11px] font-black text-[#F59E0B] hover:bg-stone-800 transition"
                         >
                           <ChefHat className="h-3.5 w-3.5" />
-                          {dish.ingredients.length > 0 ? 'Edit Recipe' : 'Build Recipe'}
+                          {dish.ingredients.length > 0
+                            ? tr('Edit Recipe', 'Recept szerkesztése')
+                            : tr('Build Recipe', 'Recept összeállítása')}
                         </button>
                       </ActionTooltip>
                     </td>
@@ -686,7 +739,9 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
           <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <h3 className="text-lg font-black text-[#18181B]">
-                {editingIng ? `Edit ${editingIng.name}` : 'Add Raw Ingredient'}
+                {editingIng
+                  ? tr(`Edit ${editingIng.name}`, `${editingIng.name} szerkesztése`)
+                  : tr('Add Raw Ingredient', 'Új alapanyag hozzáadása')}
               </h3>
               <button
                 type="button"
@@ -701,19 +756,21 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Ingredient Name *
+                    {tr('Ingredient Name *', 'Alapanyag neve *')}
                   </label>
                   <input
                     type="text"
                     required
                     value={iName}
                     onChange={(e) => setIName(e.target.value)}
-                    placeholder="Mozzarella, Coffee Beans..."
+                    placeholder={tr('Mozzarella, Coffee Beans...', 'Mozzarella, Kávébab...')}
                     className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-600">Unit</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-600">
+                    {tr('Unit', 'Egység')}
+                  </label>
                   <select
                     value={iUnit}
                     onChange={(e) => setIUnit(e.target.value as InventoryUnit)}
@@ -721,7 +778,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                   >
                     {UNITS.map((u) => (
                       <option key={u} value={u}>
-                        {u}
+                        {u === 'pcs' ? tr('pcs', 'db') : u}
                       </option>
                     ))}
                   </select>
@@ -731,7 +788,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Current Stock
+                    {tr('Current Stock', 'Jelenlegi készlet')}
                   </label>
                   <input
                     type="number"
@@ -745,7 +802,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Min Alert
+                    {tr('Min Alert', 'Min. riasztás')}
                   </label>
                   <input
                     type="number"
@@ -759,7 +816,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-stone-600">
-                    Cost ({currencySymbol}/{iUnit})
+                    {tr('Cost', 'Költség')} ({currencySymbol}/{iUnit})
                   </label>
                   <input
                     type="number"
@@ -775,12 +832,14 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-stone-600">Supplier Name</label>
+                <label className="mb-1 block text-xs font-bold text-stone-600">
+                  {tr('Supplier Name', 'Beszállító neve')}
+                </label>
                 <input
                   type="text"
                   value={iSupplier}
                   onChange={(e) => setISupplier(e.target.value)}
-                  placeholder="Metro Wholesale, Local Dairy..."
+                  placeholder={tr('Metro Wholesale, Local Dairy...', 'Metro Nagyker, Helyi Tejüzem...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -791,14 +850,18 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                   onClick={() => setIngModalOpen(false)}
                   className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] disabled:opacity-50"
                 >
-                  {submitting ? 'Saving...' : editingIng ? 'Save Ingredient' : 'Add Ingredient'}
+                  {submitting
+                    ? tr('Saving...', 'Mentés...')
+                    : editingIng
+                      ? tr('Save Ingredient', 'Alapanyag mentése')
+                      : tr('Add Ingredient', 'Alapanyag hozzáadása')}
                 </button>
               </div>
             </form>
@@ -813,10 +876,10 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Quick Stock Replenishment
+                  {tr('Quick Stock Replenishment', 'Gyors készletfeltöltés')}
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
-                  {restockTarget.name} ({restockTarget.current_stock} {restockTarget.unit} left)
+                  {restockTarget.name} ({restockTarget.current_stock} {restockTarget.unit} {tr('left', 'maradt')})
                 </h3>
               </div>
               <button
@@ -844,7 +907,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Quantity to Add ({restockTarget.unit}) *
+                  {tr('Quantity to Add', 'Hozzáadandó mennyiség')} ({restockTarget.unit}) *
                 </label>
                 <input
                   type="number"
@@ -859,7 +922,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Updated Unit Cost ({currencySymbol}/{restockTarget.unit})
+                  {tr('Updated Unit Cost', 'Frissített egységár')} ({currencySymbol}/{restockTarget.unit})
                 </label>
                 <input
                   type="number"
@@ -877,14 +940,14 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                   onClick={() => setRestockTarget(null)}
                   className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C]"
                 >
-                  {submitting ? 'Updating...' : 'Confirm Restock'}
+                  {submitting ? tr('Updating...', 'Frissítés...') : tr('Confirm Restock', 'Feltöltés megerősítése')}
                 </button>
               </div>
             </form>
@@ -899,7 +962,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
-                  Recipe &amp; Margin Builder
+                  {tr('Recipe & Margin Builder', 'Recept és haszonkulcs szerkesztő')}
                 </p>
                 <h3 className="text-lg font-black text-[#18181B]">
                   {recipeDish.dish_name} • {formatPrice(recipeDish.price, currency)}
@@ -916,8 +979,10 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
 
             {inventoryItems.length === 0 ? (
               <div className="py-8 text-center text-xs text-stone-500">
-                Add at least one raw ingredient in the Stockroom table first before building dish
-                recipes.
+                {tr(
+                  'Add at least one raw ingredient in the Stockroom table first before building dish recipes.',
+                  'Először adj hozzá legalább egy alapanyagot a raktárkészlet táblázatban, mielőtt ételreceptet állítasz össze.'
+                )}
               </div>
             ) : (
               <form onSubmit={handleSaveRecipe} className="mt-4 space-y-4">
@@ -964,7 +1029,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                             )
                           }
                           className="w-24 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-bold outline-none"
-                          placeholder="Qty"
+                          placeholder={tr('Qty', 'Menny.')}
                         />
                         <span className="w-16 text-right font-mono text-[11px] font-bold text-stone-700">
                           {formatPrice(lineCost, currency)}
@@ -993,20 +1058,20 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                     className="inline-flex items-center gap-1 text-xs font-black text-[#EA580C] hover:underline"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Add Ingredient Line
+                    {tr('Add Ingredient Line', 'Alapanyag sor hozzáadása')}
                   </button>
                 </div>
 
                 {/* Live Margin Preview */}
                 <div className="grid grid-cols-3 gap-2 rounded-2xl border border-stone-200 bg-[#18181B] p-3.5 text-white text-xs">
                   <div>
-                    <span className="text-stone-400">Ingredient Cost</span>
+                    <span className="text-stone-400">{tr('Ingredient Cost', 'Alapanyagköltség')}</span>
                     <p className="font-mono text-sm font-black">
                       {formatPrice(liveRecipeCost, currency)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-stone-400">Food Cost %</span>
+                    <span className="text-stone-400">{tr('Food Cost %', 'Nyersanyag %')}</span>
                     <p
                       className={`font-mono text-sm font-black ${
                         liveFoodCostPct < 30
@@ -1020,7 +1085,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                     </p>
                   </div>
                   <div>
-                    <span className="text-stone-400">Profit / Plate</span>
+                    <span className="text-stone-400">{tr('Profit / Plate', 'Haszon / adag')}</span>
                     <p className="font-mono text-sm font-black text-emerald-400">
                       {formatPrice(recipeDish.price - liveRecipeCost, currency)}
                     </p>
@@ -1033,7 +1098,7 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                     onClick={() => setRecipeDish(null)}
                     className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-600"
                   >
-                    Cancel
+                    {tr('Cancel', 'Mégse')}
                   </button>
                   <button
                     type="submit"
@@ -1041,7 +1106,9 @@ export function InventoryManager({ currency, onMenuSynced }: InventoryManagerPro
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C]"
                   >
                     <Check className="h-3.5 w-3.5" />
-                    {submitting ? 'Saving...' : 'Save Recipe & Cost'}
+                    {submitting
+                      ? tr('Saving...', 'Mentés...')
+                      : tr('Save Recipe & Cost', 'Recept és költség mentése')}
                   </button>
                 </div>
               </form>

@@ -22,6 +22,7 @@ import {
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { useLanguage } from '@/lib/i18n';
 import { SUPPORTED_CURRENCIES, formatPrice } from '@/lib/currency';
 import type { InventoryUnit, Restaurant } from '@/types/database';
 
@@ -110,6 +111,7 @@ export function AddBranchModal({
   onCreated,
   onClose,
 }: AddBranchModalProps) {
+  const { tr } = useLanguage();
   const sourceDefault =
     existingBranches.find((b) => b.id === defaultBranchId) ?? existingBranches[0] ?? null;
 
@@ -162,7 +164,7 @@ export function AddBranchModal({
         error?: string;
       };
       if (!res.ok || !json.branch) {
-        setError(json.error || 'Could not create branch.');
+        setError(json.error || tr('Could not create branch.', 'Nem sikerült létrehozni az egységet.'));
         return;
       }
       onCreated(json.branch, {
@@ -170,7 +172,7 @@ export function AddBranchModal({
         clonedTableCount: json.clonedTableCount ?? 0,
       });
     } catch {
-      setError('Network error while creating branch.');
+      setError(tr('Network error while creating branch.', 'Hálózati hiba az egység létrehozásakor.'));
     } finally {
       setSubmitting(false);
     }
@@ -192,24 +194,26 @@ export function AddBranchModal({
               className="px-3.5 py-0.5"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
-              MULTI-BRANCH EXPANSION
+              {tr('MULTI-BRANCH EXPANSION', 'TÖBB EGYSÉGES BŐVÍTÉS')}
             </BrushBadge>
             <h3
               id="add-branch-title"
               className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
             >
-              Add New Restaurant / Café Branch
+              {tr('Add New Restaurant / Café Branch', 'Új étterem / kávézó egység hozzáadása')}
             </h3>
             <p className="text-xs text-stone-500">
-              Launch another location under your owner account and optionally clone your menu &amp;
-              floor plan in seconds.
+              {tr(
+                'Launch another location under your owner account and optionally clone your menu & floor plan in seconds.',
+                'Indíts egy újabb helyszínt a tulajdonosi fiókod alatt, és másodpercek alatt klónozhatod az étlapot és az asztaltérképet.'
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200/70"
-            aria-label="Close new branch modal"
+            aria-label={tr('Close new branch modal', 'Új egység ablak bezárása')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -219,7 +223,7 @@ export function AddBranchModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
-                Venue / Brand Name *
+                {tr('Venue / Brand Name *', 'Üzlet / Márkanév *')}
               </label>
               <input
                 type="text"
@@ -231,14 +235,14 @@ export function AddBranchModal({
                   setName(val);
                   updateAutoSlug(val, branchLabel);
                 }}
-                placeholder="e.g. Trattoria Maestrale"
+                placeholder={tr('e.g. Trattoria Maestrale', 'pl. Trattoria Maestrale')}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold text-[#18181B] outline-none focus:border-[#EA580C]"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
-                Branch Location Label *
+                {tr('Branch Location Label *', 'Egység helyszín megnevezése *')}
               </label>
               <input
                 type="text"
@@ -249,7 +253,7 @@ export function AddBranchModal({
                   setBranchLabel(val);
                   updateAutoSlug(name, val);
                 }}
-                placeholder="e.g. City Center Café"
+                placeholder={tr('e.g. City Center Café', 'pl. Belvárosi Kávézó')}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold text-[#18181B] outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -258,7 +262,7 @@ export function AddBranchModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
-                Public URL Slug *
+                {tr('Public URL Slug *', 'Nyilvános URL azonosító (slug) *')}
               </label>
               <input
                 type="text"
@@ -275,13 +279,16 @@ export function AddBranchModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-stone-700">
-                Chain / Group Name (Optional)
+                {tr('Chain / Group Name (Optional)', 'Hálózat / Csoport neve (opcionális)')}
               </label>
               <input
                 type="text"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder="e.g. Maestrale Hospitality Group"
+                placeholder={tr(
+                  'e.g. Maestrale Hospitality Group',
+                  'pl. Maestrale Vendéglátó Csoport'
+                )}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#EA580C]"
               />
             </div>
@@ -289,18 +296,22 @@ export function AddBranchModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">Category</label>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {tr('Category', 'Kategória')}
+              </label>
               <select
                 value={businessCategory}
                 onChange={(e) => setBusinessCategory(e.target.value)}
                 className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] outline-none focus:border-[#EA580C]"
               >
-                <option value="restaurant">Restaurant &amp; Bistro</option>
-                <option value="cafe">Café &amp; Bakery</option>
+                <option value="restaurant">{tr('Restaurant & Bistro', 'Étterem és Bisztró')}</option>
+                <option value="cafe">{tr('Café & Bakery', 'Kávézó és Pékség')}</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">Currency</label>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {tr('Currency', 'Pénznem')}
+              </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
@@ -314,7 +325,9 @@ export function AddBranchModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">Timezone</label>
+              <label className="mb-1 block text-xs font-bold text-stone-700">
+                {tr('Timezone', 'Időzóna')}
+              </label>
               <select
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
@@ -341,11 +354,16 @@ export function AddBranchModal({
                 <div className="text-xs">
                   <span className="inline-flex items-center gap-1.5 font-black text-[#18181B]">
                     <Copy className="h-3.5 w-3.5 text-[#EA580C]" />
-                    Clone Menu &amp; Floor Layout from Existing Branch
+                    {tr(
+                      'Clone Menu & Floor Layout from Existing Branch',
+                      'Étlap és asztaltérkép klónozása meglévő egységből'
+                    )}
                   </span>
                   <p className="mt-0.5 text-stone-500">
-                    Automatically copies categories, menu items, table shapes/zones, and Spin Wheel
-                    prizes so this new location starts ready to serve.
+                    {tr(
+                      'Automatically copies categories, menu items, table shapes/zones, and Spin Wheel prizes so this new location starts ready to serve.',
+                      'Automatikusan átmásolja a kategóriákat, ételeket, asztaltérkép-zónákat és a Szerencsekerék nyereményeit, így az új egység azonnal üzemkész.'
+                    )}
                   </p>
                 </div>
               </label>
@@ -353,7 +371,7 @@ export function AddBranchModal({
               {cloneMenuAndFloor && (
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                    Source Branch to Clone From
+                    {tr('Source Branch to Clone From', 'Forrás egység a klónozáshoz')}
                   </label>
                   <select
                     value={cloneFromBranchId}
@@ -362,7 +380,8 @@ export function AddBranchModal({
                   >
                     {existingBranches.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.name} — {b.branch_label || (b.is_primary ? 'Main Branch' : b.slug)}
+                        {b.name} —{' '}
+                        {b.branch_label || (b.is_primary ? tr('Main Branch', 'Fő egység') : b.slug)}
                       </option>
                     ))}
                   </select>
@@ -383,7 +402,7 @@ export function AddBranchModal({
               onClick={onClose}
               className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs font-bold text-stone-600 hover:bg-stone-100"
             >
-              Cancel
+              {tr('Cancel', 'Mégse')}
             </button>
             <button
               type="submit"
@@ -393,12 +412,12 @@ export function AddBranchModal({
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating Branch...
+                  {tr('Creating Branch...', 'Egység létrehozása...')}
                 </>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />
-                  Create &amp; Open Branch
+                  {tr('Create & Open Branch', 'Egység létrehozása és megnyitása')}
                 </>
               )}
             </button>
@@ -424,6 +443,7 @@ export function MultiBranchOverview({
   onOpenBranch,
   onOpenAddBranchModal,
 }: MultiBranchOverviewProps) {
+  const { tr, lang } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchMetricsRow[]>([]);
@@ -460,18 +480,23 @@ export function MultiBranchOverview({
         error?: string;
       };
       if (!res.ok) {
-        setErrorMsg(json.error || 'Could not load multi-branch overview.');
+        setErrorMsg(
+          json.error ||
+            tr('Could not load multi-branch overview.', 'Nem sikerült betölteni az egységek összesítőjét.')
+        );
         return;
       }
       setBranches(json.branches ?? []);
       setLowStockAlerts(json.lowStockAlerts ?? []);
       if (json.totals) setTotals(json.totals);
     } catch {
-      setErrorMsg('Network error loading multi-branch metrics.');
+      setErrorMsg(
+        tr('Network error loading multi-branch metrics.', 'Hálózati hiba az egységek mutatóinak betöltésekor.')
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     let active = true;
@@ -509,7 +534,7 @@ export function MultiBranchOverview({
   const chainCurrency = totals.primary_currency || 'USD';
   const groupHeadline =
     branches.find((b) => b.group_name.trim().length > 0)?.group_name ||
-    'Multi-Branch Chain Control';
+    tr('Multi-Branch Chain Control', 'Több egységes láncirányítás');
 
   return (
     <div className="space-y-6">
@@ -523,20 +548,27 @@ export function MultiBranchOverview({
             contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
           >
             <Layers className="h-3 w-3" />
-            ALL BRANCHES • CHAIN SUMMARY
+            {tr('ALL BRANCHES • CHAIN SUMMARY', 'ÖSSZES EGYSÉG • LÁNC ÖSSZESÍTŐ')}
           </BrushBadge>
           <h2 className="font-display text-2xl font-black uppercase tracking-tight text-[#18181B]">
             {groupHeadline} ({totals.total_branches}{' '}
-            {totals.total_branches === 1 ? 'Location' : 'Locations'})
+            {lang === 'hu' ? 'helyszín' : totals.total_branches === 1 ? 'Location' : 'Locations'})
           </h2>
           <p className="text-xs text-stone-500">
-            Real-time combined sales, net profit, occupied tables, reservations, and stock alerts
-            across every venue you own.
+            {tr(
+              'Real-time combined sales, net profit, occupied tables, reservations, and stock alerts across every venue you own.',
+              'Valós idejű összesített forgalom, nettó profit, foglalt asztalok, foglalások és készletriasztások minden egységedből.'
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <ActionTooltip text="Reload live sales, tables, bookings, and low-stock counts across every branch.">
+          <ActionTooltip
+            text={tr(
+              'Reload live sales, tables, bookings, and low-stock counts across every branch.',
+              'Élő forgalom, asztalok, foglalások és alacsony készletadatok frissítése minden egységben.'
+            )}
+          >
             <button
               type="button"
               disabled={loading}
@@ -544,18 +576,23 @@ export function MultiBranchOverview({
               className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] disabled:opacity-50 transition"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-[#EA580C] ${loading ? 'animate-spin' : ''}`} />
-              Refresh Chain
+              {tr('Refresh Chain', 'Lánc frissítése')}
             </button>
           </ActionTooltip>
 
-          <ActionTooltip text="Launch a new branch location and optionally clone your existing menu & floor layout.">
+          <ActionTooltip
+            text={tr(
+              'Launch a new branch location and optionally clone your existing menu & floor layout.',
+              'Új egység indítása a meglévő étlap és asztaltérkép opcionális klónozásával.'
+            )}
+          >
             <button
               type="button"
               onClick={onOpenAddBranchModal}
               className="inline-flex items-center gap-1.5 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] transition"
             >
               <Plus className="h-4 w-4" />
-              Add New Branch
+              {tr('Add New Branch', 'Új egység hozzáadása')}
             </button>
           </ActionTooltip>
         </div>
@@ -572,7 +609,7 @@ export function MultiBranchOverview({
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Total Combined Sales
+              {tr('Total Combined Sales', 'Összesített forgalom')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#EA580C]">
               <Store className="h-4 w-4" />
@@ -582,7 +619,7 @@ export function MultiBranchOverview({
             {formatPrice(totals.monthly_sales, chainCurrency)}
           </p>
           <p className="mt-1 text-xs font-semibold text-stone-500">
-            Today across all branches:{' '}
+            {tr('Today across all branches:', 'Ma az összes egységben:')}{' '}
             <strong className="text-[#EA580C]">
               {formatPrice(totals.today_sales, chainCurrency)}
             </strong>
@@ -598,7 +635,7 @@ export function MultiBranchOverview({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Combined Net Profit
+              {tr('Combined Net Profit', 'Összesített nettó profit')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#18181B] text-[#F59E0B]">
               <TrendingUp className="h-4 w-4" />
@@ -613,15 +650,16 @@ export function MultiBranchOverview({
             {formatPrice(Math.abs(totals.monthly_net_profit), chainCurrency)}
           </p>
           <p className="mt-1 text-xs text-stone-600">
-            After {formatPrice(totals.monthly_expenses + totals.monthly_payroll, chainCurrency)}{' '}
-            expenses &amp; payroll
+            {lang === 'hu'
+              ? `${formatPrice(totals.monthly_expenses + totals.monthly_payroll, chainCurrency)} kiadás és bér után`
+              : `After ${formatPrice(totals.monthly_expenses + totals.monthly_payroll, chainCurrency)} expenses & payroll`}
           </p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Tables &amp; Today&apos;s Bookings
+              {tr("Tables & Today's Bookings", 'Asztalok és mai foglalások')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-[#EA580C]">
               <CalendarCheck className="h-4 w-4" />
@@ -632,8 +670,9 @@ export function MultiBranchOverview({
             <span className="text-lg font-bold text-stone-400">/{totals.total_tables_count}</span>
           </p>
           <p className="mt-1 text-xs font-semibold text-stone-500">
-            Occupied tables · <strong className="text-[#18181B]">{totals.today_bookings_count}</strong>{' '}
-            bookings today
+            {tr('Occupied tables', 'Foglalt asztalok')} ·{' '}
+            <strong className="text-[#18181B]">{totals.today_bookings_count}</strong>{' '}
+            {tr('bookings today', 'mai foglalás')}
           </p>
         </div>
 
@@ -646,7 +685,7 @@ export function MultiBranchOverview({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Chain Low-Stock Alerts
+              {tr('Chain Low-Stock Alerts', 'Lánc készletriasztások')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#EA580C] border border-stone-200">
               <Package className="h-4 w-4" />
@@ -661,8 +700,11 @@ export function MultiBranchOverview({
           </p>
           <p className="mt-1 text-xs text-stone-600">
             {totals.low_stock_count > 0
-              ? 'Ingredients below minimum stock across venues'
-              : 'All stockrooms healthy'}
+              ? tr(
+                  'Ingredients below minimum stock across venues',
+                  'Minimum szint alatti alapanyagok az egységekben'
+                )
+              : tr('All stockrooms healthy', 'Minden raktár készlete megfelelő')}
           </p>
         </div>
       </div>
@@ -672,11 +714,13 @@ export function MultiBranchOverview({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-[#FAF8F5] px-5 py-4">
           <div>
             <h3 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-              Branch-by-Branch Performance Comparison
+              {tr('Branch-by-Branch Performance Comparison', 'Egységenkénti teljesítmény-összehasonlítás')}
             </h3>
             <p className="text-xs text-stone-500">
-              Compare sales, expenses, payroll, tables, and jump directly into any location&apos;s
-              dashboard.
+              {tr(
+                "Compare sales, expenses, payroll, tables, and jump directly into any location's dashboard.",
+                'Hasonlítsd össze a forgalmat, kiadásokat, béreket, asztalokat, és ugorj közvetlenül bármelyik egység vezérlőpultjára.'
+              )}
             </p>
           </div>
         </div>
@@ -684,22 +728,26 @@ export function MultiBranchOverview({
         {loading && branches.length === 0 ? (
           <div className="flex items-center justify-center gap-2 py-14 text-xs font-semibold text-stone-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#EA580C]" />
-            Loading chain metrics...
+            {tr('Loading chain metrics...', 'Lánc mutatók betöltése...')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-100 bg-stone-50 text-[11px] uppercase tracking-wider text-stone-500">
                 <tr>
-                  <th className="px-4 py-3 font-black">Branch</th>
-                  <th className="px-4 py-3 font-black">Today&apos;s Sales</th>
-                  <th className="px-4 py-3 font-black">Month Sales</th>
-                  <th className="px-4 py-3 font-black">Expenses &amp; Payroll</th>
-                  <th className="px-4 py-3 font-black">Monthly Net Profit</th>
-                  <th className="px-4 py-3 font-black">Tables</th>
-                  <th className="px-4 py-3 font-black">Bookings</th>
-                  <th className="px-4 py-3 font-black">Stock</th>
-                  <th className="px-4 py-3 font-black text-right">Manage</th>
+                  <th className="px-4 py-3 font-black">{tr('Branch', 'Egység')}</th>
+                  <th className="px-4 py-3 font-black">{tr("Today's Sales", 'Mai forgalom')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Month Sales', 'Havi forgalom')}</th>
+                  <th className="px-4 py-3 font-black">
+                    {tr('Expenses & Payroll', 'Kiadások és bérek')}
+                  </th>
+                  <th className="px-4 py-3 font-black">
+                    {tr('Monthly Net Profit', 'Havi nettó profit')}
+                  </th>
+                  <th className="px-4 py-3 font-black">{tr('Tables', 'Asztalok')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Bookings', 'Foglalások')}</th>
+                  <th className="px-4 py-3 font-black">{tr('Stock', 'Készlet')}</th>
+                  <th className="px-4 py-3 font-black text-right">{tr('Manage', 'Kezelés')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -724,13 +772,13 @@ export function MultiBranchOverview({
                               <span className="font-black text-[#18181B]">{b.name}</span>
                               {b.is_primary && (
                                 <span className="rounded-full bg-[#18181B] px-2 py-0.5 text-[9px] font-black uppercase text-[#F59E0B]">
-                                  Primary
+                                  {tr('Primary', 'Elsődleges')}
                                 </span>
                               )}
                               {isCurrent && (
                                 <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-800">
                                   <Check className="h-2.5 w-2.5" />
-                                  Active
+                                  {tr('Active', 'Aktív')}
                                 </span>
                               )}
                             </div>
@@ -746,7 +794,7 @@ export function MultiBranchOverview({
                                   setEditGroupInput(b.group_name);
                                 }}
                                 className="rounded p-0.5 text-stone-400 hover:bg-stone-200/70 hover:text-[#18181B]"
-                                title="Edit branch label"
+                                title={tr('Edit branch label', 'Egység címkéjének szerkesztése')}
                               >
                                 <Edit3 className="h-3 w-3" />
                               </button>
@@ -766,8 +814,8 @@ export function MultiBranchOverview({
                       <td className="px-4 py-3.5 font-mono text-stone-600">
                         <div>{formatPrice(b.monthly_expenses + b.monthly_payroll, b.currency)}</div>
                         <div className="text-[10px] text-stone-400">
-                          Exp {formatPrice(b.monthly_expenses, b.currency)} · Pay{' '}
-                          {formatPrice(b.monthly_payroll, b.currency)}
+                          {tr('Exp', 'Kiad.')} {formatPrice(b.monthly_expenses, b.currency)} ·{' '}
+                          {tr('Pay', 'Bér')} {formatPrice(b.monthly_payroll, b.currency)}
                         </div>
                       </td>
 
@@ -797,11 +845,11 @@ export function MultiBranchOverview({
                         {b.low_stock_count > 0 ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-black text-red-700">
                             <AlertTriangle className="h-3 w-3" />
-                            {b.low_stock_count} Low
+                            {b.low_stock_count} {tr('Low', 'Alacsony')}
                           </span>
                         ) : (
                           <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                            OK
+                            {tr('OK', 'Rendben')}
                           </span>
                         )}
                       </td>
@@ -816,11 +864,11 @@ export function MultiBranchOverview({
                           {isSwitching ? (
                             <>
                               <Loader2 className="h-3 w-3 animate-spin" />
-                              Opening...
+                              {tr('Opening...', 'Megnyitás...')}
                             </>
                           ) : (
                             <>
-                              Open Branch
+                              {tr('Open Branch', 'Egység megnyitása')}
                               <ArrowRight className="h-3 w-3" />
                             </>
                           )}
@@ -843,17 +891,26 @@ export function MultiBranchOverview({
               className={`h-4 w-4 ${lowStockAlerts.length > 0 ? 'text-[#EA580C]' : 'text-emerald-600'}`}
             />
             <h3 className="text-base font-black uppercase tracking-tight text-[#18181B]">
-              Unified Low-Stock Alert Feed ({lowStockAlerts.length})
+              {tr(
+                `Unified Low-Stock Alert Feed (${lowStockAlerts.length})`,
+                `Összesített alacsony készletriasztások (${lowStockAlerts.length})`
+              )}
             </h3>
           </div>
           <span className="text-xs text-stone-500">
-            Order supplies for all branches from one combined restock list.
+            {tr(
+              'Order supplies for all branches from one combined restock list.',
+              'Rendelj alapanyagokat az összes egységhez egyetlen összesített listából.'
+            )}
           </span>
         </div>
 
         {lowStockAlerts.length === 0 ? (
           <div className="px-6 py-10 text-center text-xs font-semibold text-stone-500">
-            No low-stock ingredients detected across any branch right now.
+            {tr(
+              'No low-stock ingredients detected across any branch right now.',
+              'Jelenleg nincs minimum szint alatti alapanyag egyik egységben sem.'
+            )}
           </div>
         ) : (
           <div className="divide-y divide-stone-100">
@@ -869,11 +926,14 @@ export function MultiBranchOverview({
                   </span>
                   <span className="font-black text-[#18181B]">{alert.ingredient_name}</span>
                   <span className="rounded-md bg-red-50 px-2 py-0.5 font-mono font-bold text-red-700 border border-red-200">
-                    {alert.current_stock} {alert.unit} left (min {alert.min_stock_alert}{' '}
-                    {alert.unit})
+                    {lang === 'hu'
+                      ? `${alert.current_stock} ${alert.unit} maradt (min. ${alert.min_stock_alert} ${alert.unit})`
+                      : `${alert.current_stock} ${alert.unit} left (min ${alert.min_stock_alert} ${alert.unit})`}
                   </span>
                   {alert.supplier_name && (
-                    <span className="text-stone-500">Supplier: {alert.supplier_name}</span>
+                    <span className="text-stone-500">
+                      {tr('Supplier:', 'Beszállító:')} {alert.supplier_name}
+                    </span>
                   )}
                 </div>
 
@@ -882,7 +942,7 @@ export function MultiBranchOverview({
                   onClick={() => void onOpenBranch(alert.branch_id)}
                   className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                 >
-                  Open Branch Stock
+                  {tr('Open Branch Stock', 'Egység készletének megnyitása')}
                   <ArrowRight className="h-3 w-3" />
                 </button>
               </div>
@@ -901,7 +961,10 @@ export function MultiBranchOverview({
           <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <h3 className="text-base font-black text-[#18181B]">
-                Edit Branch Label ({editingBranch.name})
+                {tr(
+                  `Edit Branch Label (${editingBranch.name})`,
+                  `Egység címke szerkesztése (${editingBranch.name})`
+                )}
               </h3>
               <button
                 type="button"
@@ -914,26 +977,29 @@ export function MultiBranchOverview({
             <form onSubmit={handleSaveBranchMeta} className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Branch Label
+                  {tr('Branch Label', 'Egység megnevezése')}
                 </label>
                 <input
                   type="text"
                   required
                   value={editLabelInput}
                   onChange={(e) => setEditLabelInput(e.target.value)}
-                  placeholder="e.g. Main Branch, City Center Café"
+                  placeholder={tr(
+                    'e.g. Main Branch, City Center Café',
+                    'pl. Fő egység, Belvárosi Kávézó'
+                  )}
                   className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm font-semibold outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-stone-600">
-                  Chain / Group Name
+                  {tr('Chain / Group Name', 'Hálózat / Csoport neve')}
                 </label>
                 <input
                   type="text"
                   value={editGroupInput}
                   onChange={(e) => setEditGroupInput(e.target.value)}
-                  placeholder="e.g. Maestrale Group"
+                  placeholder={tr('e.g. Maestrale Group', 'pl. Maestrale Csoport')}
                   className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                 />
               </div>
@@ -943,14 +1009,14 @@ export function MultiBranchOverview({
                   onClick={() => setEditingBranch(null)}
                   className="rounded-xl border border-stone-200 px-3.5 py-2 text-xs font-bold text-stone-600"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingMeta}
                   className="rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-black text-white hover:bg-[#C2410C] disabled:opacity-50"
                 >
-                  {savingMeta ? 'Saving...' : 'Save Label'}
+                  {savingMeta ? tr('Saving...', 'Mentés...') : tr('Save Label', 'Címke mentése')}
                 </button>
               </div>
             </form>

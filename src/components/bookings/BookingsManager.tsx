@@ -42,6 +42,7 @@ import {
   getTodayIsoDate,
   type RestaurantPacingConfig,
 } from '@/lib/bookings';
+import { useLanguage } from '@/lib/i18n';
 import type {
   Booking,
   BookingStatus,
@@ -109,6 +110,7 @@ export function BookingsManager({
   onStatusChanged,
   onOpenFloorPlan,
 }: BookingsManagerProps) {
+  const { tr } = useLanguage();
   const [liveBookings, setLiveBookings] = useState<Booking[]>(initialBookings);
   const [slotAlerts, setSlotAlerts] = useState<SlotAlert[]>(initialSlotAlerts);
   const [pacing, setPacing] = useState<RestaurantPacingConfig>(() =>
@@ -165,6 +167,63 @@ export function BookingsManager({
 
   const todayIso = getTodayIsoDate();
   const activeList = dataSource === 'sample' ? sampleBookings : liveBookings;
+
+  function getStatusLabel(status: BookingStatus): string {
+    switch (status) {
+      case 'confirmed':
+        return tr('Confirmed', 'Visszaigazolva');
+      case 'checked_in':
+        return tr('Checked-In', 'Bejelentkezve');
+      case 'completed':
+        return tr('Completed', 'Teljesítve');
+      case 'cancelled':
+        return tr('Cancelled', 'Törölve');
+      case 'no_show':
+        return tr('No-Show', 'Nem jelent meg');
+      default:
+        return String(status);
+    }
+  }
+
+  function getSourceLabel(srcKey: string, fallback: string): string {
+    switch (srcKey) {
+      case 'google-maps':
+        return 'Google Maps';
+      case 'instagram':
+        return 'Instagram';
+      case 'website':
+        return tr('Website', 'Weboldal');
+      case 'qr':
+        return tr('QR Stand', 'QR-állvány');
+      case 'ads':
+        return tr('Ad Campaign', 'Hirdetési kampány');
+      case 'slot-alert':
+        return tr('Notify Me Alert', 'Értesítési várólista');
+      case 'walk-in':
+        return tr('Walk-In', 'Betérő vendég');
+      case 'direct':
+        return tr('Direct Link', 'Közvetlen link');
+      default:
+        return fallback;
+    }
+  }
+
+  function getFilterLabel(id: FilterTab): string {
+    switch (id) {
+      case 'today':
+        return tr('Today', 'Ma');
+      case 'upcoming':
+        return tr('Upcoming', 'Közelgő');
+      case 'all':
+        return tr('All Bookings', 'Összes foglalás');
+      case 'seated':
+        return tr('Seated', 'Asztalnál');
+      case 'completed':
+        return tr('Completed', 'Teljesítve');
+      case 'no_show':
+        return tr('No-Show', 'Nem jelent meg');
+    }
+  }
 
   const kpis = useMemo(() => {
     const todaysRows = activeList.filter((b) => b.booking_date === todayIso && b.status !== 'cancelled');
@@ -248,7 +307,10 @@ export function BookingsManager({
       );
       setFeedbackBanner({
         type: 'success',
-        text: `${booking.guest_name} updated to ${BOOKING_STATUS_META[nextStatus].label} (Sample Preview).`,
+        text: tr(
+          `${booking.guest_name} updated to ${getStatusLabel(nextStatus)} (Sample Preview).`,
+          `${booking.guest_name} állapota frissítve: ${getStatusLabel(nextStatus)} (Minta előnézet).`
+        ),
       });
       return;
     }
@@ -271,7 +333,7 @@ export function BookingsManager({
       if (!res.ok || !json.booking) {
         setFeedbackBanner({
           type: 'error',
-          text: json.error || 'Could not update reservation status.',
+          text: json.error || tr('Could not update reservation status.', 'Nem sikerült frissíteni a foglalás állapotát.'),
         });
         return;
       }
@@ -283,13 +345,16 @@ export function BookingsManager({
       });
       setFeedbackBanner({
         type: 'success',
-        text: `${booking.guest_name} marked as ${BOOKING_STATUS_META[nextStatus].label}.`,
+        text: tr(
+          `${booking.guest_name} marked as ${getStatusLabel(nextStatus)}.`,
+          `${booking.guest_name} megjelölve: ${getStatusLabel(nextStatus)}.`
+        ),
       });
       onStatusChanged?.();
     } catch {
       setFeedbackBanner({
         type: 'error',
-        text: 'Network error while updating booking status.',
+        text: tr('Network error while updating booking status.', 'Hálózati hiba a foglalás állapotának frissítésekor.'),
       });
     } finally {
       setBusyBookingId(null);
@@ -311,7 +376,7 @@ export function BookingsManager({
       if (!res.ok) {
         setFeedbackBanner({
           type: 'error',
-          text: json.error || 'Could not remove booking.',
+          text: json.error || tr('Could not remove booking.', 'Nem sikerült törölni a foglalást.'),
         });
         return;
       }
@@ -322,10 +387,16 @@ export function BookingsManager({
       });
       setFeedbackBanner({
         type: 'success',
-        text: `Removed booking ${booking.reference_code}.`,
+        text: tr(
+          `Removed booking ${booking.reference_code}.`,
+          `${booking.reference_code} foglalás törölve.`
+        ),
       });
     } catch {
-      setFeedbackBanner({ type: 'error', text: 'Network error removing booking.' });
+      setFeedbackBanner({
+        type: 'error',
+        text: tr('Network error removing booking.', 'Hálózati hiba a foglalás törlésekor.'),
+      });
     } finally {
       setBusyBookingId(null);
     }
@@ -363,7 +434,7 @@ export function BookingsManager({
       if (!res.ok || !json.booking) {
         setFeedbackBanner({
           type: 'error',
-          text: json.error || 'Failed to save reservation.',
+          text: json.error || tr('Failed to save reservation.', 'Nem sikerült menteni a foglalást.'),
         });
         return;
       }
@@ -383,13 +454,16 @@ export function BookingsManager({
       setFormStatus('confirmed');
       setFeedbackBanner({
         type: 'success',
-        text: `Reservation ${json.booking.reference_code} added for ${json.booking.guest_name}.`,
+        text: tr(
+          `Reservation ${json.booking.reference_code} added for ${json.booking.guest_name}.`,
+          `${json.booking.reference_code} foglalás hozzáadva: ${json.booking.guest_name}.`
+        ),
       });
       onStatusChanged?.();
     } catch {
       setFeedbackBanner({
         type: 'error',
-        text: 'Network error creating booking.',
+        text: tr('Network error creating booking.', 'Hálózati hiba a foglalás létrehozásakor.'),
       });
     } finally {
       setCreating(false);
@@ -409,18 +483,23 @@ export function BookingsManager({
               contentClassName="gap-1.5 whitespace-nowrap text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#EA580C]"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              {mode === 'staff' ? 'HOST STAND CHECK-IN' : 'BOOKED GUESTS & ARRIVALS'}
+              {mode === 'staff'
+                ? tr('HOST STAND CHECK-IN', 'RECEPCIÓS BEJELENTKEZTETÉS')
+                : tr('BOOKED GUESTS & ARRIVALS', 'FOGLALT VENDÉGEK ÉS ÉRKEZÉSEK')}
             </BrushBadge>
             <SparkleDoodleBurst color="#F59E0B" className="hidden sm:inline-block h-7 w-7 shrink-0" />
           </div>
           <h2 className="mt-2 font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
-            Guests &amp;{' '}
+            {tr('Guests &', 'Vendégek és')}{' '}
             <DoubleUnderline color="#EA580C" className="pb-1">
-              Reservations
+              {tr('Reservations', 'Foglalások')}
             </DoubleUnderline>
           </h2>
           <p className="mt-1.5 text-sm text-stone-600">
-            Track scheduled tables, appointments, VIP regulars, and 1-click arrivals for{' '}
+            {tr(
+              'Track scheduled tables, appointments, VIP regulars, and 1-click arrivals for',
+              'Kövesse az előjegyzett asztalokat, időpontokat, VIP törzsvendégeket és az egykattintásos érkezéseket:'
+            )}{' '}
             <span className="font-bold text-[#18181B]">{restaurant.name}</span>.
           </p>
         </div>
@@ -429,7 +508,7 @@ export function BookingsManager({
           {/* Live vs Sample Preview Toggle */}
           <div
             role="group"
-            aria-label="Bookings data source"
+            aria-label={tr('Bookings data source', 'Foglalások adatforrása')}
             className="inline-flex items-center rounded-full border border-stone-300/80 bg-white p-1 shadow-xs"
           >
             <button
@@ -441,7 +520,7 @@ export function BookingsManager({
                   : 'text-stone-600 hover:text-[#18181B]'
               }`}
             >
-              Live Data ({liveBookings.length})
+              {tr('Live Data', 'Élő adatok')} ({liveBookings.length})
             </button>
             <button
               type="button"
@@ -452,7 +531,7 @@ export function BookingsManager({
                   : 'text-stone-600 hover:text-[#18181B]'
               }`}
             >
-              Sample Preview
+              {tr('Sample Preview', 'Minta előnézet')}
             </button>
           </div>
 
@@ -472,7 +551,9 @@ export function BookingsManager({
               contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
-              {mode === 'staff' ? 'Add Walk-In / Booking' : 'Add Manual Booking'}
+              {mode === 'staff'
+                ? tr('Add Walk-In / Booking', 'Betérő / Foglalás hozzáadása')
+                : tr('Add Manual Booking', 'Kézi foglalás hozzáadása')}
             </BrushBadge>
           </button>
         </div>
@@ -491,16 +572,21 @@ export function BookingsManager({
                   contentClassName="gap-1.5 text-[10px] font-black uppercase tracking-wider text-white"
                 >
                   <Globe className="h-3 w-3 text-[#FDE68A]" />
-                  YOUR SHAREABLE BOOKING LINK
+                  {tr('YOUR SHAREABLE BOOKING LINK', 'MEGOSZTHATÓ FOGLALÁSI LINK')}
                 </BrushBadge>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B]">
-                  Google Maps · Website · Social Bio
+                  {tr('Google Maps · Website · Social Bio', 'Google Térkép · Weboldal · Közösségi bio')}
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-stone-300 max-w-2xl">
-                Add this link to your <strong className="text-white">Google Maps profile</strong>, website{' '}
-                <strong className="text-white">&ldquo;Book Now&rdquo;</strong> button, and Instagram bio. Guest
-                reservations appear here and on your Host Check-In stand automatically.
+                {tr('Add this link to your', 'Adja hozzá ezt a linket a')}{' '}
+                <strong className="text-white">{tr('Google Maps profile', 'Google Térkép profiljához')}</strong>,{' '}
+                {tr('website', 'weboldala')}{' '}
+                <strong className="text-white">&ldquo;{tr('Book Now', 'Foglalás most')}&rdquo;</strong>{' '}
+                {tr(
+                  'button, and Instagram bio. Guest reservations appear here and on your Host Check-In stand automatically.',
+                  'gombjához és Instagram biójába. A vendégfoglalások automatikusan megjelennek itt és a recepciós pultnál.'
+                )}
               </p>
             </div>
 
@@ -517,12 +603,12 @@ export function BookingsManager({
                   {copiedBookingUrl === 'direct' ? (
                     <>
                       <Check className="h-3.5 w-3.5" />
-                      Copied!
+                      {tr('Copied!', 'Másolva!')}
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      Copy Link
+                      {tr('Copy Link', 'Link másolása')}
                     </>
                   )}
                 </button>
@@ -531,7 +617,7 @@ export function BookingsManager({
                   target="_blank"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition whitespace-nowrap"
                 >
-                  Open
+                  {tr('Open', 'Megnyitás')}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -541,13 +627,13 @@ export function BookingsManager({
           {/* Quick Channel Source Links */}
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5">
             <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 mr-1">
-              Tracked Channel Links:
+              {tr('Tracked Channel Links:', 'Követett csatornalinkek:')}
             </span>
             {[
-              { id: 'google-maps', label: 'Google Maps Link', query: '?src=google-maps' },
-              { id: 'instagram', label: 'Instagram Bio Link', query: '?src=instagram' },
-              { id: 'website', label: 'Website Link', query: '?src=website' },
-              { id: 'ads', label: 'Ad Campaign Link', query: '?src=ads' },
+              { id: 'google-maps', label: tr('Google Maps Link', 'Google Térkép link'), query: '?src=google-maps' },
+              { id: 'instagram', label: tr('Instagram Bio Link', 'Instagram bio link'), query: '?src=instagram' },
+              { id: 'website', label: tr('Website Link', 'Weboldal link'), query: '?src=website' },
+              { id: 'ads', label: tr('Ad Campaign Link', 'Hirdetési kampány link'), query: '?src=ads' },
             ].map((ch) => {
               const isCopied = copiedBookingUrl === ch.id;
               return (
@@ -562,7 +648,7 @@ export function BookingsManager({
                   {isCopied ? (
                     <>
                       <Check className="h-3 w-3 text-emerald-400" />
-                      <span className="text-emerald-300">Copied {ch.label}!</span>
+                      <span className="text-emerald-300">{tr(`Copied ${ch.label}!`, `${ch.label} másolva!`)}</span>
                     </>
                   ) : (
                     <>
@@ -583,9 +669,15 @@ export function BookingsManager({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
             <span>
-              <strong>Sample Preview active:</strong> Showing tailored sample reservations for{' '}
-              <span className="font-semibold">{restaurant.name}</span>. Click{' '}
-              <strong>Add {mode === 'staff' ? 'Walk-In' : 'Manual Booking'}</strong> to create real live bookings in Supabase.
+              <strong>{tr('Sample Preview active:', 'Minta előnézet aktív:')}</strong>{' '}
+              {tr('Showing tailored sample reservations for', 'Testreszabott minta foglalások megjelenítése:')}{' '}
+              <span className="font-semibold">{restaurant.name}</span>. {tr('Click', 'Kattintson a')}{' '}
+              <strong>
+                {mode === 'staff'
+                  ? tr('Add Walk-In', 'Betérő hozzáadása')
+                  : tr('Add Manual Booking', 'Kézi foglalás hozzáadása')}
+              </strong>{' '}
+              {tr('to create real live bookings in Supabase.', 'gombra valós élő foglalások létrehozásához.')}
             </span>
           </div>
           <button
@@ -593,15 +685,17 @@ export function BookingsManager({
             onClick={() => setDataSource('live')}
             className="self-start rounded-full border border-stone-300 bg-white px-3 py-1 font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition sm:self-auto"
           >
-            Switch to Live ({liveBookings.length})
+            {tr('Switch to Live', 'Váltás élőre')} ({liveBookings.length})
           </button>
         </div>
       )}
 
       {!tableAvailable && dataSource === 'live' && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
-          The <code className="font-mono font-bold">bookings</code> table has not been migrated in Supabase yet. Run{' '}
-          <code className="font-mono font-bold">supabase/migrations/add_bookings.sql</code> in your Supabase SQL Editor to store live reservations.
+          {tr('The', 'A')} <code className="font-mono font-bold">bookings</code>{' '}
+          {tr('table has not been migrated in Supabase yet. Run', 'tábla még nincs migrálva a Supabase-ben. Futtassa a')}{' '}
+          <code className="font-mono font-bold">supabase/migrations/add_bookings.sql</code>{' '}
+          {tr('in your Supabase SQL Editor to store live reservations.', 'fájlt a Supabase SQL szerkesztőben az élő foglalások tárolásához.')}
         </div>
       )}
 
@@ -618,7 +712,7 @@ export function BookingsManager({
             type="button"
             onClick={() => setFeedbackBanner(null)}
             className="rounded-md p-1 hover:bg-black/5"
-            aria-label="Dismiss notification"
+            aria-label={tr('Dismiss notification', 'Értesítés bezárása')}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -630,33 +724,35 @@ export function BookingsManager({
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Today&apos;s Bookings
+              {tr("Today's Bookings", 'Mai foglalások')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EA580C]/10 text-[#EA580C]">
               <CalendarCheck className="h-4.5 w-4.5" />
             </span>
           </div>
           <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.todaysCount}</p>
-          <p className="mt-1 text-xs text-stone-500">Scheduled for {formatBookingShortDate(todayIso)}</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {tr('Scheduled for', 'Időpont:')} {formatBookingShortDate(todayIso)}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Expected Covers
+              {tr('Expected Covers', 'Várható vendégszám')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F59E0B]/15 text-[#B45309]">
               <Users className="h-4.5 w-4.5" />
             </span>
           </div>
           <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.expectedCovers}</p>
-          <p className="mt-1 text-xs text-stone-500">Active guests today</p>
+          <p className="mt-1 text-xs text-stone-500">{tr('Active guests today', 'Aktív vendégek ma')}</p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Checked-In / Seated
+              {tr('Checked-In / Seated', 'Bejelentkezve / Asztalnál')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#18181B] text-[#F59E0B]">
               <UserCheck className="h-4.5 w-4.5" />
@@ -667,80 +763,107 @@ export function BookingsManager({
               {kpis.checkedInCount}
             </DoubleUnderline>
           </p>
-          <p className="mt-1 text-xs text-stone-500">Currently in venue</p>
+          <p className="mt-1 text-xs text-stone-500">{tr('Currently in venue', 'Jelenleg az üzletben')}</p>
         </div>
 
         <div className="rounded-3xl border border-stone-200/80 bg-white p-5 shadow-xs transition hover:border-[#EA580C]/40">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-              Pending Arrivals
+              {tr('Pending Arrivals', 'Várható érkezések')}
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-100 text-[#18181B]">
               <Clock className="h-4.5 w-4.5" />
             </span>
           </div>
           <p className="mt-3 font-display text-3xl font-black text-[#18181B]">{kpis.pendingArrivals}</p>
-          <p className="mt-1 text-xs text-stone-500">Confirmed awaiting check-in</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {tr('Confirmed awaiting check-in', 'Visszaigazolt, érkezésre vár')}
+          </p>
         </div>
       </div>
 
       {/* Reservations Tools & Quick Floor Plan Shortcut */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {onOpenFloorPlan ? (
-          <ActionTooltip text="Opens the full-screen Floor Plan map to seat tables and launch POS orders.">
+          <ActionTooltip
+            text={tr(
+              'Opens the full-screen Floor Plan map to seat tables and launch POS orders.',
+              'Megnyitja a teljes képernyős alaprajzot asztalok ültetéséhez és kasszás rendelések indításához.'
+            )}
+          >
             <button
               type="button"
               onClick={onOpenFloorPlan}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
             >
               <LayoutGrid className="h-4 w-4" />
-              View Floor Plan &amp; Tables
+              {tr('View Floor Plan & Tables', 'Alaprajz és asztalok')}
             </button>
           </ActionTooltip>
         ) : (
-          <ActionTooltip text="Opens the live Floor Plan and POS terminal for staff seating and table orders.">
+          <ActionTooltip
+            text={tr(
+              'Opens the live Floor Plan and POS terminal for staff seating and table orders.',
+              'Megnyitja az élő alaprajzot és kasszaterminált a személyzeti ültetéshez és asztali rendelésekhez.'
+            )}
+          >
             <Link
               href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
             >
               <LayoutGrid className="h-4 w-4" />
-              View Floor Plan &amp; POS
+              {tr('View Floor Plan & POS', 'Alaprajz és kassza')}
             </Link>
           </ActionTooltip>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <ActionTooltip text="Shows tonight's guest summary, VIPs, dietary alerts, and large parties for pre-shift briefing.">
+          <ActionTooltip
+            text={tr(
+              "Shows tonight's guest summary, VIPs, dietary alerts, and large parties for pre-shift briefing.",
+              'Megjeleníti a mai vendégösszesítőt, VIP vendégeket, allergiajelzéseket és nagyobb társaságokat a műszak előtti eligazításhoz.'
+            )}
+          >
             <button
               type="button"
               onClick={() => setShowPreShiftModal(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#18181B]/15 bg-white px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition"
             >
               <FileText className="h-3.5 w-3.5 text-[#EA580C]" />
-              Pre-Shift Report
+              {tr('Pre-Shift Report', 'Műszak előtti jelentés')}
             </button>
           </ActionTooltip>
 
-          <ActionTooltip text="Displays guests waiting for an SMS/email notification if a full time slot opens up.">
+          <ActionTooltip
+            text={tr(
+              'Displays guests waiting for an SMS/email notification if a full time slot opens up.',
+              'Megjeleníti azokat a vendégeket, akik SMS/e-mail értesítésre várnak, ha egy betelt idősáv felszabadul.'
+            )}
+          >
             <button
               type="button"
               onClick={() => setShowWaitlistModal(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3.5 py-2 text-xs font-black uppercase tracking-wide text-[#92400E] shadow-xs hover:bg-[#F59E0B]/20 transition"
             >
               <BellRing className="h-3.5 w-3.5 text-[#EA580C]" />
-              Notify Me Queue ({slotAlerts.filter((a) => a.status === 'waiting').length})
+              {tr('Notify Me Queue', 'Várólista')} ({slotAlerts.filter((a) => a.status === 'waiting').length})
             </button>
           </ActionTooltip>
 
           {mode === 'admin' && (
-            <ActionTooltip text="Requires guests to pay an advance deposit (credited to their bill) when booking large tables, plus slot pacing caps.">
+            <ActionTooltip
+              text={tr(
+                'Requires guests to pay an advance deposit (credited to their bill) when booking large tables, plus slot pacing caps.',
+                'Előleg fizetését kéri nagyobb asztalok foglalásakor (amelyet levonunk a számlából), valamint idősáv-korlátokat állít be.'
+              )}
+            >
               <button
                 type="button"
                 onClick={() => setShowPacingModal(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 shadow-xs hover:border-[#EA580C] hover:text-[#18181B] transition"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 text-[#EA580C]" />
-                Pacing &amp; Rules
+                {tr('Pacing & Rules', 'Ütemezés és szabályok')}
               </button>
             </ActionTooltip>
           )}
@@ -767,7 +890,7 @@ export function BookingsManager({
                     className="px-4 py-1.5"
                     contentClassName="text-xs font-black uppercase tracking-wide text-white"
                   >
-                    {opt.label}
+                    {getFilterLabel(opt.id)}
                   </BrushBadge>
                 </button>
               ) : (
@@ -777,7 +900,7 @@ export function BookingsManager({
                   onClick={() => setFilterTab(opt.id)}
                   className="rounded-full border border-stone-200 bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
                 >
-                  {opt.label}
+                  {getFilterLabel(opt.id)}
                 </button>
               );
             })}
@@ -791,7 +914,7 @@ export function BookingsManager({
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                aria-label="Filter by booking date"
+                aria-label={tr('Filter by booking date', 'Szűrés foglalási dátumra')}
                 className="rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 pl-9 pr-3 text-xs font-semibold text-[#18181B] focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
               {selectedDate && (
@@ -800,7 +923,7 @@ export function BookingsManager({
                   onClick={() => setSelectedDate('')}
                   className="ml-1.5 rounded-lg border border-stone-200 px-2 py-1.5 text-[11px] font-bold text-stone-600 hover:bg-stone-100"
                 >
-                  Clear
+                  {tr('Clear', 'Törlés')}
                 </button>
               )}
             </div>
@@ -811,7 +934,10 @@ export function BookingsManager({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search guest, phone, email or VL-code..."
+                placeholder={tr(
+                  'Search guest, phone, email or VL-code...',
+                  'Vendég, telefon, e-mail vagy VL-kód keresése...'
+                )}
                 className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] py-2 pl-9 pr-8 text-xs font-medium text-[#18181B] placeholder:text-stone-400 focus:border-[#EA580C] focus:bg-white focus:outline-none"
               />
               {searchQuery && (
@@ -819,7 +945,7 @@ export function BookingsManager({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
-                  aria-label="Clear search"
+                  aria-label={tr('Clear search', 'Keresés törlése')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -834,12 +960,18 @@ export function BookingsManager({
         <div className="rounded-3xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
           <CalendarCheck className="mx-auto h-10 w-10 text-stone-300" />
           <h3 className="mt-3 font-display text-lg font-black uppercase text-[#18181B]">
-            No Matching Bookings
+            {tr('No Matching Bookings', 'Nincs találat')}
           </h3>
           <p className="mx-auto mt-1 max-w-md text-xs text-stone-500">
             {dataSource === 'live' && liveBookings.length === 0
-              ? 'No live bookings yet. Add a manual booking above or toggle "Sample Preview" to explore the host stand experience.'
-              : 'Try adjusting your filter pill, date selection, or search query.'}
+              ? tr(
+                  'No live bookings yet. Add a manual booking above or toggle "Sample Preview" to explore the host stand experience.',
+                  'Még nincs élő foglalás. Adjon hozzá egy kézi foglalást fent, vagy kapcsolja be a „Minta előnézet” módot a kipróbáláshoz.'
+                )
+              : tr(
+                  'Try adjusting your filter pill, date selection, or search query.',
+                  'Próbálja módosítani a szűrőt, a dátumot vagy a keresési kifejezést.'
+                )}
           </p>
         </div>
       ) : (
@@ -880,14 +1012,14 @@ export function BookingsManager({
                             contentClassName="gap-1 text-[10px] font-black uppercase tracking-wider text-[#B45309]"
                           >
                             <Crown className="h-3 w-3 text-[#EA580C]" />
-                            VIP Repeat
+                            {tr('VIP Repeat', 'VIP törzsvendég')}
                           </BrushBadge>
                         )}
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusMeta.badgeClass}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
-                          {statusMeta.label}
+                          {getStatusLabel(booking.status)}
                         </span>
                         {(() => {
                           const srcKey = booking.booking_source || 'direct';
@@ -899,7 +1031,7 @@ export function BookingsManager({
                             <span
                               className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${srcMeta.badgeClass}`}
                             >
-                              {srcMeta.label}
+                              {getSourceLabel(srcKey, srcMeta.label)}
                             </span>
                           );
                         })()}
@@ -909,7 +1041,10 @@ export function BookingsManager({
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
                         <span className="inline-flex items-center gap-1.5 font-bold text-[#18181B]">
                           <Users className="h-3.5 w-3.5 text-[#EA580C]" />
-                          {booking.party_size} {booking.party_size === 1 ? 'Guest' : 'Guests'}
+                          {booking.party_size}{' '}
+                          {booking.party_size === 1
+                            ? tr('Guest', 'vendég')
+                            : tr('Guests', 'vendég')}
                           {booking.service_or_table ? ` · ${booking.service_or_table}` : ''}
                         </span>
                         {booking.guest_phone && (
@@ -947,7 +1082,7 @@ export function BookingsManager({
                           className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-2 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
                         >
                           <UserCheck className="h-3.5 w-3.5" />
-                          Check-In / Seat
+                          {tr('Check-In / Seat', 'Bejelentkeztetés / Ültetés')}
                         </button>
                         {onOpenFloorPlan ? (
                           <button
@@ -956,7 +1091,7 @@ export function BookingsManager({
                             className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                           >
                             <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
-                            Assign Table
+                            {tr('Assign Table', 'Asztal kiosztása')}
                           </button>
                         ) : (
                           <Link
@@ -964,7 +1099,7 @@ export function BookingsManager({
                             className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
                           >
                             <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
-                            Assign Table
+                            {tr('Assign Table', 'Asztal kiosztása')}
                           </Link>
                         )}
                       </>
@@ -978,7 +1113,7 @@ export function BookingsManager({
                         className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Complete
+                        {tr('Complete', 'Teljesítve')}
                       </button>
                     )}
 
@@ -991,7 +1126,7 @@ export function BookingsManager({
                           className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          No-Show
+                          {tr('No-Show', 'Nem jelent meg')}
                         </button>
                         <button
                           type="button"
@@ -999,7 +1134,7 @@ export function BookingsManager({
                           onClick={() => handleStatusUpdate(booking, 'cancelled')}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-500 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
                         >
-                          Cancel
+                          {tr('Cancel', 'Törlés')}
                         </button>
                       </>
                     )}
@@ -1009,8 +1144,11 @@ export function BookingsManager({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleDeleteBooking(booking)}
-                        title="Remove booking"
-                        aria-label={`Remove booking for ${booking.guest_name}`}
+                        title={tr('Remove booking', 'Foglalás törlése')}
+                        aria-label={tr(
+                          `Remove booking for ${booking.guest_name}`,
+                          `${booking.guest_name} foglalásának törlése`
+                        )}
                         className="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white p-2 text-stone-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1041,20 +1179,22 @@ export function BookingsManager({
                   className="px-3 py-0.5"
                   contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
                 >
-                  {mode === 'staff' ? 'HOST STAND' : 'NEW RESERVATION'}
+                  {mode === 'staff' ? tr('HOST STAND', 'RECEPCIÓ') : tr('NEW RESERVATION', 'ÚJ FOGLALÁS')}
                 </BrushBadge>
                 <h3
                   id="add-booking-title"
                   className="mt-2 font-display text-xl font-black uppercase text-[#18181B]"
                 >
-                  {mode === 'staff' ? 'Add Walk-In or Booking' : 'Add Manual Booking'}
+                  {mode === 'staff'
+                    ? tr('Add Walk-In or Booking', 'Betérő vagy foglalás hozzáadása')
+                    : tr('Add Manual Booking', 'Kézi foglalás hozzáadása')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
                 className="rounded-xl p-1.5 text-stone-500 hover:bg-stone-200/70 hover:text-[#18181B]"
-                aria-label="Close modal"
+                aria-label={tr('Close modal', 'Ablak bezárása')}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1063,14 +1203,14 @@ export function BookingsManager({
             <form onSubmit={handleCreateBooking} className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                  Guest Full Name *
+                  {tr('Guest Full Name *', 'Vendég teljes neve *')}
                 </label>
                 <input
                   type="text"
                   required
                   value={formGuestName}
                   onChange={(e) => setFormGuestName(e.target.value)}
-                  placeholder="e.g. Marco Rossi"
+                  placeholder={tr('e.g. Marco Rossi', 'pl. Kovács János')}
                   className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                 />
               </div>
@@ -1078,7 +1218,7 @@ export function BookingsManager({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Phone Number
+                    {tr('Phone Number', 'Telefonszám')}
                   </label>
                   <input
                     type="tel"
@@ -1090,13 +1230,13 @@ export function BookingsManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Email (VIP Auto-Match)
+                    {tr('Email (VIP Auto-Match)', 'E-mail (VIP automatikus egyezés)')}
                   </label>
                   <input
                     type="email"
                     value={formGuestEmail}
                     onChange={(e) => setFormGuestEmail(e.target.value)}
-                    placeholder="guest@example.com"
+                    placeholder={tr('guest@example.com', 'vendeg@pelda.hu')}
                     className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                   />
                 </div>
@@ -1105,7 +1245,7 @@ export function BookingsManager({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Date *
+                    {tr('Date *', 'Dátum *')}
                   </label>
                   <input
                     type="date"
@@ -1117,7 +1257,7 @@ export function BookingsManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Time Slot *
+                    {tr('Time Slot *', 'Idősáv *')}
                   </label>
                   <input
                     type="time"
@@ -1129,7 +1269,7 @@ export function BookingsManager({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Party / Guests *
+                    {tr('Party / Guests *', 'Létszám (fő) *')}
                   </label>
                   <input
                     type="number"
@@ -1146,40 +1286,46 @@ export function BookingsManager({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Table or Service
+                    {tr('Table or Service', 'Asztal vagy szolgáltatás')}
                   </label>
                   <input
                     type="text"
                     value={formServiceOrTable}
                     onChange={(e) => setFormServiceOrTable(e.target.value)}
-                    placeholder="e.g. Table 4 · Terrace or Haircut + Beard"
+                    placeholder={tr(
+                      'e.g. Table 4 · Terrace or Haircut + Beard',
+                      'pl. 4-es asztal · Terasz vagy Hajvágás'
+                    )}
                     className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                    Initial Status
+                    {tr('Initial Status', 'Kezdő állapot')}
                   </label>
                   <select
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value as 'confirmed' | 'checked_in')}
                     className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                   >
-                    <option value="confirmed">Confirmed (Upcoming)</option>
-                    <option value="checked_in">Checked-In / Seated Now</option>
+                    <option value="confirmed">{tr('Confirmed (Upcoming)', 'Visszaigazolva (Közelgő)')}</option>
+                    <option value="checked_in">{tr('Checked-In / Seated Now', 'Bejelentkezve / Azonnal asztalnál')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-stone-700">
-                  Special Requests / Dietary / Notes
+                  {tr('Special Requests / Dietary / Notes', 'Különleges kérések / Allergia / Megjegyzés')}
                 </label>
                 <textarea
                   rows={2}
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  placeholder="e.g. Birthday dinner · Nut allergy · Window seat"
+                  placeholder={tr(
+                    'e.g. Birthday dinner · Nut allergy · Window seat',
+                    'pl. Születésnapi vacsora · Mogyoróallergia · Ablak melletti asztal'
+                  )}
                   className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm text-[#18181B] focus:border-[#EA580C] focus:outline-none"
                 />
               </div>
@@ -1190,14 +1336,14 @@ export function BookingsManager({
                   onClick={() => setShowAddModal(false)}
                   className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-stone-700 hover:bg-stone-100"
                 >
-                  Cancel
+                  {tr('Cancel', 'Mégse')}
                 </button>
                 <button
                   type="submit"
                   disabled={creating || !formGuestName.trim()}
                   className="rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
                 >
-                  {creating ? 'Saving...' : 'Save Reservation'}
+                  {creating ? tr('Saving...', 'Mentés...') : tr('Save Reservation', 'Foglalás mentése')}
                 </button>
               </div>
             </form>
@@ -1222,7 +1368,10 @@ export function BookingsManager({
             setPacing(nextPacing);
             setFeedbackBanner({
               type: 'success',
-              text: `Updated pacing (${nextPacing.maxGuestsPerSlot} guests/slot, ${nextPacing.minPartySize}–${nextPacing.maxPartySize} party, auto-assign ${nextPacing.autoAssignTable ? 'ON' : 'OFF'}).`,
+              text: tr(
+                `Updated pacing (${nextPacing.maxGuestsPerSlot} guests/slot, ${nextPacing.minPartySize}–${nextPacing.maxPartySize} party, auto-assign ${nextPacing.autoAssignTable ? 'ON' : 'OFF'}).`,
+                `Ütemezés frissítve (${nextPacing.maxGuestsPerSlot} vendég/idősáv, ${nextPacing.minPartySize}–${nextPacing.maxPartySize} fő, automatikus kiosztás ${nextPacing.autoAssignTable ? 'BE' : 'KI'}).`
+              ),
             });
           }}
           onClose={() => setShowPacingModal(false)}

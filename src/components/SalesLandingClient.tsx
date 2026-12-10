@@ -18,6 +18,8 @@ import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
 import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import {
   CurvedHandArrow,
   DoubleUnderline,
@@ -52,43 +54,73 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
     iconType: 'qr' as const,
-    tag: '24/7 Bookings',
-    title: 'Guests Book & Scan QR',
-    description:
+    tagEn: '24/7 Bookings',
+    tagHu: '0–24 foglalás',
+    titleEn: 'Guests Book & Scan QR',
+    titleHu: 'Vendégfoglalás és QR-beolvasás',
+    descriptionEn:
       'Diners reserve a table 24/7 via your shareable link or scan your table QR card for your interactive digital menu—zero booking commissions.',
+    descriptionHu:
+      'A vendégek éjjel-nappal asztalt foglalhatnak a megosztható linkeden, vagy beolvashatják az asztali QR-kártyát az interaktív digitális étlapért — foglalási jutalék nélkül.',
   },
   {
     step: '02',
     iconType: 'wheel' as const,
-    tag: 'Floor Plan + AI',
-    title: 'Seat, Spin & Ask AI Server',
-    description:
+    tagEn: 'Floor Plan + AI',
+    tagHu: 'Asztaltérkép + AI',
+    titleEn: 'Seat, Spin & Ask AI Server',
+    titleHu: 'Ültetés, pörgetés és AI pincér',
+    descriptionEn:
       'Smart floor plans auto-assign 2-top, 4-top, and 6-top tables while diners ask AI about allergens and spin for a free coffee or dessert.',
+    descriptionHu:
+      'Az intelligens asztaltérkép automatikusan kiosztja a 2, 4 és 6 fős asztalokat, miközben a vendégek az AI-tól kérdeznek az allergénekről, és ingyen kávéért vagy desszertért pörgetnek.',
   },
   {
     step: '03',
     iconType: 'shield' as const,
-    tag: 'Reputation Loop',
-    title: '5-Star Google Reviews',
-    description:
+    tagEn: 'Reputation Loop',
+    tagHu: 'Értékelési kör',
+    titleEn: '5-Star Google Reviews',
+    titleHu: '5 csillagos Google-értékelések',
+    descriptionEn:
       '4–5 star ratings route straight to Google Maps; lower scores trigger an instant private alert directly to the restaurant or café owner.',
+    descriptionHu:
+      'A 4–5 csillagos értékelések közvetlenül a Google Térképre mennek; az alacsonyabb pontszámok azonnali privát értesítést küldenek az étterem vagy kávézó tulajdonosának.',
   },
 ];
 
 const STARTER_FEATURES = [
-  '24/7 Online Table Reservations & /book/[slug] Link',
-  'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
-  'Unlimited Printable Table & Counter QR Digital Menus',
-  'VIP Spin-the-Wheel Loyalty & Digital Pass',
-  'Gemini AI Menu Server (Dish Pairings & Allergen Safe)',
-  'Host Stand PIN Check-In & Pre-Shift Briefing Report',
+  {
+    en: '24/7 Online Table Reservations & /book/[slug] Link',
+    hu: '0–24 online asztalfoglalás és /book/[slug] link',
+  },
+  {
+    en: 'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
+    hu: 'Interaktív éttermi asztaltérkép és várólista-értesítések',
+  },
+  {
+    en: 'Unlimited Printable Table & Counter QR Digital Menus',
+    hu: 'Korlátlan nyomtatható asztali és pultos QR digitális étlap',
+  },
+  {
+    en: 'VIP Spin-the-Wheel Loyalty & Digital Pass',
+    hu: 'VIP szerencsekerék-hűségprogram és digitális bérlet',
+  },
+  {
+    en: 'Gemini AI Menu Server (Dish Pairings & Allergen Safe)',
+    hu: 'Gemini AI étlap-asszisztens (ételpárosítás és allergén-infók)',
+  },
+  {
+    en: 'Host Stand PIN Check-In & Pre-Shift Briefing Report',
+    hu: 'Hostpult PIN-es beléptetés és műszak előtti összefoglaló',
+  },
 ];
 
 const DEMO_WHEEL_PRIZES = [
-  { label: 'Free Dessert', code: 'WIN-8X92' },
-  { label: '15% Off Next Visit', code: 'VIP-15PT' },
-  { label: 'Free Specialty Coffee', code: 'CAFE-77A' },
-  { label: 'Complimentary Fresh Drink', code: 'CHEF-40K' },
+  { labelEn: 'Free Dessert', labelHu: 'Ingyen desszert', code: 'WIN-8X92' },
+  { labelEn: '15% Off Next Visit', labelHu: '15% kedvezmény legközelebb', code: 'VIP-15PT' },
+  { labelEn: 'Free Specialty Coffee', labelHu: 'Ingyen specialty kávé', code: 'CAFE-77A' },
+  { labelEn: 'Complimentary Fresh Drink', labelHu: 'Ajándék frissítő ital', code: 'CHEF-40K' },
 ];
 
 const CONFETTI_BITS = [
@@ -112,6 +144,7 @@ export function SalesLandingClient({
   hasRestaurant,
   hasActiveAccess,
 }: SalesLandingClientProps) {
+  const { tr, lang } = useLanguage();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pricingInterval, setPricingInterval] = useState<'monthly' | 'quarterly'>('monthly');
 
@@ -160,10 +193,10 @@ export function SalesLandingClient({
   }
 
   const primaryCtaLabel = hasRestaurant
-    ? 'Open Owner Dashboard'
+    ? tr('Open Owner Dashboard', 'Tulajdonosi vezérlőpult')
     : hasActiveAccess
-      ? 'Finish Setup Wizard'
-      : 'Start My Business';
+      ? tr('Finish Setup Wizard', 'Beállítás befejezése')
+      : tr('Start My Business', 'Vállalkozás indítása');
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 overflow-x-clip">
@@ -172,33 +205,37 @@ export function SalesLandingClient({
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
             <Link href="/" className="group transition hover:opacity-95">
-              <VisitLoopLogo tone="on-orange" subtitle="Local Business Growth Loop" />
+              <VisitLoopLogo
+                tone="on-orange"
+                subtitle={tr('Local Business Growth Loop', 'Helyi vállalkozások növekedési köre')}
+              />
             </Link>
 
             <nav className="hidden lg:flex items-center gap-6 whitespace-nowrap text-xs font-extrabold uppercase tracking-wider text-orange-50">
               <a href="#how-it-works" className="hover:text-white transition">
-                How It Works
+                {tr('How It Works', 'Hogyan működik')}
               </a>
               <a href="#showcase" className="hover:text-white transition">
-                Use Cases
+                {tr('Use Cases', 'Példák')}
               </a>
               <Link href="/pricing" className="hover:text-white transition">
-                Pricing
+                {tr('Pricing', 'Árazás')}
               </Link>
               <Link href="/login" className="hover:text-white transition">
-                Owner Login
+                {tr('Owner Login', 'Tulajdonosi belépés')}
               </Link>
             </nav>
 
             <div className="flex items-center gap-2.5">
+              <LanguageToggle />
               {hasRestaurant ? (
                 <BrushButton href="/admin" variant="white-dark" size="sm">
-                  Owner Dashboard
+                  {tr('Owner Dashboard', 'Vezérlőpult')}
                   <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
                 </BrushButton>
               ) : (
                 <BrushButton onClick={() => openCheckout('monthly')} variant="white-dark" size="sm">
-                  Get Started
+                  {tr('Get Started', 'Kezdés')}
                   <ArrowRight3 size={15} variant="Bulk" color="currentColor" />
                 </BrushButton>
               )}
@@ -240,14 +277,18 @@ export function SalesLandingClient({
                 <div className="inline-flex items-center gap-3 rounded-2xl border border-white/25 bg-black/20 px-3.5 py-2 backdrop-blur-xs">
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/brand/scan-barcode.svg" alt="QR Loyalty Scan" className="h-6 w-6" />
+                    <img
+                      src="/brand/scan-barcode.svg"
+                      alt={tr('QR Loyalty Scan', 'QR hűségkód beolvasása')}
+                      className="h-6 w-6"
+                    />
                   </div>
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
-                      Built for Local Businesses
+                      {tr('Built for Local Businesses', 'Helyi vendéglátóhelyekre szabva')}
                     </p>
                     <p className="text-xs font-bold text-white">
-                      AI Concierge + Spin-to-Win Loyalty
+                      {tr('AI Concierge + Spin-to-Win Loyalty', 'AI étlap-asszisztens + Szerencsekerék')}
                     </p>
                   </div>
                 </div>
@@ -258,7 +299,7 @@ export function SalesLandingClient({
                   bgClass="bg-[#FAF8F5]"
                   textClass="text-[#18181B]"
                 >
-                  NO APP NEEDED
+                  {tr('NO APP NEEDED', 'NEM KELL APPLIKÁCIÓ')}
                 </TiltedSticker>
 
                 <TiltedSticker
@@ -268,7 +309,7 @@ export function SalesLandingClient({
                   bgClass="bg-[#FDE68A]"
                   textClass="text-[#18181B]"
                 >
-                  5-MIN SETUP
+                  {tr('5-MIN SETUP', '5 PERCES BEÁLLÍTÁS')}
                 </TiltedSticker>
 
                 <TiltedSticker
@@ -277,31 +318,40 @@ export function SalesLandingClient({
                   bgClass="bg-[#18181B]"
                   textClass="text-amber-300"
                 >
-                  RESTAURANTS &amp; CAFÉS
+                  {tr('RESTAURANTS & CAFÉS', 'ÉTTERMEK ÉS KÁVÉZÓK')}
                 </TiltedSticker>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black uppercase tracking-tight leading-[1.04]">
-                <span className="block text-white">First-Time Visitors</span>
+                <span className="block text-white">
+                  {tr('First-Time Visitors', 'Az első betérőkből')}
+                </span>
                 <span className="block text-stroke-white mt-1.5">
-                  Become{' '}
+                  {tr('Become', 'Legyenek')}{' '}
                   <MarkerCircle color="#FDE68A">
-                    <span className="text-stroke-white">LOYAL</span>
+                    <span className="text-stroke-white">{tr('LOYAL', 'HŰSÉGES')}</span>
                   </MarkerCircle>{' '}
                   <DoubleUnderline color="#FDE68A">
-                    <span className="text-stroke-white">Regulars.</span>
+                    <span className="text-stroke-white">{tr('Regulars.', 'Törzsvendégek.')}</span>
                   </DoubleUnderline>
                 </span>
               </h1>
 
               <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
-                Fill more dining rooms and morning terraces. VisitLoop combines{' '}
-                <strong>24/7 Table Reservations</strong>, an{' '}
-                <strong>Interactive Dining Floor Plan</strong>,{' '}
-                <strong>Walk-In Waitlists</strong>,{' '}
-                <strong>Table QR Digital Menus</strong>, and{' '}
+                {tr(
+                  'Fill more dining rooms and morning terraces. VisitLoop combines ',
+                  'Töltsd meg az éttermet és a reggeli teraszt. A VisitLoop egyesíti a '
+                )}
+                <strong>{tr('24/7 Table Reservations', '0–24 asztalfoglalást')}</strong>
+                {tr(', an ', ', az ')}
+                <strong>{tr('Interactive Dining Floor Plan', 'interaktív asztaltérképet')}</strong>
+                {', '}
+                <strong>{tr('Walk-In Waitlists', 'helyszíni várólistát')}</strong>
+                {', '}
+                <strong>{tr('Table QR Digital Menus', 'asztali QR digitális étlapokat')}</strong>
+                {tr(', and ', ' és a ')}
                 <DoubleUnderline color="#FDE68A" className="font-extrabold text-white">
-                  VIP SPIN LOYALTY
+                  {tr('VIP SPIN LOYALTY', 'VIP SZERENCSEKERÉK-HŰSÉGPROGRAMOT')}
                 </DoubleUnderline>
                 .
               </p>
@@ -311,7 +361,7 @@ export function SalesLandingClient({
                 <CurvedHandArrow
                   color="#FDE68A"
                   direction="down-right"
-                  label="Launch in 5 mins!"
+                  label={tr('Launch in 5 mins!', 'Indítás 5 perc alatt!')}
                   className="hidden sm:inline-flex pl-3"
                 />
 
@@ -331,7 +381,7 @@ export function SalesLandingClient({
                       variant="dark-white"
                       size="lg"
                     >
-                      Start My Business — 40,000 Ft/mo
+                      {tr('Start My Business — 40,000 Ft/mo', 'Indítsd el most — 40 000 Ft/hó')}
                       <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                     </BrushButton>
                   )}
@@ -340,7 +390,7 @@ export function SalesLandingClient({
                     href="#showcase"
                     className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/40 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white hover:bg-white hover:text-[#EA580C] transition"
                   >
-                    Explore Dining Playbooks
+                    {tr('Explore Dining Playbooks', 'Vendéglátós példák')}
                   </a>
                 </div>
               </div>
@@ -348,15 +398,15 @@ export function SalesLandingClient({
               <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-bold text-orange-100">
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  24/7 Table Reservations
+                  {tr('24/7 Table Reservations', '0–24 asztalfoglalás')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  Table QR Digital Menus
+                  {tr('Table QR Digital Menus', 'Asztali QR digitális étlapok')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TickCircle size={16} variant="Bulk" color="#FDE68A" />
-                  Live in 5 Minutes
+                  {tr('Live in 5 Minutes', '5 perc alatt élesíthető')}
                 </span>
               </div>
             </motion.div>
@@ -384,9 +434,11 @@ export function SalesLandingClient({
                     <TrendUp size={19} variant="Bulk" color="#047857" />
                   </div>
                   <div className="leading-tight">
-                    <p className="text-xs font-black whitespace-nowrap">+38% Repeat Visits</p>
+                    <p className="text-xs font-black whitespace-nowrap">
+                      {tr('+38% Repeat Visits', '+38% visszatérő vendég')}
+                    </p>
                     <p className="text-[10px] font-semibold text-stone-500 whitespace-nowrap">
-                      SMS &amp; Birthday Club
+                      {tr('SMS & Birthday Club', 'SMS és születésnapi klub')}
                     </p>
                   </div>
                 </BrushBadge>
@@ -409,7 +461,9 @@ export function SalesLandingClient({
                       <Star1 key={s} size={14} variant="Bold" color="#FBBF24" />
                     ))}
                   </div>
-                  <span className="text-xs font-extrabold whitespace-nowrap">2.4x Google Reviews</span>
+                  <span className="text-xs font-extrabold whitespace-nowrap">
+                    {tr('2.4x Google Reviews', '2,4x több Google-értékelés')}
+                  </span>
                 </BrushBadge>
               </motion.div>
 
@@ -433,7 +487,7 @@ export function SalesLandingClient({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/hero-cover.jpg"
-                      alt="Trattoria Maestrale dining terrace"
+                      alt={tr('Trattoria Maestrale dining terrace', 'Trattoria Maestrale éttermi terasz')}
                       className="absolute inset-0 h-full w-full object-cover opacity-85"
                     />
                     <div
@@ -442,10 +496,10 @@ export function SalesLandingClient({
                     />
                     <div className="relative flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
                       <span className="rounded-full bg-black/45 px-2.5 py-0.5">
-                        Table 4 · VIP Menu
+                        {tr('Table 4 · VIP Menu', '4-es asztal · VIP étlap')}
                       </span>
                       <span className="rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-white">
-                        Open Now
+                        {tr('Open Now', 'Nyitva')}
                       </span>
                     </div>
                   </div>
@@ -457,13 +511,13 @@ export function SalesLandingClient({
                       </div>
                       <span className="rounded-full bg-[#18181B] px-2.5 py-1 text-[10px] font-bold text-white inline-flex items-center gap-1">
                         <TicketDiscount size={13} variant="Bulk" color="#FBBF24" />
-                        150 pts
+                        {tr('150 pts', '150 pont')}
                       </span>
                     </div>
                     <div className="mt-1.5">
                       <p className="text-sm font-extrabold text-stone-900">Trattoria Maestrale</p>
                       <p className="text-[11px] text-stone-500">
-                        Artisan Italian Kitchen · AI Digital Menu
+                        {tr('Artisan Italian Kitchen · AI Digital Menu', 'Kézműves olasz konyha · AI digitális étlap')}
                       </p>
                     </div>
                   </div>
@@ -474,7 +528,7 @@ export function SalesLandingClient({
                       type="button"
                       onClick={handleTestSpin}
                       disabled={isSpinning}
-                      aria-label="Tap to test Spin-the-Wheel reward"
+                      aria-label={tr('Tap to test Spin-the-Wheel reward', 'Koppints a szerencsekerék teszteléséhez')}
                       className="group relative w-full overflow-visible rounded-2xl border-2 border-amber-300 bg-white p-3 text-left shadow-xs hover:border-[#EA580C] hover:shadow-md transition cursor-pointer disabled:cursor-wait"
                     >
                       {/* Mini Confetti Celebration Burst */}
@@ -534,29 +588,33 @@ export function SalesLandingClient({
                             <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#EA580C]">
                               <Gift size={13} variant="Bulk" color="#EA580C" />
                               {isSpinning
-                                ? 'Spinning Wheel...'
+                                ? tr('Spinning Wheel...', 'Pörög a kerék...')
                                 : wonPrize
-                                  ? 'Gift Unlocked!'
-                                  : 'Interactive Demo'}
+                                  ? tr('Gift Unlocked!', 'Ajándék megnyerve!')
+                                  : tr('Interactive Demo', 'Interaktív demó')}
                             </span>
                             <span className="rounded-full bg-[#18181B] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#FDE68A] group-hover:bg-[#EA580C] group-hover:text-white transition">
-                              {isSpinning ? '...' : wonPrize ? 'Spin Again' : 'Tap to Test Spin'}
+                              {isSpinning
+                                ? '...'
+                                : wonPrize
+                                  ? tr('Spin Again', 'Újra pörgetek')
+                                  : tr('Tap to Test Spin', 'Tesztpörgetés')}
                             </span>
                           </div>
 
                           <p className="truncate text-xs font-extrabold text-stone-900 mt-0.5">
                             {isSpinning
-                              ? 'Choosing your instant prize...'
+                              ? tr('Choosing your instant prize...', 'Azonnali nyeremény sorsolása...')
                               : wonPrize
-                                ? wonPrize.label
-                                : 'Win a Free Reward or 15% Off!'}
+                                ? tr(wonPrize.labelEn, wonPrize.labelHu)
+                                : tr('Win a Free Reward or 15% Off!', 'Nyerj ajándékot vagy 15% kedvezményt!')}
                           </p>
                           <p className="font-mono text-[11px] font-bold text-stone-500">
                             {isSpinning
-                              ? 'Good luck!'
+                              ? tr('Good luck!', 'Sok sikert!')
                               : wonPrize
-                                ? `Code: ${wonPrize.code}`
-                                : 'Tap wheel to test live'}
+                                ? `${tr('Code', 'Kód')}: ${wonPrize.code}`
+                                : tr('Tap wheel to test live', 'Koppints a kerékre a kipróbáláshoz')}
                           </p>
                         </div>
                       </div>
@@ -566,28 +624,33 @@ export function SalesLandingClient({
                     <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-2xs space-y-2">
                       <div className="flex items-center gap-1.5 text-[10px] font-bold text-stone-500">
                         <MagicStar size={14} variant="Bulk" color="#EA580C" />
-                        AI Menu Concierge
+                        {tr('AI Menu Concierge', 'AI Étlap-asszisztens')}
                       </div>
                       <div className="rounded-xl bg-[#18181B] px-2.5 py-1.5 text-[11px] text-white ml-6">
-                        Any signature seafood pasta tonight?
+                        {tr('Any signature seafood pasta tonight?', 'Van ma este tenger gyümölcsei tészta?')}
                       </div>
                       <div className="rounded-xl bg-amber-50 border border-amber-100 px-2.5 py-2 text-[11px] text-stone-800 mr-2 space-y-2">
                         <p>
-                          Try our <strong>Seafood Spaghetti (Frutti di Mare)</strong> with fresh
-                          mussels, calamari &amp; prawns!
+                          {tr('Try our ', 'Ajánljuk a ')}
+                          <strong>
+                            {tr('Seafood Spaghetti (Frutti di Mare)', 'Tenger gyümölcsei spagettit (Frutti di Mare)')}
+                          </strong>
+                          {tr(' with fresh mussels, calamari & prawns!', ' friss kagylóval, tintahallal és garnélával!')}
                         </p>
                         <div className="flex items-center gap-2 rounded-lg bg-white p-1.5 border border-amber-200/70">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src="/images/hero-seafood-pasta.jpg"
-                            alt="Seafood Spaghetti (Frutti di Mare)"
+                            alt={tr('Seafood Spaghetti (Frutti di Mare)', 'Tenger gyümölcsei spagetti (Frutti di Mare)')}
                             className="h-10 w-10 rounded-md object-cover shrink-0"
                           />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[10px] font-extrabold text-stone-900">
-                              Seafood Spaghetti
+                              {tr('Seafood Spaghetti', 'Tenger gyümölcsei spagetti')}
                             </p>
-                            <p className="text-[10px] font-bold text-[#EA580C]">Main · Chef Pick</p>
+                            <p className="text-[10px] font-bold text-[#EA580C]">
+                              {tr('Main · Chef Pick', 'Főétel · Séf ajánlata')}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -608,10 +671,13 @@ export function SalesLandingClient({
       <section className="bg-[#FAF8F5] py-10 space-y-6">
         <div className="mx-auto max-w-7xl px-4 text-center">
           <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900">
-            Trusted By Growing{' '}
+            {tr('Trusted By Growing', 'Növekvő')}{' '}
             <MarkerCircle color="#EA580C">
-              <span className="text-stroke-orange">Local Businesses</span>
+              <span className="text-stroke-orange">
+                {tr('Local Businesses', 'Helyi vállalkozások')}
+              </span>
             </MarkerCircle>
+            {lang === 'hu' ? ' bizalmával' : ''}
           </h2>
         </div>
 
@@ -664,14 +730,14 @@ export function SalesLandingClient({
                 className="px-7 py-2.5"
                 contentClassName="text-[11px] font-black uppercase tracking-widest text-orange-400"
               >
-                How It Works
+                {tr('How It Works', 'Hogyan működik')}
               </BrushBadge>
               <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none">
-                Three Steps From QR Scan{' '}
+                {tr('Three Steps From QR Scan', 'Három lépés a QR-kódtól')}{' '}
                 <span className="block mt-2">
-                  <span className="text-stroke-white">To Loyal </span>
+                  <span className="text-stroke-white">{tr('To Loyal ', 'A hűséges ')}</span>
                   <DoubleUnderline color="#EA580C">
-                    <span className="text-stroke-white">VIP REGULAR</span>
+                    <span className="text-stroke-white">{tr('VIP REGULAR', 'VIP TÖRZSVENDÉGIG')}</span>
                   </DoubleUnderline>
                 </span>
               </h2>
@@ -691,7 +757,7 @@ export function SalesLandingClient({
                 textClass="text-[#18181B]"
                 className="text-[11px] shadow-lg"
               >
-                ZERO APP FRICTION
+                {tr('ZERO APP FRICTION', 'APP NÉLKÜL MŰKÖDIK')}
               </TiltedSticker>
               <svg
                 viewBox="0 0 28 28"
@@ -736,7 +802,7 @@ export function SalesLandingClient({
                       className="px-6 py-2"
                       contentClassName="text-[10px] font-black uppercase tracking-wider text-[#F59E0B] whitespace-nowrap"
                     >
-                      {item.tag}
+                      {tr(item.tagEn, item.tagHu)}
                     </BrushBadge>
                     <span className="text-3xl font-black text-stroke-white opacity-75">
                       {item.step}
@@ -744,8 +810,12 @@ export function SalesLandingClient({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-xl font-black tracking-tight text-white">{item.title}</h3>
-                  <p className="text-sm text-stone-300 leading-relaxed">{item.description}</p>
+                  <h3 className="text-xl font-black tracking-tight text-white">
+                    {tr(item.titleEn, item.titleHu)}
+                  </h3>
+                  <p className="text-sm text-stone-300 leading-relaxed">
+                    {tr(item.descriptionEn, item.descriptionHu)}
+                  </p>
                 </div>
               </motion.div>
             ))}
@@ -773,7 +843,7 @@ export function SalesLandingClient({
                 className="px-8 py-2.5"
                 contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
               >
-                Simple Self-Serve SaaS Pricing
+                {tr('Simple Self-Serve SaaS Pricing', 'Átlátható önkiszolgáló SaaS árazás')}
               </BrushBadge>
               <TiltedSticker
                 tilt={3}
@@ -782,18 +852,22 @@ export function SalesLandingClient({
                 bgClass="bg-[#EA580C]"
                 textClass="text-white"
               >
-                ZERO COMMISSIONS
+                {tr('ZERO COMMISSIONS', '0% JUTALÉK')}
               </TiltedSticker>
             </div>
             <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-[#18181B]">
-              One Flat Plan.{' '}
+              {tr('One Flat Plan.', 'Egy fix csomag.')}{' '}
               <DoubleUnderline color="#EA580C">
-                <span className="text-stroke-orange">Every Growth Tool Included.</span>
+                <span className="text-stroke-orange">
+                  {tr('Every Growth Tool Included.', 'Minden növekedési eszköz benne van.')}
+                </span>
               </DoubleUnderline>
             </h2>
             <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
-              Launch via Stripe Checkout, pick your Restaurant or Café floor template, and publish
-              table reservations and QR digital menus in minutes.
+              {tr(
+                'Launch via Stripe Checkout, pick your Restaurant or Café floor template, and publish table reservations and QR digital menus in minutes.',
+                'Indulj el a Stripe fizetéssel, válaszd ki az éttermi vagy kávézói asztaltérkép-sablont, és tedd közzé az asztalfoglalást és a QR étlapot percek alatt.'
+              )}
             </p>
 
             {/* Billing Interval Pill Toggle + Hand-Drawn Arrow Accent */}
@@ -808,7 +882,7 @@ export function SalesLandingClient({
                       : 'text-stone-700 hover:text-stone-950'
                   }`}
                 >
-                  Monthly
+                  {tr('Monthly', 'Havi')}
                 </button>
                 <button
                   type="button"
@@ -819,9 +893,9 @@ export function SalesLandingClient({
                       : 'text-stone-700 hover:text-stone-950'
                   }`}
                 >
-                  3 Months
+                  {tr('3 Months', '3 hónapos')}
                   <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
-                    Save 20,000 Ft
+                    {tr('Save 20,000 Ft', '20 000 Ft megtakarítás')}
                   </span>
                 </button>
               </div>
@@ -850,20 +924,25 @@ export function SalesLandingClient({
                 className="px-7 py-2.5"
                 contentClassName="text-xs font-black text-[#18181B] uppercase tracking-wider"
               >
-                Starter Plan · 1 Business Location
+                {tr('Starter Plan · 1 Business Location', 'Starter csomag · 1 üzlethelyiség')}
               </BrushBadge>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#18181B]">
-                  {pricingInterval === 'monthly' ? '40,000 Ft' : '100,000 Ft'}
+                  {pricingInterval === 'monthly'
+                    ? tr('40,000 Ft', '40 000 Ft')
+                    : tr('100,000 Ft', '100 000 Ft')}
                 </span>
                 <span className="text-sm font-bold text-stone-500">
-                  {pricingInterval === 'monthly' ? '/ month' : '/ 3 months (33,333 Ft/mo)'}
+                  {pricingInterval === 'monthly'
+                    ? tr('/ month', '/ hó')
+                    : tr('/ 3 months (33,333 Ft/mo)', '/ 3 hó (33 333 Ft/hó)')}
                 </span>
               </div>
               <p className="text-sm text-stone-600 leading-relaxed">
-                Everything needed for one restaurant or café—24/7 table reservations, drag-and-drop
-                dining floor plans, walk-in waitlists, Table QR digital menus, and VIP Spin-the-Wheel
-                loyalty—zero per-cover commissions.
+                {tr(
+                  'Everything needed for one restaurant or café—24/7 table reservations, drag-and-drop dining floor plans, walk-in waitlists, Table QR digital menus, and VIP Spin-the-Wheel loyalty—zero per-cover commissions.',
+                  'Minden, ami egy étteremhez vagy kávézóhoz kell — 0–24 asztalfoglalás, fogd-és-vidd asztaltérkép, helyszíni várólista, asztali QR digitális étlap és VIP szerencsekerék — vendégenkénti jutalék nélkül.'
+                )}
               </p>
 
               {hasRestaurant || hasActiveAccess ? (
@@ -885,7 +964,7 @@ export function SalesLandingClient({
                   size="lg"
                   className="w-full sm:w-auto"
                 >
-                  Start My Business
+                  {tr('Start My Business', 'Vállalkozás indítása')}
                   <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                 </BrushButton>
               )}
@@ -893,15 +972,15 @@ export function SalesLandingClient({
 
             <div className="lg:col-span-6 rounded-3xl bg-[#FAF8F5] border border-stone-200 p-6 space-y-3.5">
               <p className="text-xs font-black uppercase tracking-widest text-stone-400">
-                Included With Your Account
+                {tr('Included With Your Account', 'A csomag tartalma')}
               </p>
               <ul className="space-y-3">
                 {STARTER_FEATURES.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
+                  <li key={feature.en} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
                     <span className="mt-0.5 shrink-0">
                       <TickCircle size={19} variant="Bulk" color="#059669" />
                     </span>
-                    <span>{feature}</span>
+                    <span>{tr(feature.en, feature.hu)}</span>
                   </li>
                 ))}
               </ul>
@@ -918,20 +997,23 @@ export function SalesLandingClient({
           <VisitLoopLogo tone="on-dark" />
           <div className="flex flex-wrap items-center gap-6 font-semibold">
             <Link href="/pricing" className="hover:text-white transition">
-              Pricing
+              {tr('Pricing', 'Árazás')}
             </Link>
             <Link href="/login" className="hover:text-white transition">
-              Owner Login
+              {tr('Owner Login', 'Tulajdonosi belépés')}
             </Link>
             <Link href="/onboarding" className="hover:text-white transition">
-              Setup Wizard
+              {tr('Setup Wizard', 'Beállító varázsló')}
             </Link>
             <Link href="/admin" className="hover:text-white transition">
-              Admin Dashboard
+              {tr('Admin Dashboard', 'Admin vezérlőpult')}
             </Link>
           </div>
           <p className="text-[11px] text-stone-500">
-            All-in-One Local Business Loyalty &amp; AI Concierge SaaS
+            {tr(
+              'All-in-One Local Business Loyalty & AI Concierge SaaS',
+              'Komplett vendéglátói hűségprogram és AI asszisztens SaaS'
+            )}
           </p>
         </div>
       </footer>

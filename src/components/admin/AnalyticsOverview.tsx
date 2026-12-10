@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { useLanguage } from '@/lib/i18n';
 import {
   CurvedHandArrow,
   DoubleUnderline,
@@ -110,6 +111,7 @@ function AnimatedKpiValue({
   value: number;
   isPercent?: boolean;
 }) {
+  const { lang } = useLanguage();
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
@@ -133,7 +135,9 @@ function AnimatedKpiValue({
     return () => window.cancelAnimationFrame(frameId);
   }, [value, isPercent]);
 
-  return <>{isPercent ? `${display}%` : display.toLocaleString('en-US')}</>;
+  return (
+    <>{isPercent ? `${display}%` : display.toLocaleString(lang === 'hu' ? 'hu-HU' : 'en-US')}</>
+  );
 }
 
 interface AnalyticsOverviewProps {
@@ -163,6 +167,7 @@ export function AnalyticsOverview({
   onOpenChainOverview,
   onSwitchTab,
 }: AnalyticsOverviewProps) {
+  const { tr, lang } = useLanguage();
   const [dataMode, setDataMode] = useState<'sample' | 'live'>(
     metrics.totalScans === 0 ? 'sample' : 'live'
   );
@@ -170,8 +175,37 @@ export function AnalyticsOverview({
   const isSample = dataMode === 'sample';
   const activeMetrics = isSample ? SAMPLE_METRICS : metrics;
 
+  const huDayMap: Record<string, string> = {
+    Mon: 'Hét',
+    Tue: 'Ked',
+    Wed: 'Sze',
+    Thu: 'Csü',
+    Fri: 'Pén',
+    Sat: 'Szo',
+    Sun: 'Vas',
+  };
+
+  const huHourMap: Record<string, string> = {
+    '10 AM': '10:00',
+    '11 AM': '11:00',
+    '12 PM': '12:00',
+    '1 PM': '13:00',
+    '2 PM': '14:00',
+    '3 PM': '15:00',
+    '4 PM': '16:00',
+    '5 PM': '17:00',
+    '6 PM': '18:00',
+    '7 PM': '19:00',
+    '8 PM': '20:00',
+    '9 PM': '21:00',
+    '10 PM': '22:00',
+  };
+
   const areaChartData = isSample
-    ? SAMPLE_7_DAY_DATA
+    ? SAMPLE_7_DAY_DATA.map((d) => ({
+        ...d,
+        date: lang === 'hu' ? huDayMap[d.date] ?? d.date : d.date,
+      }))
     : dailyChart.map((d) => ({
         date: d.label.split(',')[0],
         'QR Scans': d.scans,
@@ -179,72 +213,98 @@ export function AnalyticsOverview({
       }));
 
   const conversionFunnel = [
-    { name: 'QR Scans', value: activeMetrics.totalScans },
-    { name: 'Wheel Spins', value: activeMetrics.totalRewards },
-    { name: 'Rewards Redeemed', value: activeMetrics.redeemedRewards },
-    { name: '5-Star Google Reviews', value: activeMetrics.reviewsGenerated },
+    { name: tr('QR Scans', 'QR-beolvasások'), value: activeMetrics.totalScans },
+    { name: tr('Wheel Spins', 'Kerékpörgetések'), value: activeMetrics.totalRewards },
+    { name: tr('Rewards Redeemed', 'Beváltott jutalmak'), value: activeMetrics.redeemedRewards },
+    {
+      name: tr('5-Star Google Reviews', '5 csillagos Google-értékelések'),
+      value: activeMetrics.reviewsGenerated,
+    },
   ];
 
+  const sampleOfferLabels: Record<string, string> = {
+    '15% Off Next Visit': tr('15% Off Next Visit', '15% kedvezmény a következő látogatásra'),
+    'Free Drink / Add-On': tr('Free Drink / Add-On', 'Ingyenes ital / kiegészítő'),
+    'VIP Birthday Gift': tr('VIP Birthday Gift', 'VIP születésnapi ajándék'),
+    'Express Upgrade': tr('Express Upgrade', 'Expressz bővítés'),
+  };
+
   const offerChartData = isSample
-    ? SAMPLE_OFFERS
+    ? SAMPLE_OFFERS.map((o) => ({ ...o, name: sampleOfferLabels[o.name] ?? o.name }))
     : offerBreakdown.length > 0
       ? offerBreakdown
-      : [{ name: 'No claimed prizes yet', claims: 0 }];
+      : [{ name: tr('No claimed prizes yet', 'Még nincs beváltott nyeremény'), claims: 0 }];
 
-  const hourlyChartData = isSample
-    ? SAMPLE_HOURLY_SCANS
-    : hourlyScans.length > 0
-      ? hourlyScans
-      : SAMPLE_HOURLY_SCANS.map((h) => ({ ...h, 'QR Scans': 0 }));
+  const hourlyChartData = (
+    isSample
+      ? SAMPLE_HOURLY_SCANS
+      : hourlyScans.length > 0
+        ? hourlyScans
+        : SAMPLE_HOURLY_SCANS.map((h) => ({ ...h, 'QR Scans': 0 }))
+  ).map((h) => ({
+    ...h,
+    hour: lang === 'hu' ? huHourMap[h.hour] ?? h.hour : h.hour,
+  }));
+
+  const sampleSourceLabels: Record<string, string> = {
+    Website: tr('Website', 'Weboldal'),
+    'QR Stand': tr('QR Stand', 'QR-állvány'),
+  };
 
   const bookingSourceData = isSample
-    ? SAMPLE_BOOKING_SOURCES
+    ? SAMPLE_BOOKING_SOURCES.map((s) => ({ ...s, name: sampleSourceLabels[s.name] ?? s.name }))
     : bookingSources.length > 0
       ? bookingSources
-      : [{ name: 'No tracked bookings yet', value: 0 }];
+      : [{ name: tr('No tracked bookings yet', 'Még nincs követett foglalás'), value: 0 }];
 
   const cards = [
     {
-      label: 'Total QR Scans',
+      label: tr('Total QR Scans', 'Összes QR-beolvasás'),
       numericValue: activeMetrics.totalScans,
       isPercent: false,
-      sub: 'Counter & table landings tracked',
+      sub: tr('Counter & table landings tracked', 'Követett pultos és asztali belépések'),
       icon: QrCode,
       color: 'bg-[#EA580C] text-white',
       highlight: false,
     },
     {
-      label: 'Leads Captured',
+      label: tr('Leads Captured', 'Gyűjtött vendégek'),
       numericValue: activeMetrics.leadsCaptured,
       isPercent: false,
-      sub: 'Guests in VIP CRM',
+      sub: tr('Guests in VIP CRM', 'Vendégek a VIP CRM-ben'),
       icon: Users,
       color: 'bg-[#18181B] text-[#F59E0B]',
       highlight: false,
     },
     {
-      label: 'Promo Redemption Rate',
+      label: tr('Promo Redemption Rate', 'Kuponbeváltási arány'),
       numericValue: activeMetrics.redemptionRate,
       isPercent: true,
-      sub: `${activeMetrics.redeemedRewards} of ${activeMetrics.totalRewards} rewards redeemed`,
+      sub: tr(
+        `${activeMetrics.redeemedRewards} of ${activeMetrics.totalRewards} rewards redeemed`,
+        `${activeMetrics.redeemedRewards} / ${activeMetrics.totalRewards} jutalom beváltva`
+      ),
       icon: TicketCheck,
       color: 'bg-[#F59E0B] text-[#18181B]',
       highlight: true,
     },
     {
-      label: 'Reviews Generated',
+      label: tr('Reviews Generated', 'Generált értékelések'),
       numericValue: activeMetrics.reviewsGenerated,
       isPercent: false,
-      sub: '4–5 star Google Review funnels',
+      sub: tr('4–5 star Google Review funnels', '4–5 csillagos Google-értékelés átirányítás'),
       icon: Star,
       color: 'bg-[#EA580C]/15 border border-[#EA580C]/30 text-[#EA580C]',
       highlight: false,
     },
     {
-      label: 'Referral Conversions',
+      label: tr('Referral Conversions', 'Ajánlási konverziók'),
       numericValue: activeMetrics.referralConversions,
       isPercent: false,
-      sub: `${activeMetrics.referralLeads} referred guests signed up`,
+      sub: tr(
+        `${activeMetrics.referralLeads} referred guests signed up`,
+        `${activeMetrics.referralLeads} ajánlott vendég regisztrált`
+      ),
       icon: Share2,
       color: 'bg-[#18181B] text-white',
       highlight: false,
@@ -272,25 +332,35 @@ export function AnalyticsOverview({
             className="px-4 py-1.5"
             contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
           >
-            {isSample ? 'Showing Sample Preview Metrics' : 'Connected to Live Supabase Data'}
+            {isSample
+              ? tr('Showing Sample Preview Metrics', 'Minta előnézeti adatok megjelenítése')
+              : tr('Connected to Live Supabase Data', 'Élő Supabase-adatokhoz csatlakoztatva')}
           </BrushBadge>
           {metrics.totalScans === 0 && isSample && (
             <span className="text-xs font-medium text-stone-500">
-              Auto-enabled until your first live QR scan arrives
+              {tr(
+                'Auto-enabled until your first live QR scan arrives',
+                'Automatikusan bekapcsolva az első élő QR-beolvasásig'
+              )}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {onOpenChainOverview && (
-            <ActionTooltip text="View combined sales, net profit, bookings, and low-stock alerts across all branches.">
+            <ActionTooltip
+              text={tr(
+                'View combined sales, net profit, bookings, and low-stock alerts across all branches.',
+                'Összesített forgalom, nettó profit, foglalások és alacsony készletriasztások megtekintése az összes egységben.'
+              )}
+            >
               <button
                 type="button"
                 onClick={onOpenChainOverview}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#18181B]/15 bg-white px-4 py-2 text-xs font-black text-[#18181B] shadow-xs hover:border-[#EA580C] hover:text-[#EA580C] transition cursor-pointer"
               >
                 <Layers className="h-3.5 w-3.5 text-[#EA580C]" />
-                All Branches ({branchCount})
+                {tr(`All Branches (${branchCount})`, `Összes egység (${branchCount})`)}
               </button>
             </ActionTooltip>
           )}
@@ -305,7 +375,7 @@ export function AnalyticsOverview({
                   : 'text-stone-600 hover:text-[#18181B]'
               }`}
             >
-              Live Data
+              {tr('Live Data', 'Élő adatok')}
             </button>
             <button
               type="button"
@@ -316,7 +386,7 @@ export function AnalyticsOverview({
                   : 'text-stone-600 hover:text-[#18181B]'
               }`}
             >
-              Sample Preview
+              {tr('Sample Preview', 'Minta előnézet')}
             </button>
           </div>
         </div>
@@ -327,7 +397,7 @@ export function AnalyticsOverview({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
-              Live Customer &amp; Staff Portals
+              {tr('Live Customer & Staff Portals', 'Élő vendég- és személyzeti portálok')}
             </h2>
             <TiltedSticker
               tilt={-2}
@@ -336,11 +406,14 @@ export function AnalyticsOverview({
               bgClass="bg-[#FDE68A]"
               textClass="text-[#18181B]"
             >
-              LIVE PORTALS
+              {tr('LIVE PORTALS', 'ÉLŐ PORTÁLOK')}
             </TiltedSticker>
           </div>
           <p className="text-xs text-stone-300">
-            Test your guest table QR flow, shareable booking link, host stand, or server redemption terminal.
+            {tr(
+              'Test your guest table QR flow, shareable booking link, host stand, or server redemption terminal.',
+              'Teszteld a vendég asztali QR-folyamatot, a megosztható foglalási linket, a hosztpultot vagy a személyzeti beváltó terminált.'
+            )}
           </p>
         </div>
 
@@ -355,7 +428,7 @@ export function AnalyticsOverview({
             target="_blank"
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-[#FDE68A] hover:bg-white/20 transition"
           >
-            Customer Booking Link
+            {tr('Customer Booking Link', 'Vendég foglalási link')}
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
           <Link
@@ -363,7 +436,7 @@ export function AnalyticsOverview({
             target="_blank"
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"
           >
-            Customer QR View
+            {tr('Customer QR View', 'Vendég QR-nézet')}
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
           <Link
@@ -377,7 +450,10 @@ export function AnalyticsOverview({
               className="px-5 py-2.5"
               contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-[#18181B] whitespace-nowrap"
             >
-              Host Check-In View (PIN: {restaurant.staff_pin})
+              {tr(
+                `Host Check-In View (PIN: ${restaurant.staff_pin})`,
+                `Hoszt bejelentkeztető (PIN: ${restaurant.staff_pin})`
+              )}
               <ExternalLink className="h-3.5 w-3.5" />
             </BrushBadge>
           </Link>
@@ -392,7 +468,10 @@ export function AnalyticsOverview({
               className="px-6 py-2.5"
               contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
             >
-              Staff Redemption Portal (PIN: {restaurant.staff_pin})
+              {tr(
+                `Staff Redemption Portal (PIN: ${restaurant.staff_pin})`,
+                `Személyzeti beváltó portál (PIN: ${restaurant.staff_pin})`
+              )}
               <ExternalLink className="h-3.5 w-3.5" />
             </BrushBadge>
           </Link>
@@ -446,13 +525,13 @@ export function AnalyticsOverview({
                 className="px-4 py-1"
                 contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
               >
-                Engagement Curve
+                {tr('Engagement Curve', 'Aktivitási görbe')}
               </BrushBadge>
               <h3 className="text-base font-black text-[#18181B]">
-                7-Day Guest Engagement
+                {tr('7-Day Guest Engagement', '7 napos vendégaktivitás')}
               </h3>
               <p className="text-xs text-stone-500">
-                Daily QR scans vs. redeemed rewards
+                {tr('Daily QR scans vs. redeemed rewards', 'Napi QR-beolvasások és beváltott jutalmak')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -463,7 +542,7 @@ export function AnalyticsOverview({
                 contentClassName="gap-1.5 text-[11px] font-black text-white whitespace-nowrap"
               >
                 <span className="h-2 w-2 rounded-full bg-white" />
-                QR Scans
+                {tr('QR Scans', 'QR-beolvasások')}
               </BrushBadge>
               <BrushBadge
                 variant="tag"
@@ -472,7 +551,7 @@ export function AnalyticsOverview({
                 contentClassName="gap-1.5 text-[11px] font-black text-[#F59E0B] whitespace-nowrap"
               >
                 <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
-                Rewards Redeemed
+                {tr('Rewards Redeemed', 'Beváltott jutalmak')}
               </BrushBadge>
             </div>
           </div>
@@ -501,8 +580,12 @@ export function AnalyticsOverview({
                 <Activity className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-[#18181B]">Recent Guest Activity</h3>
-                <p className="text-[11px] text-stone-500">Spins, redemptions &amp; reviews</p>
+                <h3 className="text-sm font-black text-[#18181B]">
+                  {tr('Recent Guest Activity', 'Legutóbbi vendégaktivitás')}
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  {tr('Spins, redemptions & reviews', 'Pörgetések, beváltások és értékelések')}
+                </p>
               </div>
             </div>
           </div>
@@ -520,10 +603,13 @@ export function AnalyticsOverview({
               </div>
               <div className="space-y-1 max-w-xs">
                 <p className="text-xs font-black uppercase tracking-wide text-[#18181B]">
-                  Ready for Your First Spin!
+                  {tr('Ready for Your First Spin!', 'Készen áll az első pörgetésre!')}
                 </p>
                 <p className="text-[11px] text-stone-500 leading-relaxed">
-                  Guest wheel spins, VIP redemptions, and reviews appear here live.
+                  {tr(
+                    'Guest wheel spins, VIP redemptions, and reviews appear here live.',
+                    'A vendégek pörgetései, VIP-beváltásai és értékelései itt jelennek meg élőben.'
+                  )}
                 </p>
               </div>
               <Link
@@ -537,7 +623,7 @@ export function AnalyticsOverview({
                   className="px-6 py-2.5"
                   contentClassName="gap-1.5 text-[11px] font-black uppercase tracking-wider text-white whitespace-nowrap"
                 >
-                  TEST YOUR QR FLOW
+                  {tr('TEST YOUR QR FLOW', 'QR-FOLYAMAT TESZTELÉSE')}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </BrushBadge>
               </Link>
@@ -547,6 +633,18 @@ export function AnalyticsOverview({
               {recentActivity.map((item) => {
                 const meta = activityMeta[item.type];
                 const Icon = meta.icon;
+                const parsedDate = new Date(item.timestamp);
+                const formattedTimestamp =
+                  lang === 'hu' && !Number.isNaN(parsedDate.getTime())
+                    ? new Intl.DateTimeFormat('hu-HU', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'UTC',
+                      }).format(parsedDate)
+                    : formatDateTimeUtc(item.timestamp);
                 return (
                   <div key={item.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className={`mt-0.5 rounded-xl p-1.5 shrink-0 ${meta.badgeClass}`}>
@@ -555,9 +653,7 @@ export function AnalyticsOverview({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-stone-900">{item.title}</p>
                       <p className="truncate text-[11px] text-stone-500">{item.subtitle}</p>
-                      <p className="mt-0.5 text-[10px] text-stone-400">
-                        {formatDateTimeUtc(item.timestamp)}
-                      </p>
+                      <p className="mt-0.5 text-[10px] text-stone-400">{formattedTimestamp}</p>
                     </div>
                   </div>
                 );
@@ -579,12 +675,17 @@ export function AnalyticsOverview({
                 className="px-4 py-1"
                 contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
               >
-                Conversion Funnel
+                {tr('Conversion Funnel', 'Konverziós tölcsér')}
               </BrushBadge>
               <h3 className="text-base font-black text-[#18181B]">
-                Customer Conversion Loop
+                {tr('Customer Conversion Loop', 'Vendég konverziós ciklus')}
               </h3>
-              <p className="text-xs text-stone-500">Step-by-step drop-off across every touchpoint</p>
+              <p className="text-xs text-stone-500">
+                {tr(
+                  'Step-by-step drop-off across every touchpoint',
+                  'Lépésről lépésre az érintkezési pontokon'
+                )}
+              </p>
             </div>
             <div className="rounded-xl bg-[#EA580C] p-2 text-white shrink-0">
               <Filter className="h-4 w-4" />
@@ -597,7 +698,7 @@ export function AnalyticsOverview({
               color="orange"
               sortOrder="none"
               showAnimation={true}
-              valueFormatter={(v: number) => v.toLocaleString('en-US')}
+              valueFormatter={(v: number) => v.toLocaleString(lang === 'hu' ? 'hu-HU' : 'en-US')}
             />
           </div>
         </section>
@@ -612,12 +713,17 @@ export function AnalyticsOverview({
                 className="px-4 py-1"
                 contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
               >
-                Prize Breakdown
+                {tr('Prize Breakdown', 'Nyeremények megoszlása')}
               </BrushBadge>
               <h3 className="text-base font-black text-[#18181B]">
-                Top Redeemed Wheel Offers
+                {tr('Top Redeemed Wheel Offers', 'Legtöbbször beváltott keréknyeremények')}
               </h3>
-              <p className="text-xs text-stone-500">Most-claimed rewards by returning guests</p>
+              <p className="text-xs text-stone-500">
+                {tr(
+                  'Most-claimed rewards by returning guests',
+                  'A visszatérő vendégek legnépszerűbb jutalmai'
+                )}
+              </p>
             </div>
             <div className="rounded-xl bg-[#F59E0B] p-2 text-[#18181B] shrink-0">
               <PieChart className="h-4 w-4" />
@@ -633,7 +739,7 @@ export function AnalyticsOverview({
               variant="donut"
               colors={['orange', 'amber', 'stone', 'zinc']}
               showAnimation={true}
-              valueFormatter={(v: number) => `${v} claims`}
+              valueFormatter={(v: number) => `${v} ${tr('claims', 'igénylés')}`}
             />
             <Legend
               categories={offerChartData.map((d) => d.name)}
@@ -653,12 +759,17 @@ export function AnalyticsOverview({
                 className="px-4 py-1"
                 contentClassName="text-[10px] font-black uppercase tracking-wider text-[#18181B]"
               >
-                Traffic Hours
+                {tr('Traffic Hours', 'Forgalmas órák')}
               </BrushBadge>
               <h3 className="text-base font-black text-[#18181B]">
-                Peak Customer Scan Hours
+                {tr('Peak Customer Scan Hours', 'Csúcsidőszaki QR-beolvasások')}
               </h3>
-              <p className="text-xs text-stone-500">Hourly QR traffic from 10 AM – 10 PM</p>
+              <p className="text-xs text-stone-500">
+                {tr(
+                  'Hourly QR traffic from 10 AM – 10 PM',
+                  'Óránkénti QR-forgalom 10:00 – 22:00 között'
+                )}
+              </p>
             </div>
             <div className="rounded-xl bg-[#18181B] p-2 text-[#F59E0B] shrink-0">
               <Clock className="h-4 w-4" />
@@ -690,11 +801,16 @@ export function AnalyticsOverview({
               className="px-4 py-1"
               contentClassName="text-[10px] font-black uppercase tracking-wider text-[#EA580C]"
             >
-              Channel Attribution
+              {tr('Channel Attribution', 'Csatorna-hozzárendelés')}
             </BrushBadge>
-            <h3 className="text-base font-black text-[#18181B]">Bookings by Source</h3>
+            <h3 className="text-base font-black text-[#18181B]">
+              {tr('Bookings by Source', 'Foglalások forrás szerint')}
+            </h3>
             <p className="text-xs text-stone-500">
-              Reservations attributed via Google Maps, Instagram bio, Website, and QR stands
+              {tr(
+                'Reservations attributed via Google Maps, Instagram bio, Website, and QR stands',
+                'Google Térképről, Instagramról, weboldalról és QR-állványokról érkező foglalások'
+              )}
             </p>
           </div>
 
@@ -703,7 +819,7 @@ export function AnalyticsOverview({
             onClick={() => onSwitchTab('bookings')}
             className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3.5 py-2 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
           >
-            Open Bookings &amp; Links
+            {tr('Open Bookings & Links', 'Foglalások és linkek megnyitása')}
             <ExternalLink className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -713,7 +829,7 @@ export function AnalyticsOverview({
             data={bookingSourceData}
             color="amber"
             showAnimation={true}
-            valueFormatter={(v: number) => `${v} bookings`}
+            valueFormatter={(v: number) => `${v} ${tr('bookings', 'foglalás')}`}
           />
         </div>
       </section>
@@ -725,15 +841,17 @@ export function AnalyticsOverview({
             <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
             <div>
               <h3 className="text-sm font-bold text-red-900">
-                {negativeAlerts.length} Private Negative Feedback Alert
-                {negativeAlerts.length > 1 ? 's' : ''}
+                {lang === 'hu'
+                  ? `${negativeAlerts.length} privát negatív visszajelzés`
+                  : `${negativeAlerts.length} Private Negative Feedback Alert${negativeAlerts.length > 1 ? 's' : ''}`}
               </h3>
               <p className="text-xs text-red-700">
-                Latest: {negativeAlerts[0].rating}/5 stars from{' '}
+                {tr('Latest:', 'Legutóbbi:')} {negativeAlerts[0].rating}/5{' '}
+                {tr('stars from', 'csillag —')}{' '}
                 {negativeAlerts[0].customer?.full_name ||
                   negativeAlerts[0].guest_name ||
-                  'Table Guest'}{' '}
-                — &ldquo;{negativeAlerts[0].comment || 'No comment'}&rdquo;
+                  tr('Table Guest', 'Asztali vendég')}{' '}
+                — &ldquo;{negativeAlerts[0].comment || tr('No comment', 'Nincs megjegyzés')}&rdquo;
               </p>
             </div>
           </div>
@@ -742,7 +860,7 @@ export function AnalyticsOverview({
             onClick={() => onSwitchTab('crm')}
             className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
           >
-            Review in CRM
+            {tr('Review in CRM', 'Megtekintés a CRM-ben')}
           </button>
         </div>
       )}

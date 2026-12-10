@@ -7,10 +7,13 @@ import { Loader2 } from 'lucide-react';
 import { ArrowRight3 } from 'iconsax-reactjs';
 import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushButton } from '@/components/BrushButton';
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { useLanguage } from '@/lib/i18n';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OwnerLoginPage() {
   const router = useRouter();
+  const { tr } = useLanguage();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,12 +54,22 @@ export default function OwnerLoginPage() {
           router.push('/admin');
           router.refresh();
         } else {
-          setMessage('Account created! Check your email inbox to confirm, then sign in.');
+          setMessage(
+            tr(
+              'Account created! Check your email inbox to confirm, then sign in.',
+              'A fiók létrejött! Ellenőrizd az e-mail fiókodat a megerősítéshez, majd jelentkezz be.'
+            )
+          );
           setMode('signin');
         }
       }
     } catch {
-      setError('Authentication failed. Please check your Supabase configuration.');
+      setError(
+        tr(
+          'Authentication failed. Please check your Supabase configuration.',
+          'Sikertelen hitelesítés. Kérjük, ellenőrizd a Supabase beállításokat.'
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -65,15 +78,23 @@ export default function OwnerLoginPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border-2 border-[#18181B] bg-white p-7 shadow-xl space-y-6">
+        <div className="flex justify-end">
+          <LanguageToggle />
+        </div>
         <div className="text-center space-y-3">
           <Link href="/" className="inline-flex justify-center">
             <VisitLoopLogo tone="on-light" />
           </Link>
           <h1 className="text-2xl font-black text-[#18181B]">
-            {mode === 'signin' ? 'Restaurant Owner Login' : 'Create Owner Account'}
+            {mode === 'signin'
+              ? tr('Restaurant Owner Login', 'Tulajdonosi belépés')
+              : tr('Create Owner Account', 'Tulajdonosi fiók létrehozása')}
           </h1>
           <p className="text-xs text-stone-500">
-            Manage your AI catalog or menu, printable counter/chair/table QR codes, CRM, and loyalty analytics.
+            {tr(
+              'Manage your AI catalog or menu, printable counter/chair/table QR codes, CRM, and loyalty analytics.',
+              'Kezeld az AI étlapodat vagy katalógusodat, a nyomtatható pultos, székes és asztali QR-kódokat, a CRM-et és a hűségprogram analitikáját.'
+            )}
           </p>
         </div>
 
@@ -88,7 +109,7 @@ export default function OwnerLoginPage() {
               mode === 'signin' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'
             }`}
           >
-            Sign In
+            {tr('Sign In', 'Belépés')}
           </button>
           <button
             type="button"
@@ -100,7 +121,7 @@ export default function OwnerLoginPage() {
               mode === 'signup' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500'
             }`}
           >
-            Create Account
+            {tr('Create Account', 'Fiók létrehozása')}
           </button>
         </div>
 
@@ -117,19 +138,23 @@ export default function OwnerLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">Email</label>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('Email', 'E-mail cím')}
+            </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@restaurant.com"
+              placeholder={tr('owner@restaurant.com', 'tulajdonos@etterem.hu')}
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">Password</label>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('Password', 'Jelszó')}
+            </label>
             <input
               type="password"
               required
@@ -151,11 +176,13 @@ export default function OwnerLoginPage() {
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Authenticating...
+                {tr('Authenticating...', 'Hitelesítés...')}
               </>
             ) : (
               <>
-                {mode === 'signin' ? 'Sign In to Dashboard' : 'Create Owner Account'}
+                {mode === 'signin'
+                  ? tr('Sign In to Dashboard', 'Belépés a vezérlőpultra')
+                  : tr('Create Owner Account', 'Tulajdonosi fiók létrehozása')}
                 <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
               </>
             )}
@@ -167,7 +194,10 @@ export default function OwnerLoginPage() {
             href="/pricing"
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
-            New to VisitLoop? Start your 1-restaurant plan (40,000 Ft/mo)
+            {tr(
+              'New to VisitLoop? Start your 1-restaurant plan (40,000 Ft/mo)',
+              'Új vagy a VisitLoopnál? Indítsd el 1 üzletes csomagodat (40 000 Ft/hó)'
+            )}
             <ArrowRight3 size={14} variant="Bulk" color="#EA580C" />
           </Link>
         </div>
