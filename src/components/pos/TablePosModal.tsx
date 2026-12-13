@@ -10,7 +10,9 @@ import {
   ClipboardList,
   CreditCard,
   Delete,
+  Download,
   ExternalLink,
+  FileText,
   Minus,
   Phone,
   Plus,
@@ -159,6 +161,71 @@ export function TablePosModal({
     freeDishUnlocked?: boolean;
   } | null>(null);
   const [isCompletedPaid, setIsCompletedPaid] = useState(initialOrder?.status === 'paid');
+
+  // NAV / Számlázz.hu E-Invoice states
+  const [invoiceType, setInvoiceType] = useState<'receipt' | 'company'>('receipt');
+  const [buyerTaxNumber, setBuyerTaxNumber] = useState(initialOrder?.buyer_tax_number ?? '');
+  const [buyerName, setBuyerName] = useState(initialOrder?.buyer_name ?? '');
+  const [buyerZip, setBuyerZip] = useState('');
+  const [buyerCity, setBuyerCity] = useState('Budapest');
+  const [buyerAddress, setBuyerAddress] = useState(initialOrder?.buyer_address ?? '');
+  const [issuingInvoice, setIssuingInvoice] = useState(false);
+
+  async function handleIssueSzamlazzInvoice() {
+    if (!order || order.id.startsWith('optimistic-')) return;
+    setIssuingInvoice(true);
+    setErrorMessage('');
+    try {
+      const res = await fetch('/api/fiscal/szamlazz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          orderId: order.id,
+          invoiceType,
+          buyerName: invoiceType === 'company' ? buyerName.trim() : undefined,
+          buyerTaxNumber: invoiceType === 'company' ? buyerTaxNumber.trim() : undefined,
+          buyerZip: invoiceType === 'company' ? buyerZip.trim() : undefined,
+          buyerCity: invoiceType === 'company' ? buyerCity.trim() : undefined,
+          buyerAddress: invoiceType === 'company' ? buyerAddress.trim() : undefined,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        demoMode?: boolean;
+        invoiceNumber?: string;
+        order?: TableOrderWithItems;
+      };
+      if (!res.ok || !json.order) {
+        throw new Error(json.error || 'Could not issue Számlázz.hu e-invoice.');
+      }
+      serverOrderRef.current = json.order;
+      setOrder(json.order);
+      onOrderChanged(json.order);
+      setToastMessage(
+        json.demoMode
+          ? `Demo NAV E-Invoice issued (${json.invoiceNumber})`
+          : `NAV E-Invoice reported (${json.invoiceNumber})`
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'E-invoice issuance failed');
+    } finally {
+      setIssuingInvoice(false);
+    }
+  }
+
+  function handleDownloadInvoicePdf() {
+    if (order?.invoice_pdf_url) {
+      const link = document.createElement('a');
+      link.href = order.invoice_pdf_url;
+      link.download = `${order.invoice_number || order.tracking_code}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+    window.print();
+  }
 
   // Today's Orders slide-over drawer states
   const [showOrdersDrawer, setShowOrdersDrawer] = useState(false);
@@ -1518,6 +1585,126 @@ export function TablePosModal({
                         </div>
                       </div>
                     )}
+                    {/* NAV / Számlázz.hu E-Invoice Panel */}
+                    {order && (
+                      <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#18181B]">
+                            <FileText className="h-3.5 w-3.5 text-[#EA580C]" />
+                            {lang === 'hu'
+                              ? 'NAV / Számlázz.hu E-Számla'
+                              : 'NAV / Számlázz.hu E-Invoice'}
+                          </span>
+                          {order.invoice_number && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 border border-emerald-200">
+                              <Check className="h-3 w-3" />
+                              {order.nav_status === 'demo_reported'
+                                ? `NAV Demo • ${order.invoice_number}`
+                                : `NAV Reported • ${order.invoice_number}`}
+                            </span>
+                          )}
+                        </div>
+
+                        {order.invoice_number ? (
+                          <button
+                            type="button"
+                            onClick={handleDownloadInvoicePdf}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-2 text-xs font-black text-[#F59E0B] transition hover:bg-stone-800"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {lang === 'hu'
+                              ? 'Számla PDF letöltése / nyomtatása'
+                              : 'Download / Print Invoice PDF'}
+                          </button>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setInvoiceType('receipt')}
+                                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                                  invoiceType === 'receipt'
+                                    ? 'bg-[#18181B] text-white'
+                                    : 'border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100'
+                                }`}
+                              >
+                                {lang === 'hu' ? 'Nyugta (Magánszemély)' : 'Receipt (Nyugta)'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInvoiceType('company')}
+                                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                                  invoiceType === 'company'
+                                    ? 'bg-[#18181B] text-white'
+                                    : 'border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100'
+                                }`}
+                              >
+                                {lang === 'hu'
+                                  ? 'Áfás Számla (Céges)'
+                                  : 'Company Invoice (Áfás Számla)'}
+                              </button>
+                            </div>
+
+                            {invoiceType === 'company' && (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <input
+                                  type="text"
+                                  value={buyerTaxNumber}
+                                  onChange={(e) => setBuyerTaxNumber(e.target.value)}
+                                  placeholder="Adószám (12345678-2-42)"
+                                  className="col-span-2 rounded-lg border border-stone-200 px-2.5 py-1.5 font-mono text-xs outline-none focus:border-[#EA580C]"
+                                />
+                                <input
+                                  type="text"
+                                  value={buyerName}
+                                  onChange={(e) => setBuyerName(e.target.value)}
+                                  placeholder={lang === 'hu' ? 'Cégnév' : 'Company Name'}
+                                  className="col-span-2 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#EA580C]"
+                                />
+                                <input
+                                  type="text"
+                                  value={buyerZip}
+                                  onChange={(e) => setBuyerZip(e.target.value)}
+                                  placeholder={lang === 'hu' ? 'Irányítószám' : 'ZIP'}
+                                  className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#EA580C]"
+                                />
+                                <input
+                                  type="text"
+                                  value={buyerCity}
+                                  onChange={(e) => setBuyerCity(e.target.value)}
+                                  placeholder={lang === 'hu' ? 'Város' : 'City'}
+                                  className="rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#EA580C]"
+                                />
+                                <input
+                                  type="text"
+                                  value={buyerAddress}
+                                  onChange={(e) => setBuyerAddress(e.target.value)}
+                                  placeholder={lang === 'hu' ? 'Utca, házszám' : 'Street Address'}
+                                  className="col-span-2 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#EA580C]"
+                                />
+                              </div>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={issuingInvoice}
+                              onClick={() => void handleIssueSzamlazzInvoice()}
+                              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-black text-white shadow-xs transition hover:bg-[#DC4A05] disabled:opacity-50"
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              {issuingInvoice
+                                ? lang === 'hu'
+                                  ? 'NAV számla kiállítása...'
+                                  : 'Issuing NAV E-Invoice...'
+                                : lang === 'hu'
+                                  ? 'NAV E-Számla kiállítása (Számlázz.hu)'
+                                  : 'Issue NAV E-Invoice (Számlázz.hu)'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex gap-2 pt-1">
                       <ActionTooltip
                         text="Prints a thermal receipt with the order list and live tracking QR code."

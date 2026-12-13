@@ -18,6 +18,7 @@ const menuItemInputSchema = z.object({
   upsell_hint: z.string().trim().max(300).optional().default(''),
   is_available: z.boolean().optional().default(true),
   sort_order: z.coerce.number().int().min(0).max(9999).optional().default(0),
+  ntak_category: z.enum(['ETEL', 'ALKOHOLMENTES', 'ALKOHOLOS', 'EGYEB']).optional().default('ETEL'),
 }).strict();
 
 const seedSampleMenuSchema = z
@@ -182,11 +183,15 @@ export async function POST(request: NextRequest) {
 
     if (
       error &&
-      (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('upsell_hint'))
+      (error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        error.message?.includes('upsell_hint') ||
+        error.message?.includes('ntak_category'))
     ) {
       const restData = { ...sanitizedSingle };
       delete (restData as { upsell_hint?: string }).upsell_hint;
       delete (restData as { sort_order?: number }).sort_order;
+      delete (restData as { ntak_category?: string }).ntak_category;
       const fallback = await admin
         .from('menu_items')
         .insert({
@@ -245,13 +250,30 @@ async function handleUpdateMenuItem(request: NextRequest) {
         : {}),
     };
     const admin = createAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('menu_items')
       .update(updates)
       .eq('id', id)
       .eq('restaurant_id', guard.restaurantId)
       .select('*')
       .single<MenuItem>();
+
+    if (
+      error &&
+      (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('ntak_category'))
+    ) {
+      const restUpdates = { ...updates };
+      delete (restUpdates as { ntak_category?: string }).ntak_category;
+      const retry = await admin
+        .from('menu_items')
+        .update(restUpdates)
+        .eq('id', id)
+        .eq('restaurant_id', guard.restaurantId)
+        .select('*')
+        .single<MenuItem>();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       return NextResponse.json({ error: 'Failed to update menu item' }, { status: 404 });

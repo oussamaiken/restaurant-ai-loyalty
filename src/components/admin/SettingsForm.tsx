@@ -13,7 +13,7 @@ import {
   normalizeBusinessCategory,
   type BusinessCategory,
 } from '@/lib/industryPresets';
-import type { MenuItem, Restaurant, WheelPrize } from '@/types/database';
+import type { MenuItem, Restaurant, VatMode, WheelPrize } from '@/types/database';
 
 const COMMON_TIMEZONES = [
   'America/New_York',
@@ -81,6 +81,18 @@ export function SettingsForm({
   );
   const [defaultLanguage, setDefaultLanguage] = useState<'en' | 'hu'>(
     restaurant?.default_language === 'hu' ? 'hu' : 'en'
+  );
+  const [szamlazzAgentKey, setSzamlazzAgentKey] = useState(
+    restaurant?.szamlazz_agent_key || ''
+  );
+  const [szamlazzPrefix, setSzamlazzPrefix] = useState(
+    restaurant?.szamlazz_prefix || 'OT'
+  );
+  const [vatMode, setVatMode] = useState<VatMode>(
+    restaurant?.vat_mode === 'aam' ? 'aam' : 'standard_hu'
+  );
+  const [ntakRegNumber, setNtakRegNumber] = useState(
+    restaurant?.ntak_reg_number || ''
   );
 
   const [saving, setSaving] = useState(false);
@@ -263,6 +275,10 @@ export function SettingsForm({
           sender_name: senderName,
           twilio_sender_number: twilioSenderNumber,
           default_language: defaultLanguage,
+          szamlazz_agent_key: szamlazzAgentKey.trim() || null,
+          szamlazz_prefix: (szamlazzPrefix.trim() || 'OT').toUpperCase(),
+          vat_mode: vatMode,
+          ntak_reg_number: ntakRegNumber.trim() || null,
         }),
       });
       const data = await res.json();
@@ -828,6 +844,101 @@ export function SettingsForm({
             placeholder="+15551234567"
             className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 font-mono text-sm"
           />
+        </div>
+      </div>
+
+      {/* Hungarian Tax & NTAK (Számlázz.hu) */}
+      <div className="rounded-3xl border border-orange-200/80 bg-[#FAF8F5] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-wider text-[#EA580C]">
+              {tr('Hungarian Fiscal Compliance', 'Magyar adóügyi megfelelés')}
+            </p>
+            <h3 className="text-base font-black text-[#18181B]">
+              {tr('Hungarian Tax & NTAK (Számlázz.hu)', 'Magyar ÁFA, NAV és NTAK (Számlázz.hu)')}
+            </h3>
+            <p className="text-xs text-stone-500">
+              {tr(
+                'Connect your Számlázz.hu Agent Key for 1-click NAV e-invoicing and NTAK daily closing reports.',
+                'Add meg a Számlázz.hu Számla Agent kulcsod az 1-kattintásos NAV e-számlázáshoz és NTAK napi záráshoz.'
+              )}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-black ${
+              szamlazzAgentKey.trim()
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                : 'bg-amber-100 text-amber-800 border border-amber-200'
+            }`}
+          >
+            {szamlazzAgentKey.trim()
+              ? tr('Agent Key Configured', 'Agent kulcs megadva')
+              : tr('Demo Mode (No Key Yet)', 'Demó mód (Nincs kulcs)')}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('Számlázz.hu Agent Key (Számla Agent kulcs)', 'Számlázz.hu Számla Agent kulcs')}
+            </label>
+            <input
+              type="password"
+              value={szamlazzAgentKey}
+              onChange={(e) => setSzamlazzAgentKey(e.target.value)}
+              placeholder="e.g. a1b2c3d4e5f6..."
+              autoComplete="off"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('Invoice Prefix (Számlaszám előtag)', 'Számlaszám előtag')}
+            </label>
+            <input
+              type="text"
+              value={szamlazzPrefix}
+              onChange={(e) => setSzamlazzPrefix(e.target.value.toUpperCase().slice(0, 12))}
+              placeholder="OT"
+              maxLength={12}
+              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm uppercase"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('Hungarian VAT Mode (ÁFA mód)', 'ÁFA mód')}
+            </label>
+            <select
+              value={vatMode}
+              onChange={(e) => setVatMode(e.target.value === 'aam' ? 'aam' : 'standard_hu')}
+              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold"
+            >
+              <option value="standard_hu">
+                {tr(
+                  'Standard HU (5% Dine-In Food/Non-Alc, 27% Takeaway/Alcohol)',
+                  'Normál HU (5% helyben étel/alkoholmentes, 27% elvitel/alkohol)'
+                )}
+              </option>
+              <option value="aam">
+                {tr('AAM — 0% Tax-Exempt (Alanyi adómentes)', 'AAM — 0% Alanyi adómentes')}
+              </option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {tr('NTAK Registration Number', 'NTAK regisztrációs szám')}
+            </label>
+            <input
+              type="text"
+              value={ntakRegNumber}
+              onChange={(e) => setNtakRegNumber(e.target.value)}
+              placeholder="e.g. ET26001234"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm"
+            />
+          </div>
         </div>
       </div>
 

@@ -152,6 +152,7 @@ export function MenuManager({
   const [savingPaymentTiming, setSavingPaymentTiming] = useState(false);
 
   const [category, setCategory] = useState('Mains');
+  const [ntakCategory, setNtakCategory] = useState<'ETEL' | 'ALKOHOLMENTES' | 'ALKOHOLOS' | 'EGYEB'>('ETEL');
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
@@ -301,6 +302,7 @@ export function MenuManager({
   function resetForm() {
     setEditingId(null);
     setCategory('Mains');
+    setNtakCategory('ETEL');
     setName('');
     setPrice('');
     setDescription('');
@@ -315,6 +317,7 @@ export function MenuManager({
   function startEdit(item: MenuItem) {
     setEditingId(item.id);
     setCategory(item.category);
+    setNtakCategory(item.ntak_category ?? 'ETEL');
     setName(item.name);
     setPrice(String(item.price));
     setDescription(item.description);
@@ -336,6 +339,7 @@ export function MenuManager({
     const payload = {
       ...(editingId ? { id: editingId } : {}),
       category,
+      ntak_category: ntakCategory,
       name,
       description,
       price: Number(price),
@@ -821,6 +825,29 @@ export function MenuManager({
               placeholder="19.50"
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-600 mb-1">
+              {tr('NTAK Category', 'NTAK kategória')}
+            </label>
+            <select
+              value={ntakCategory}
+              onChange={(e) =>
+                setNtakCategory(
+                  e.target.value as 'ETEL' | 'ALKOHOLMENTES' | 'ALKOHOLOS' | 'EGYEB'
+                )
+              }
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="ETEL">{tr('ETEL — Food (5% Dine-In)', 'ÉTEL — Étel (5% helyben)')}</option>
+              <option value="ALKOHOLMENTES">
+                {tr('ALKOHOLMENTES — Non-Alc Drink (5%)', 'ALKOHOLMENTES — Alkoholmentes ital (5%)')}
+              </option>
+              <option value="ALKOHOLOS">
+                {tr('ALKOHOLOS — Alcoholic Drink (27%)', 'ALKOHOLOS — Alkoholos ital (27%)')}
+              </option>
+              <option value="EGYEB">{tr('EGYEB — Other / Packaging (27%)', 'EGYÉB — Egyéb (27%)')}</option>
+            </select>
           </div>
           <div className="flex items-end pb-2">
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer">

@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Banknote,
-  CheckCircle2,
   CreditCard,
+  Download,
+  FileCheck2,
   Loader2,
+  Lock,
   Printer,
   Receipt,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
@@ -25,6 +28,52 @@ interface LiveDrawerSummary {
   expectedCashSales: number;
   totalOrdersCount: number;
   totalGrossSales: number;
+}
+
+interface NtakFiscalSummary {
+  businessDate: string;
+  snapshot: {
+    businessDate: string;
+    ntakRegNumber: string;
+    restaurantName: string;
+    currency: string;
+    vatMode: 'standard_hu' | 'aam';
+    totalGrossSales: number;
+    totalOrdersCount: number;
+    byCategory: {
+      ETEL: { gross: number; quantity: number };
+      ALKOHOLMENTES: { gross: number; quantity: number };
+      ALKOHOLOS: { gross: number; quantity: number };
+      EGYEB: { gross: number; quantity: number };
+    };
+    byServiceType: {
+      dine_in: { gross: number; orders: number };
+      takeaway: { gross: number; orders: number };
+    };
+    byPaymentMethod: {
+      cash: { gross: number; orders: number };
+      card: { gross: number; orders: number };
+      split: { gross: number; orders: number };
+    };
+  };
+  openOrdersCount: number;
+  openTablesCount: number;
+  paidOrdersCount: number;
+  navVerifiedCount: number;
+  missingNavCount: number;
+  hasSzamlazzKey: boolean;
+  existingClosure: {
+    business_date: string;
+    expected_cash: number;
+    counted_cash: number;
+    cash_difference: number;
+    card_total: number;
+    orders_total: number;
+    nav_verified_count: number;
+    closed_by: string;
+    closed_at: string;
+    is_locked: boolean;
+  } | null;
 }
 
 interface ZReportModalProps {
@@ -72,22 +121,39 @@ export function ZReportModal({
   const [submitting, setSubmitting] = useState(false);
   const [savedReport, setSavedReport] = useState<DailyZReport | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [ntakSummary, setNtakSummary] = useState<NtakFiscalSummary | null>(null);
+  const [lockedClosure, setLockedClosure] = useState<NtakFiscalSummary['existingClosure']>(null);
+  const [autoIssuedNavCount, setAutoIssuedNavCount] = useState<number>(0);
+  const [forceCloseOpen, setForceCloseOpen] = useState(false);
 
   const loadDrawer = useCallback(
     async (dateStr: string) => {
       setLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetch(
-          `/api/staff/z-report?restaurantSlug=${encodeURIComponent(restaurant.slug)}&date=${encodeURIComponent(dateStr)}`,
-          { cache: 'no-store' }
-        );
+        const [res, ntakRes] = await Promise.all([
+          fetch(
+            `/api/staff/z-report?restaurantSlug=${encodeURIComponent(restaurant.slug)}&date=${encodeURIComponent(dateStr)}`,
+            { cache: 'no-store' }
+          ),
+          fetch(
+            `/api/fiscal/ntak?restaurantSlug=${encodeURIComponent(restaurant.slug)}&date=${encodeURIComponent(dateStr)}`,
+            { cache: 'no-store' }
+          ),
+        ]);
         const json = (await res.json().catch(() => ({}))) as {
           zReportTablesAvailable?: boolean;
           liveSummary?: LiveDrawerSummary;
           recentReports?: DailyZReport[];
           error?: string;
         };
+        if (ntakRes.ok) {
+          const ntakJson = (await ntakRes.json().catch(() => null)) as NtakFiscalSummary | null;
+          if (ntakJson) {
+            setNtakSummary(ntakJson);
+            setLockedClosure(ntakJson.existingClosure ?? null);
+          }
+        }
         if (!res.ok) {
           setErrorMsg(
             json.error ||
@@ -138,28 +204,37 @@ export function ZReportModal({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/staff/z-report', {
+      const res = await fetch('/api/fiscal/close-day', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          report_date: reportDate,
-          closed_by: closedBy.trim() || tr('Cashier', 'Pénztáros'),
-          opening_float: numericOpening,
-          counted_cash: numericCounted,
+          businessDate: reportDate,
+          closedBy: closedBy.trim() || tr('Cashier', 'Pénztáros'),
+          openingFloat: numericOpening,
+          countedCash: numericCounted,
           notes,
+          forceCloseWithOpenOrders: forceCloseOpen,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
-        report?: DailyZReport;
+        closure?: NtakFiscalSummary['existingClosure'];
+        report?: DailyZReport | null;
+        reconciliation?: { autoIssuedCount?: number };
         error?: string;
       };
-      if (!res.ok || !json.report) {
-        setErrorMsg(json.error || tr('Could not save Z-Report', 'Nem sikerült menteni a Z-jelentést'));
+      if (!res.ok) {
+        setErrorMsg(json.error || tr('Could not close & lock business day', 'Nem sikerült lezárni a napot'));
         return;
       }
-      setSavedReport(json.report);
-      onSaved?.(json.report);
+      if (json.closure) {
+        setLockedClosure(json.closure);
+      }
+      setAutoIssuedNavCount(json.reconciliation?.autoIssuedCount ?? 0);
+      if (json.report) {
+        setSavedReport(json.report);
+        onSaved?.(json.report);
+      }
       await loadDrawer(reportDate);
     } catch {
       setErrorMsg(
@@ -168,6 +243,26 @@ export function ZReportModal({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleDownloadNtakJson() {
+    if (!ntakSummary) return;
+    const blob = new Blob([JSON.stringify(ntakSummary.snapshot, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ntak-daily-report-${reportDate}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function handleDownloadNtakCsv() {
+    const url = `/api/fiscal/ntak?restaurantSlug=${encodeURIComponent(restaurant.slug)}&date=${encodeURIComponent(reportDate)}&format=csv`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   function handlePrintThermal() {
@@ -367,23 +462,124 @@ export function ZReportModal({
                 </div>
               </div>
 
-              {savedReport ? (
-                <div className="rounded-3xl border border-emerald-300 bg-emerald-50 p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-emerald-800">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <h4 className="text-sm font-black uppercase">
-                      {tr('Z-Report Saved & Drawer Closed', 'Z-jelentés mentve és kassza lezárva')} (
-                      {savedReport.report_date})
-                    </h4>
+              {/* NTAK Hospitality Daily Summary */}
+              {ntakSummary && (
+                <div className="rounded-3xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-[#EA580C]">
+                        {tr('Hungarian Hospitality Compliance', 'Magyar vendéglátó megfelelés')}
+                      </p>
+                      <h4 className="text-sm font-black text-[#18181B]">
+                        {tr('NTAK Daily Revenue Summary', 'NTAK napi forgalmi összesítő')}
+                        {ntakSummary.snapshot.ntakRegNumber
+                          ? ` • ${ntakSummary.snapshot.ntakRegNumber}`
+                          : ''}
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleDownloadNtakJson}
+                        className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#18181B] hover:border-[#EA580C]"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[#EA580C]" />
+                        NTAK JSON
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadNtakCsv}
+                        className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#18181B] hover:border-[#EA580C]"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[#EA580C]" />
+                        NTAK CSV
+                      </button>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
+
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                    {(
+                      [
+                        ['ETEL', tr('Food (Étel)', 'Étel')],
+                        ['ALKOHOLMENTES', tr('Non-Alc Drink', 'Alkoholmentes')],
+                        ['ALKOHOLOS', tr('Alcoholic', 'Alkoholos')],
+                        ['EGYEB', tr('Other', 'Egyéb')],
+                      ] as const
+                    ).map(([code, label]) => (
+                      <div key={code} className="rounded-2xl border border-stone-200 bg-white p-2.5">
+                        <p className="text-[10px] font-bold uppercase text-stone-500">{label}</p>
+                        <p className="mt-0.5 font-mono text-sm font-black text-[#18181B]">
+                          {formatPrice(ntakSummary.snapshot.byCategory[code].gross, currency)}
+                        </p>
+                        <p className="text-[10px] text-stone-400">
+                          {ntakSummary.snapshot.byCategory[code].quantity} db
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                    <div className="rounded-xl bg-white px-3 py-2 border border-stone-100">
+                      <span className="text-[10px] font-bold text-stone-500">
+                        {tr('Dine-In (Helyben)', 'Helyben fogyasztás')}
+                      </span>
+                      <p className="font-mono font-black text-[#18181B]">
+                        {formatPrice(ntakSummary.snapshot.byServiceType.dine_in.gross, currency)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white px-3 py-2 border border-stone-100">
+                      <span className="text-[10px] font-bold text-stone-500">
+                        {tr('Takeaway (Elvitel)', 'Elvitel')}
+                      </span>
+                      <p className="font-mono font-black text-[#18181B]">
+                        {formatPrice(ntakSummary.snapshot.byServiceType.takeaway.gross, currency)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white px-3 py-2 border border-stone-100">
+                      <span className="text-[10px] font-bold text-stone-500">
+                        {tr('Cash (Készpénz)', 'Készpénz')}
+                      </span>
+                      <p className="font-mono font-black text-[#18181B]">
+                        {formatPrice(ntakSummary.snapshot.byPaymentMethod.cash.gross, currency)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white px-3 py-2 border border-stone-100">
+                      <span className="text-[10px] font-bold text-stone-500">
+                        {tr('Card (Bankkártya)', 'Bankkártya')}
+                      </span>
+                      <p className="font-mono font-black text-[#18181B]">
+                        {formatPrice(ntakSummary.snapshot.byPaymentMethod.card.gross, currency)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {lockedClosure?.is_locked || savedReport ? (
+                <div className="rounded-3xl border border-emerald-300 bg-emerald-50 p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-emerald-800">
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-5 w-5" />
+                      <h4 className="text-sm font-black uppercase">
+                        {tr('CLOSED & LOCKED — End-of-Day Reconciled', 'LEZÁRVA ÉS ZÁROLVA — Napi zárás kész')} (
+                        {lockedClosure?.business_date ?? savedReport?.report_date ?? reportDate})
+                      </h4>
+                    </div>
+                    <span className="rounded-full bg-emerald-700 px-3 py-0.5 text-[10px] font-black uppercase text-white">
+                      CLOSED &amp; LOCKED
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
                     <div>
                       <span className="text-stone-600">
                         {tr('Expected in Drawer', 'Elvárt kasszaösszeg')}
                       </span>
                       <p className="font-mono font-bold text-[#18181B]">
                         {formatPrice(
-                          savedReport.opening_float + savedReport.expected_cash_sales,
+                          lockedClosure?.expected_cash ??
+                            (savedReport
+                              ? savedReport.opening_float + savedReport.expected_cash_sales
+                              : expectedTotalInDrawer),
                           currency
                         )}
                       </p>
@@ -393,25 +589,51 @@ export function ZReportModal({
                         {tr('Counted Cash', 'Számolt készpénz')}
                       </span>
                       <p className="font-mono font-bold text-[#18181B]">
-                        {formatPrice(savedReport.counted_cash, currency)}
+                        {formatPrice(
+                          lockedClosure?.counted_cash ?? savedReport?.counted_cash ?? numericCounted,
+                          currency
+                        )}
                       </p>
                     </div>
                     <div>
                       <span className="text-stone-600">{tr('Difference', 'Eltérés')}</span>
                       <p
                         className={`font-mono font-black ${
-                          savedReport.cash_difference < 0
+                          (lockedClosure?.cash_difference ?? savedReport?.cash_difference ?? 0) < 0
                             ? 'text-red-700'
-                            : savedReport.cash_difference === 0
+                            : Math.abs(
+                                  lockedClosure?.cash_difference ?? savedReport?.cash_difference ?? 0
+                                ) < 0.01
                               ? 'text-emerald-700'
                               : 'text-amber-700'
                         }`}
                       >
-                        {formatPrice(savedReport.cash_difference, currency)}
+                        {formatPrice(
+                          lockedClosure?.cash_difference ?? savedReport?.cash_difference ?? 0,
+                          currency
+                        )}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-stone-600">
+                        {tr('NAV Verified', 'NAV jelentve')}
+                      </span>
+                      <p className="font-mono font-black text-emerald-800">
+                        {lockedClosure?.nav_verified_count ?? ntakSummary?.navVerifiedCount ?? 0}{' '}
+                        {tr('orders', 'rendelés')}
+                        {autoIssuedNavCount > 0 ? ` (+${autoIssuedNavCount} auto)` : ''}
                       </p>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 pt-1">
+                  <div className="flex flex-wrap justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleDownloadNtakCsv}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100/60"
+                    >
+                      <Download className="h-4 w-4 text-[#EA580C]" />
+                      {tr('Export NTAK CSV', 'NTAK CSV letöltés')}
+                    </button>
                     <button
                       type="button"
                       onClick={handlePrintThermal}
@@ -424,6 +646,89 @@ export function ZReportModal({
                 </div>
               ) : (
                 <form onSubmit={handleCloseDay} className="space-y-4">
+                  {/* 3-Point Auto-Reconcile Pre-Close Checklist */}
+                  {ntakSummary && (
+                    <div className="rounded-2xl border border-stone-200 bg-white p-3.5 space-y-2 text-xs">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
+                        {tr(
+                          '1-Click End-of-Day Auto-Reconcile Checks',
+                          '1-kattintásos napi zárás előellenőrzés'
+                        )}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-stone-700">
+                          <ShieldCheck className="h-4 w-4 text-[#EA580C]" />
+                          {tr('1. Cash + Card vs. Paid Orders', '1. Készpénz + Kártya vs. Rendelések')}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                            Math.abs(cashDifference) < 0.01
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {Math.abs(cashDifference) < 0.01
+                            ? `ALL MATCHED (${formatPrice(0, currency)} difference)`
+                            : `${cashDifference > 0 ? '+' : ''}${formatPrice(cashDifference, currency)} diff`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-stone-700">
+                          <AlertTriangle
+                            className={`h-4 w-4 ${
+                              ntakSummary.openOrdersCount + ntakSummary.openTablesCount > 0
+                                ? 'text-red-600'
+                                : 'text-emerald-600'
+                            }`}
+                          />
+                          {tr('2. Open Tables & Unpaid Checks Guard', '2. Nyitott asztalok és fizetetlen számlák')}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                            ntakSummary.openOrdersCount + ntakSummary.openTablesCount === 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {ntakSummary.openOrdersCount + ntakSummary.openTablesCount === 0
+                            ? tr('0 Open Checks & Tables', '0 nyitott számla/asztal')
+                            : `${ntakSummary.openOrdersCount} open checks • ${ntakSummary.openTablesCount} occupied`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-stone-700">
+                          <FileCheck2 className="h-4 w-4 text-[#EA580C]" />
+                          {tr('3. NAV / Számlázz.hu Verification', '3. NAV / Számlázz.hu ellenőrzés')}
+                        </span>
+                        <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-black text-stone-700">
+                          {ntakSummary.navVerifiedCount}/{ntakSummary.paidOrdersCount}{' '}
+                          {ntakSummary.missingNavCount > 0
+                            ? tr(
+                                `(${ntakSummary.missingNavCount} will auto-issue on close)`,
+                                `(${ntakSummary.missingNavCount} automatikusan kiállítva záráskor)`
+                              )
+                            : tr('All NAV Verified', 'Mind NAV-jelentett')}
+                        </span>
+                      </div>
+
+                      {ntakSummary.openOrdersCount + ntakSummary.openTablesCount > 0 && (
+                        <label className="mt-1 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={forceCloseOpen}
+                            onChange={(e) => setForceCloseOpen(e.target.checked)}
+                            className="h-3.5 w-3.5 accent-red-600"
+                          />
+                          {tr(
+                            'Override guard and close business day with open checks/tables remaining',
+                            'Figyelmeztetés felülírása és napzárás nyitott asztalokkal/számlákkal'
+                          )}
+                        </label>
+                      )}
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold text-stone-600">
@@ -553,8 +858,8 @@ export function ZReportModal({
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-5 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50"
                       >
                         {submitting
-                          ? tr('Closing...', 'Zárás...')
-                          : tr('Close Day & Save Z-Report', 'Nap zárása és Z-jelentés mentése')}
+                          ? tr('Reconciling & Locking Day...', 'Egyeztetés és napzárás...')
+                          : tr('Close Day & Auto-Reconcile (Zárás)', 'Nap zárása és egyeztetés (Zárás)')}
                       </button>
                     </ActionTooltip>
                   </div>

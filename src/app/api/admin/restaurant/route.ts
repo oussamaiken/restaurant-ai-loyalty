@@ -56,6 +56,10 @@ const restaurantUpsertSchema = z.object({
   default_language: z.enum(['en', 'hu']).optional(),
   branch_label: z.string().trim().max(80).optional(),
   group_name: z.string().trim().max(80).optional(),
+  szamlazz_agent_key: z.string().trim().max(250).nullable().optional(),
+  szamlazz_prefix: z.string().trim().max(12).optional(),
+  vat_mode: z.enum(['standard_hu', 'aam']).optional(),
+  ntak_reg_number: z.string().trim().max(60).nullable().optional(),
 }).strict();
 
 export async function GET() {
@@ -159,18 +163,32 @@ export async function PATCH(request: NextRequest) {
 
     if (
       error &&
-      ('business_category' in parsed.data || 'payment_timing' in parsed.data) &&
       (error.code === '42703' ||
         error.code === 'PGRST204' ||
         error.message?.includes('business_category') ||
-        error.message?.includes('payment_timing'))
+        error.message?.includes('payment_timing') ||
+        error.message?.includes('szamlazz_') ||
+        error.message?.includes('vat_mode') ||
+        error.message?.includes('ntak_reg_number'))
     ) {
       const restPayload = { ...parsed.data };
-      if (error.message?.includes('payment_timing') || 'payment_timing' in parsed.data) {
+      if (error.message?.includes('payment_timing')) {
         delete restPayload.payment_timing;
       }
-      if (error.message?.includes('business_category') || 'business_category' in parsed.data) {
+      if (error.message?.includes('business_category')) {
         delete restPayload.business_category;
+      }
+      if (
+        error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        error.message?.includes('szamlazz_') ||
+        error.message?.includes('vat_mode') ||
+        error.message?.includes('ntak_reg_number')
+      ) {
+        delete restPayload.szamlazz_agent_key;
+        delete restPayload.szamlazz_prefix;
+        delete restPayload.vat_mode;
+        delete restPayload.ntak_reg_number;
       }
       const retry = await admin
         .from('restaurants')

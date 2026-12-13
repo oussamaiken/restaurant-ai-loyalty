@@ -28,6 +28,24 @@ export type ExpenseCategory =
   | 'marketing'
   | 'other';
 export type ExpensePaymentMethod = 'cash' | 'card' | 'bank_transfer';
+export type VatMode = 'standard_hu' | 'aam';
+export type NtakCategory = 'ETEL' | 'ALKOHOLMENTES' | 'ALKOHOLOS' | 'EGYEB';
+
+export type DailyClosure = {
+  id: string;
+  restaurant_id: string;
+  business_date: string;
+  expected_cash: number;
+  counted_cash: number;
+  cash_difference: number;
+  card_total: number;
+  orders_total: number;
+  nav_verified_count: number;
+  ntak_snapshot: Record<string, unknown>;
+  closed_by: string;
+  closed_at: string;
+  is_locked: boolean;
+};
 
 export type InventoryItem = {
   id: string;
@@ -185,6 +203,13 @@ export type TableOrder = {
   vat_amount?: number;
   booking_id?: string | null;
   deposit_credited?: number;
+  invoice_provider?: string | null;
+  invoice_number?: string | null;
+  invoice_pdf_url?: string | null;
+  nav_status?: string | null;
+  buyer_tax_number?: string | null;
+  buyer_name?: string | null;
+  buyer_address?: string | null;
   opened_at: string;
   ready_at: string | null;
   closed_at: string | null;
@@ -297,6 +322,10 @@ export type Restaurant = {
   branch_label?: string;
   is_primary?: boolean;
   group_name?: string;
+  szamlazz_agent_key?: string | null;
+  szamlazz_prefix?: string | null;
+  vat_mode?: VatMode;
+  ntak_reg_number?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -346,6 +375,7 @@ export type MenuItem = {
   id: string;
   restaurant_id: string;
   category: string;
+  ntak_category?: NtakCategory;
   name: string;
   description: string;
   price: number;
@@ -505,6 +535,10 @@ export type Database = {
           branch_label?: string;
           is_primary?: boolean;
           group_name?: string;
+          szamlazz_agent_key?: string | null;
+          szamlazz_prefix?: string | null;
+          vat_mode?: VatMode;
+          ntak_reg_number?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -551,6 +585,10 @@ export type Database = {
           branch_label: string;
           is_primary: boolean;
           group_name: string;
+          szamlazz_agent_key: string | null;
+          szamlazz_prefix: string | null;
+          vat_mode: VatMode;
+          ntak_reg_number: string | null;
           created_at: string;
           updated_at: string;
         }>;
@@ -572,6 +610,7 @@ export type Database = {
           upsell_hint?: string;
           is_available?: boolean;
           sort_order?: number;
+          ntak_category?: NtakCategory;
           created_at?: string;
         };
         Update: Partial<{
@@ -588,6 +627,7 @@ export type Database = {
           upsell_hint: string;
           is_available: boolean;
           sort_order: number;
+          ntak_category: NtakCategory;
           created_at: string;
         }>;
         Relationships: [
@@ -1018,6 +1058,13 @@ export type Database = {
           vat_amount?: number;
           booking_id?: string | null;
           deposit_credited?: number;
+          invoice_provider?: string | null;
+          invoice_number?: string | null;
+          invoice_pdf_url?: string | null;
+          nav_status?: string | null;
+          buyer_tax_number?: string | null;
+          buyer_name?: string | null;
+          buyer_address?: string | null;
           opened_at?: string;
           ready_at?: string | null;
           closed_at?: string | null;
@@ -1047,6 +1094,13 @@ export type Database = {
           vat_amount?: number;
           booking_id?: string | null;
           deposit_credited?: number;
+          invoice_provider?: string | null;
+          invoice_number?: string | null;
+          invoice_pdf_url?: string | null;
+          nav_status?: string | null;
+          buyer_tax_number?: string | null;
+          buyer_name?: string | null;
+          buyer_address?: string | null;
           opened_at: string;
           ready_at: string | null;
           closed_at: string | null;
@@ -1404,6 +1458,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'daily_z_reports_restaurant_id_fkey';
+            columns: ['restaurant_id'];
+            isOneToOne: false;
+            referencedRelation: 'restaurants';
+            referencedColumns: ['id'];
+          }
+        ];
+      };
+      daily_closures: {
+        Row: DailyClosure;
+        Insert: {
+          id?: string;
+          restaurant_id: string;
+          business_date: string;
+          expected_cash?: number;
+          counted_cash?: number;
+          cash_difference?: number;
+          card_total?: number;
+          orders_total?: number;
+          nav_verified_count?: number;
+          ntak_snapshot?: Record<string, unknown>;
+          closed_by?: string;
+          closed_at?: string;
+          is_locked?: boolean;
+        };
+        Update: Partial<{
+          id: string;
+          restaurant_id: string;
+          business_date: string;
+          expected_cash: number;
+          counted_cash: number;
+          cash_difference: number;
+          card_total: number;
+          orders_total: number;
+          nav_verified_count: number;
+          ntak_snapshot: Record<string, unknown>;
+          closed_by: string;
+          closed_at: string;
+          is_locked: boolean;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: 'daily_closures_restaurant_id_fkey';
             columns: ['restaurant_id'];
             isOneToOne: false;
             referencedRelation: 'restaurants';
