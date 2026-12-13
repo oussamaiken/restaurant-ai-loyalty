@@ -114,6 +114,7 @@ interface AdminDashboardClientProps {
   appUrl: string;
   suggestedNetworkUrl?: string | null;
   isSuperAdmin?: boolean;
+  broadcastMessage?: string;
   restaurantCount?: number;
   maxRestaurants?: number;
 }
@@ -142,6 +143,7 @@ export function AdminDashboardClient({
   appUrl,
   suggestedNetworkUrl,
   isSuperAdmin = false,
+  broadcastMessage = '',
   restaurantCount = 1,
   maxRestaurants = 1,
 }: AdminDashboardClientProps) {
@@ -170,6 +172,7 @@ export function AdminDashboardClient({
   const [chainRefreshCounter, setChainRefreshCounter] = useState(0);
   const [upgradeFeature, setUpgradeFeature] = useState<PlanFeature | null>(null);
   const [switchingPlan, setSwitchingPlan] = useState(false);
+  const [broadcastDismissed, setBroadcastDismissed] = useState(false);
   const currentPlan = normalizePlan(restaurant?.subscription_plan);
   const navRef = useRef<HTMLElement | null>(null);
   const branchDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -1068,6 +1071,23 @@ export function AdminDashboardClient({
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
+        {broadcastMessage && broadcastMessage.trim().length > 0 && !broadcastDismissed && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 px-4 py-3 text-xs font-bold text-amber-950 shadow-xs">
+            <span className="flex items-center gap-2">
+              <span className="rounded-full bg-[#EA580C] px-2 py-0.5 text-[10px] font-black uppercase text-white">
+                OurTablo
+              </span>
+              <span>{broadcastMessage}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setBroadcastDismissed(true)}
+              className="shrink-0 text-[11px] font-black text-amber-800 hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {activeTab === 'chain' && (
           <MultiBranchOverview
             activeBranchId={restaurant.id}

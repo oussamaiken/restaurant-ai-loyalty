@@ -102,10 +102,18 @@ export default async function AdminPage() {
   );
   const availableStampIcons = discoverLoyaltyAssets('stamp-icons', DEFAULT_STAMP_ICONS);
 
+  const { data: broadcastRow, error: broadcastErr } = await admin
+    .from('platform_settings')
+    .select('value')
+    .eq('key', 'broadcast_message')
+    .maybeSingle<{ value: string }>();
+  const broadcastMessage = broadcastErr ? '' : (broadcastRow?.value ?? '');
+
   return (
     <AdminDashboardClient
       key={ctx.restaurant.id}
       userEmail={ctx.userEmail}
+      broadcastMessage={broadcastMessage}
       initialRestaurant={ctx.restaurant}
       initialRestaurants={ctx.restaurants}
       availableCardBackgrounds={availableCardBackgrounds}

@@ -31,6 +31,14 @@ export type ExpensePaymentMethod = 'cash' | 'card' | 'bank_transfer';
 export type VatMode = 'standard_hu' | 'aam';
 export type NtakCategory = 'ETEL' | 'ALKOHOLMENTES' | 'ALKOHOLOS' | 'EGYEB';
 export type SubscriptionPlan = 'starter' | 'professional' | 'ultimate';
+export type RestaurantAccountStatus = 'active' | 'trial' | 'suspended';
+export type BillingSource = 'stripe' | 'invoice_cash';
+
+export type PlatformSetting = {
+  key: string;
+  value: string;
+  updated_at: string;
+};
 
 export type DailyClosure = {
   id: string;
@@ -329,6 +337,9 @@ export type Restaurant = {
   ntak_reg_number?: string | null;
   subscription_plan?: SubscriptionPlan;
   max_branches?: number;
+  status?: RestaurantAccountStatus;
+  trial_ends_at?: string | null;
+  billing_source?: BillingSource;
   created_at: string;
   updated_at: string;
 };
@@ -546,6 +557,9 @@ export type Database = {
           ntak_reg_number?: string | null;
           subscription_plan?: SubscriptionPlan;
           max_branches?: number;
+          status?: RestaurantAccountStatus;
+          trial_ends_at?: string | null;
+          billing_source?: BillingSource;
           created_at?: string;
           updated_at?: string;
         };
@@ -598,6 +612,9 @@ export type Database = {
           ntak_reg_number: string | null;
           subscription_plan: SubscriptionPlan;
           max_branches: number;
+          status: RestaurantAccountStatus;
+          trial_ends_at: string | null;
+          billing_source: BillingSource;
           created_at: string;
           updated_at: string;
         }>;
@@ -1515,6 +1532,20 @@ export type Database = {
             referencedColumns: ['id'];
           }
         ];
+      };
+      platform_settings: {
+        Row: PlatformSetting;
+        Insert: {
+          key: string;
+          value?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          key: string;
+          value: string;
+          updated_at: string;
+        }>;
+        Relationships: [];
       };
     };
     Views: {
