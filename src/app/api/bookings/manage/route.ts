@@ -5,6 +5,7 @@ import {
   triggerSlotAlertsForFreedSlot,
 } from '@/lib/booking-engine';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { parseSafeCodeParam, parseSlugParam } from '@/lib/sqlSafe';
 import type { Booking, Restaurant } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ const cancelManageSchema = z.object({
   slug: z.string().trim().min(1).max(120),
   ref: z.string().trim().min(3).max(24),
   action: z.literal('cancel'),
-});
+}).strict();
 
 const PUBLIC_BOOKING_SELECT =
   'id, reference_code, guest_name, booking_date, time_slot, party_size, service_or_table, notes, is_vip, status';
@@ -34,11 +35,11 @@ function toPublicBookingSummary(booking: Booking) {
 }
 
 export async function GET(request: NextRequest) {
-  const slug = request.nextUrl.searchParams.get('slug')?.trim() || '';
-  const ref = request.nextUrl.searchParams.get('ref')?.trim().toUpperCase() || '';
+  const slug = parseSlugParam(request.nextUrl.searchParams.get('slug'));
+  const ref = parseSafeCodeParam(request.nextUrl.searchParams.get('ref'), 3, 24)?.toUpperCase() || '';
 
   if (!slug || !ref) {
-    return NextResponse.json({ error: 'Missing slug or reference code' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid or missing slug or reference code' }, { status: 400 });
   }
 
   const admin = createAdminClient();

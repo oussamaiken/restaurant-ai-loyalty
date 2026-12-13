@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { syncMenuAvailabilityForIngredients } from '@/lib/inventory';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { sanitizeText } from '@/lib/sanitize';
 import type {
   BusinessExpense,
   DailyZReport,
@@ -66,11 +67,8 @@ function isMissingFinanceError(err: { code?: string; message?: string } | null):
 }
 
 export async function GET(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const { mode, periodLabel, month, startDate, endDate } = getPeriodRange(
     request.nextUrl.searchParams.get('month'),
@@ -78,7 +76,7 @@ export async function GET(request: NextRequest) {
   );
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const startIso = `${startDate}T00:00:00.000Z`;
   const endIso = `${endDate}T23:59:59.999Z`;
 
@@ -214,8 +212,8 @@ export async function GET(request: NextRequest) {
   let splitSales = 0;
   let grossPosSales = 0;
 
-  const defaultDineInVat = Number(ctx.restaurant.vat_dine_in_percent ?? 27);
-  const defaultTakeawayVat = Number(ctx.restaurant.vat_takeaway_percent ?? 5);
+  const defaultDineInVat = Number(guard.restaurant.vat_dine_in_percent ?? 27);
+  const defaultTakeawayVat = Number(guard.restaurant.vat_takeaway_percent ?? 5);
 
   let dineInOrdersCount = 0;
   let dineInGross = 0;
@@ -371,14 +369,17 @@ const createExpenseSchema = z.object({
   restock_inventory_id: z.string().uuid().nullable().optional(),
   restock_quantity: z.coerce.number().min(0).max(999999).optional().default(0),
   notes: z.string().trim().max(500).nullable().optional().default(''),
-});
+}).strict();
+
+const deleteExpenseQuerySchema = z
+  .object({
+    id: z.string().trim().uuid('Valid expense UUID id is required'),
+  })
+  .strict();
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   let body: unknown;
   try {
@@ -396,7 +397,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const input = parsed.data;
 
   let validatedInventoryId: string | null = null;
@@ -432,21 +433,22 @@ export async function POST(request: NextRequest) {
       restaurant_id: restaurantId,
       expense_date: input.expense_date,
       category: input.category,
-      vendor_name: input.vendor_name,
-      invoice_number: input.invoice_number ?? '',
+      vendor_name: sanitizeText(input.vendor_name, 140),
+      invoice_number: sanitizeText(input.invoice_number, 80),
       amount: round2(input.amount),
       payment_method: input.payment_method,
       receipt_image_url: input.receipt_image_url ?? '',
       restock_inventory_id: validatedInventoryId,
       restock_quantity: validatedInventoryId ? round3(input.restock_quantity) : 0,
-      notes: input.notes ?? '',
+      notes: sanitizeText(input.notes, 500),
     })
     .select('*')
     .single<BusinessExpense>();
 
   if (error || !data) {
+    console.error('[API /admin/finance POST] Error:', error);
     return NextResponse.json(
-      { error: error?.message || 'Could not record expense' },
+      { error: isMissingFinanceError(error) ? 'Finance tables setup required' : 'Internal server error' },
       { status: isMissingFinanceError(error) ? 503 : 500 }
     );
   }
@@ -455,26 +457,30 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const id = request.nextUrl.searchParams.get('id');
-  if (!id) {
-    return NextResponse.json({ error: 'Missing expense id' }, { status: 400 });
+  const parsedQuery = deleteExpenseQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Invalid expense id' },
+      { status: 400 }
+    );
   }
+  const id = parsedQuery.data.id;
 
   const admin = createAdminClient();
   const { error } = await admin
     .from('business_expenses')
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
-    return NextResponse.json({ error: error.message || 'Delete failed' }, { status: 500 });
+    console.error('[API /admin/finance DELETE] Error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

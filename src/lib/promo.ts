@@ -121,6 +121,18 @@ export function verifyStaffSession(token: string | undefined, expectedRestaurant
   return crypto.timingSafeEqual(a, b);
 }
 
+const SCRYPT_PREFIX = 'scrypt$';
+
+/**
+ * Hashes a staff PIN with a random 16-byte salt using Node's built-in crypto.scryptSync.
+ */
+export function hashPinScrypt(rawPin: string): string {
+  const clean = rawPin.trim();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(clean, salt, 64).toString('hex');
+  return `${SCRYPT_PREFIX}${salt}$${derived}`;
+}
+
 /**
  * Constant-time string comparison for 4-digit staff PIN verification.
  */
@@ -129,4 +141,31 @@ export function verifyPinConstantTime(inputPin: string, storedPin: string): bool
   const b = Buffer.from(storedPin.trim());
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Verifies an input PIN against a salted scrypt hash (with timingSafeEqual)
+ * or falls back to constant-time comparison for legacy 4-digit venue PINs.
+ */
+export function verifyPinHash(inputPin: string, storedValue: string): boolean {
+  const cleanInput = inputPin.trim();
+  const cleanStored = storedValue.trim();
+  if (!cleanInput || !cleanStored) return false;
+
+  if (cleanStored.startsWith(SCRYPT_PREFIX)) {
+    const parts = cleanStored.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, storedHex] = parts;
+    if (!salt || !storedHex) return false;
+    try {
+      const derived = crypto.scryptSync(cleanInput, salt, 64);
+      const expected = Buffer.from(storedHex, 'hex');
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  return verifyPinConstantTime(cleanInput, cleanStored);
 }

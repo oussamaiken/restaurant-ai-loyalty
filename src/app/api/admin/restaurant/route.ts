@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import type { Restaurant } from '@/types/database';
 
 const restaurantUpsertSchema = z.object({
@@ -55,7 +56,7 @@ const restaurantUpsertSchema = z.object({
   default_language: z.enum(['en', 'hu']).optional(),
   branch_label: z.string().trim().max(80).optional(),
   group_name: z.string().trim().max(80).optional(),
-});
+}).strict();
 
 export async function GET() {
   const ctx = await getAuthenticatedOwnerContext();
@@ -133,17 +134,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'No restaurant configured yet' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant, userId: guard.userId };
 
   try {
     const body = await request.json();
-    const parsed = restaurantUpsertSchema.partial().safeParse(body);
+    const parsed = restaurantUpsertSchema.partial().strict().safeParse(body);
     if (!parsed.success || Object.keys(parsed.data).length === 0) {
       return NextResponse.json(
         { error: parsed.success ? 'No settings provided' : parsed.error.issues[0]?.message || 'Invalid restaurant settings' },

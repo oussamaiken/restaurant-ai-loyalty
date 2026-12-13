@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ACTIVE_BRANCH_COOKIE, getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Database, InventoryUnit, Restaurant } from '@/types/database';
 
@@ -98,7 +99,7 @@ const createBranchSchema = z.object({
   business_category: z.string().trim().max(40).optional(),
   cloneMenuAndFloor: z.boolean().optional().default(false),
   cloneFromBranchId: z.string().uuid().optional(),
-});
+}).strict();
 
 const patchBranchSchema = z.object({
   activeBranchId: z.string().uuid().optional(),
@@ -107,7 +108,7 @@ const patchBranchSchema = z.object({
   branch_label: z.string().trim().min(1).max(80).optional(),
   group_name: z.string().trim().max(80).optional(),
   is_primary: z.boolean().optional(),
-});
+}).strict();
 
 export async function GET() {
   const ctx = await getAuthenticatedOwnerContext();
@@ -454,8 +455,9 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
+    console.error('[API /admin/branches POST] Insert error:', insertError);
     return NextResponse.json(
-      { error: insertError.message || 'Could not create new branch.' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -573,10 +575,8 @@ export async function PATCH(request: NextRequest) {
   // 1. Optional metadata update for an owned branch
   const targetUpdateId = branchId ?? (branch_label !== undefined || group_name !== undefined || name !== undefined || is_primary !== undefined ? activeBranchId ?? ctx.restaurant?.id : undefined);
   if (targetUpdateId) {
-    const ownedTarget = ctx.restaurants.find((r) => r.id === targetUpdateId);
-    if (!ownedTarget) {
-      return NextResponse.json({ error: 'Branch not found for this owner account.' }, { status: 404 });
-    }
+    const guard = await authorizeRole(request, targetUpdateId, ['owner']);
+    if ('error' in guard) return guard.error;
 
     const updates: Database['public']['Tables']['restaurants']['Update'] = {};
     if (name !== undefined) updates.name = name;
@@ -601,7 +601,8 @@ export async function PATCH(request: NextRequest) {
         .single<Restaurant>();
 
       if (error) {
-        return NextResponse.json({ error: error.message || 'Could not update branch.' }, { status: 500 });
+        console.error('[API /admin/branches PATCH] Update error:', error);
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
       }
       updatedBranch = data;
     }

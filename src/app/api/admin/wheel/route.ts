@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { ensureDefaultWheelPrizes } from '@/lib/wheel';
 import type { WheelPrize } from '@/types/database';
 
@@ -14,15 +14,15 @@ const createPrizeSchema = z.object({
   probability_weight: z.coerce.number().int().min(1, 'Weight must be at least 1').max(10000),
   is_active: z.boolean().optional().default(true),
   sort_order: z.coerce.number().int().min(0).max(1000).optional(),
-});
+}).strict();
 
 const patchPrizeSchema = z.union([
   z.object({
     gamification_enabled: z.boolean(),
-  }),
+  }).strict(),
   z.object({
     order: z.array(z.string().uuid()).min(1).max(50),
-  }),
+  }).strict(),
   z.object({
     id: z.string().uuid(),
     label: z.string().trim().min(1).max(80).optional(),
@@ -33,31 +33,32 @@ const patchPrizeSchema = z.union([
     probability_weight: z.coerce.number().int().min(1).max(10000).optional(),
     is_active: z.boolean().optional(),
     sort_order: z.coerce.number().int().min(0).max(1000).optional(),
-  }),
+  }).strict(),
 ]);
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ gamification_enabled: true, prizes: [] });
-  }
+const deletePrizeQuerySchema = z
+  .object({
+    id: z.string().trim().uuid('Valid prize UUID id is required'),
+  })
+  .strict();
+
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const prizes = await ensureDefaultWheelPrizes(admin, ctx.restaurant.id);
+  const prizes = await ensureDefaultWheelPrizes(admin, guard.restaurantId);
 
   return NextResponse.json({
-    gamification_enabled: ctx.restaurant.gamification_enabled,
+    gamification_enabled: guard.restaurant.gamification_enabled,
     prizes,
   });
 }
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Create your restaurant profile first' }, { status: 400 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = guard;
 
   try {
     const body = await request.json();
@@ -104,11 +105,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = guard;
 
   try {
     const body = await request.json();
@@ -177,23 +176,26 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const id = request.nextUrl.searchParams.get('id')?.trim();
-  if (!id) {
-    return NextResponse.json({ error: 'Missing prize id' }, { status: 400 });
+  const parsedQuery = deletePrizeQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Invalid prize id' },
+      { status: 400 }
+    );
   }
+  const id = parsedQuery.data.id;
 
   const admin = createAdminClient();
   const { error } = await admin
     .from('wheel_prizes')
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to delete prize' }, { status: 500 });

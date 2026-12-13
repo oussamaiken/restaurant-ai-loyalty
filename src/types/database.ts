@@ -88,6 +88,8 @@ export type StaffMember = {
   full_name: string;
   role: string;
   phone: string;
+  pin_code?: string;
+  has_pin?: boolean;
   pay_type: StaffPayType;
   payout_frequency?: StaffPayoutFrequency;
   default_payment_method?: StaffPaymentMethod;
@@ -1101,6 +1103,7 @@ export type Database = {
           full_name: string;
           role?: string;
           phone?: string;
+          pin_code?: string;
           pay_type?: StaffPayType;
           payout_frequency?: StaffPayoutFrequency;
           default_payment_method?: StaffPaymentMethod;
@@ -1118,6 +1121,7 @@ export type Database = {
           full_name: string;
           role: string;
           phone: string;
+          pin_code: string;
           pay_type: StaffPayType;
           payout_frequency: StaffPayoutFrequency;
           default_payment_method: StaffPaymentMethod;

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
+import { parseSafeCodeParam, parseSlugParam } from '@/lib/sqlSafe';
 import {
   sendPostRedemptionReferralNotifications,
   sendReferrerThankYouNotifications,
@@ -17,17 +18,17 @@ const redeemSchema = z.object({
     .min(4, 'Enter a valid reward code')
     .max(24)
     .transform((v) => v.toUpperCase()),
-});
+}).strict();
 
 /**
  * Preview/validate a reward code before clicking "Redeem Reward".
  */
 export async function GET(request: NextRequest) {
-  const restaurantSlug = request.nextUrl.searchParams.get('restaurantSlug')?.trim();
-  const code = request.nextUrl.searchParams.get('code')?.trim().toUpperCase();
+  const restaurantSlug = parseSlugParam(request.nextUrl.searchParams.get('restaurantSlug'));
+  const code = parseSafeCodeParam(request.nextUrl.searchParams.get('code'), 3, 24)?.toUpperCase();
 
   if (!restaurantSlug || !code) {
-    return NextResponse.json({ error: 'Missing restaurantSlug or code' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid or missing restaurantSlug or code' }, { status: 400 });
   }
 
   const supabase = createAdminClient();

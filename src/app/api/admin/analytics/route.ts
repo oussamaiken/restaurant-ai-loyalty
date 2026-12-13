@@ -1,16 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { getRestaurantAnalytics } from '@/lib/analytics';
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'No restaurant found' }, { status: 404 });
-  }
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const data = await getRestaurantAnalytics(admin, ctx.restaurant.id);
+  const data = await getRestaurantAnalytics(admin, guard.restaurantId);
   return NextResponse.json(data);
 }

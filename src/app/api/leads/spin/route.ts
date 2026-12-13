@@ -12,6 +12,8 @@ import {
 } from '@/lib/promo';
 import { ensureDefaultWheelPrizes, pickWeightedRandomPrize } from '@/lib/wheel';
 import { sendWelcomeNotifications } from '@/lib/notifications';
+import { sanitizeText } from '@/lib/sanitize';
+import { optionalPhoneSchema } from '@/lib/validation';
 import type { Customer, Restaurant, Reward } from '@/types/database';
 
 const spinLeadSchema = z
@@ -19,7 +21,7 @@ const spinLeadSchema = z
     restaurantSlug: z.string().min(1).max(120),
     fullName: z.string().trim().min(2, 'Full name is required').max(120),
     countryCode: z.string().trim().max(8).optional().default('+1'),
-    phone: z.string().trim().max(30).optional().default(''),
+    phone: optionalPhoneSchema.optional().default(''),
     email: z.string().trim().email('Valid email address is required').max(180),
     birthMonth: z.coerce.number().int().min(1).max(12),
     birthDay: z.coerce.number().int().min(1).max(31),
@@ -30,6 +32,7 @@ const spinLeadSchema = z
     referralCode: z.string().trim().max(40).optional().nullable(),
     ref: z.string().trim().max(40).optional().nullable(),
   })
+  .strict()
   .refine((data) => isValidMonthDay(data.birthMonth, data.birthDay), {
     message: 'Invalid birth month/day combination',
     path: ['birthDay'],
@@ -53,7 +56,9 @@ export async function POST(request: NextRequest) {
     // 1. Resolve restaurant
     const { data: restaurant, error: restError } = await supabase
       .from('restaurants')
-      .select('*')
+      .select(
+        'id, name, slug, welcome_offer_text, gamification_enabled, logo_url, brand_primary_color, owner_email, sender_name, twilio_sender_number'
+      )
       .eq('slug', input.restaurantSlug.trim())
       .maybeSingle<Restaurant>();
 
@@ -159,10 +164,15 @@ export async function POST(request: NextRequest) {
     // 5. Create new customer
     const parsedBirthYear =
       typeof input.birthYear === 'number' && Number.isFinite(input.birthYear) ? input.birthYear : null;
+    const cleanFullName = sanitizeText(input.fullName, 120);
+    const cleanTableNumber = sanitizeText(input.tableNumber, 40) || null;
+    if (cleanFullName.length < 2) {
+      return NextResponse.json({ error: 'Please enter a valid full name.' }, { status: 400 });
+    }
 
     let createdCustomer: Customer | null = null;
     for (let attempt = 0; attempt < 5; attempt++) {
-      const referralCode = generateReferralCode(input.fullName);
+      const referralCode = generateReferralCode(cleanFullName);
       const accessToken = generateAccessToken();
       const walletPassSerial = generateWalletSerial();
 
@@ -170,7 +180,7 @@ export async function POST(request: NextRequest) {
         .from('customers')
         .insert({
           restaurant_id: restaurant.id,
-          full_name: input.fullName,
+          full_name: cleanFullName,
           phone: normalizedPhone,
           email: normalizedEmail,
           birth_month: input.birthMonth,
@@ -180,7 +190,7 @@ export async function POST(request: NextRequest) {
           referred_by_customer_id: referredByCustomerId,
           access_token: accessToken,
           wallet_pass_serial: walletPassSerial,
-          table_number: input.tableNumber || null,
+          table_number: cleanTableNumber,
           last_scan_at: new Date().toISOString(),
         })
         .select('*')

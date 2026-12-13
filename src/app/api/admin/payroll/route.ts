@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
+import { hashPinScrypt } from '@/lib/promo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type {
   Database,
@@ -14,6 +15,20 @@ import type {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function sanitizeStaffMember(m: StaffMember) {
+  const { pin_code, ...safeMember } = m;
+  return {
+    ...safeMember,
+    has_pin: Boolean(pin_code && pin_code.length > 0),
+    base_rate: Number(m.base_rate || 0),
+    payout_frequency: (m.payout_frequency ?? 'monthly') as StaffPayoutFrequency,
+    default_payment_method: m.default_payment_method ?? 'cash',
+    salary_calc_mode: (m.salary_calc_mode ?? 'fixed') as StaffSalaryCalcMode,
+    standard_daily_hours: Number(m.standard_daily_hours ?? 8),
+    monthly_working_days: Number(m.monthly_working_days ?? 26),
+  };
 }
 
 function getMonthBounds(rawMonth?: string | null): {
@@ -84,11 +99,8 @@ function isMissingScheduleTableError(err: { code?: string; message?: string } | 
 }
 
 export async function GET(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const { month, startDate, endDate } = getMonthBounds(
     request.nextUrl.searchParams.get('month')
@@ -106,7 +118,7 @@ export async function GET(request: NextRequest) {
       : endDate;
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
 
   const [membersRes, logsRes, paymentsRes, schedulesRes] = await Promise.all([
     admin
@@ -179,15 +191,7 @@ export async function GET(request: NextRequest) {
 
   const scheduleTablesAvailable = !isMissingScheduleTableError(schedulesRes.error);
 
-  const members = ((membersRes.data as StaffMember[] | null) ?? []).map((m) => ({
-    ...m,
-    base_rate: Number(m.base_rate || 0),
-    payout_frequency: (m.payout_frequency ?? 'monthly') as StaffPayoutFrequency,
-    default_payment_method: m.default_payment_method ?? 'cash',
-    salary_calc_mode: (m.salary_calc_mode ?? 'fixed') as StaffSalaryCalcMode,
-    standard_daily_hours: Number(m.standard_daily_hours ?? 8),
-    monthly_working_days: Number(m.monthly_working_days ?? 26),
-  }));
+  const members = ((membersRes.data as StaffMember[] | null) ?? []).map(sanitizeStaffMember);
 
   const workLogs = ((logsRes.data as StaffWorkLog[] | null) ?? []).map((l) => ({
     ...l,
@@ -416,6 +420,13 @@ const createMemberSchema = z.object({
   full_name: z.string().trim().min(1, 'Worker name is required').max(120),
   role: z.string().trim().min(1).max(60).default('Waiter'),
   phone: z.string().trim().max(40).nullable().optional().default(''),
+  pin_code: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'PIN must be 4 digits')
+    .or(z.literal(''))
+    .nullable()
+    .optional(),
   pay_type: z.enum(['hourly', 'daily', 'monthly']).default('monthly'),
   payout_frequency: payoutFrequencyEnum.default('monthly'),
   default_payment_method: paymentMethodEnum.default('cash'),
@@ -425,7 +436,7 @@ const createMemberSchema = z.object({
   base_rate: z.coerce.number().min(0).max(9999999),
   is_active: z.boolean().optional().default(true),
   notes: z.string().trim().max(500).nullable().optional().default(''),
-});
+}).strict();
 
 const createWorkLogSchema = z.object({
   entity: z.literal('work_log'),
@@ -438,7 +449,7 @@ const createWorkLogSchema = z.object({
   tips_or_bonus: z.coerce.number().min(0).max(9999999).default(0),
   extra_money: z.coerce.number().min(0).max(9999999).default(0),
   notes: z.string().trim().max(400).nullable().optional().default(''),
-});
+}).strict();
 
 const createPaymentSchema = z.object({
   entity: z.literal('payment'),
@@ -449,7 +460,7 @@ const createPaymentSchema = z.object({
   amount: z.coerce.number().min(0.01, 'Amount must be greater than zero').max(9999999),
   payment_method: paymentMethodEnum.default('cash'),
   notes: z.string().trim().max(400).nullable().optional().default(''),
-});
+}).strict();
 
 const upsertScheduleSchema = z.object({
   entity: z.literal('schedule'),
@@ -465,13 +476,13 @@ const upsertScheduleSchema = z.object({
   station: z.string().trim().max(80).nullable().optional().default(''),
   status: scheduleStatusEnum.default('scheduled'),
   notes: z.string().trim().max(400).nullable().optional().default(''),
-});
+}).strict();
 
 const copyWeekScheduleSchema = z.object({
   entity: z.literal('copy_week'),
   source_week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   target_week_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
+}).strict();
 
 const payrollPostSchema = z.discriminatedUnion('entity', [
   createMemberSchema,
@@ -482,11 +493,8 @@ const payrollPostSchema = z.discriminatedUnion('entity', [
 ]);
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   let body: unknown;
   try {
@@ -504,27 +512,32 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const input = parsed.data;
 
   if (input.entity === 'member') {
+    const insertPayload: Database['public']['Tables']['staff_members']['Insert'] = {
+      restaurant_id: restaurantId,
+      full_name: input.full_name,
+      role: input.role,
+      phone: input.phone ?? '',
+      pay_type: input.pay_type,
+      payout_frequency: input.payout_frequency,
+      default_payment_method: input.default_payment_method,
+      salary_calc_mode: input.salary_calc_mode,
+      standard_daily_hours: round2(input.standard_daily_hours),
+      monthly_working_days: input.monthly_working_days,
+      base_rate: round2(input.base_rate),
+      is_active: input.is_active,
+      notes: input.notes ?? '',
+    };
+    if (input.pin_code && input.pin_code.length === 4) {
+      insertPayload.pin_code = hashPinScrypt(input.pin_code);
+    }
+
     const { data, error } = await admin
       .from('staff_members')
-      .insert({
-        restaurant_id: restaurantId,
-        full_name: input.full_name,
-        role: input.role,
-        phone: input.phone ?? '',
-        pay_type: input.pay_type,
-        payout_frequency: input.payout_frequency,
-        default_payment_method: input.default_payment_method,
-        salary_calc_mode: input.salary_calc_mode,
-        standard_daily_hours: round2(input.standard_daily_hours),
-        monthly_working_days: input.monthly_working_days,
-        base_rate: round2(input.base_rate),
-        is_active: input.is_active,
-        notes: input.notes ?? '',
-      })
+      .insert(insertPayload)
       .select('*')
       .single<StaffMember>();
 
@@ -536,7 +549,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { member: { ...data, base_rate: Number(data.base_rate) } },
+      { member: sanitizeStaffMember(data) },
       { status: 201 }
     );
   }
@@ -592,7 +605,8 @@ export async function POST(request: NextRequest) {
       .upsert(rowsToUpsert, { onConflict: 'staff_id,shift_date' });
 
     if (upsertErr) {
-      return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+      console.error('[API /admin/payroll copy_week] Error:', upsertErr);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 
     return NextResponse.json({ copiedCount: rowsToUpsert.length }, { status: 201 });
@@ -730,6 +744,13 @@ const patchMemberSchema = z.object({
   full_name: z.string().trim().min(1).max(120).optional(),
   role: z.string().trim().min(1).max(60).optional(),
   phone: z.string().trim().max(40).nullable().optional(),
+  pin_code: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'PIN must be 4 digits')
+    .or(z.literal(''))
+    .nullable()
+    .optional(),
   pay_type: z.enum(['hourly', 'daily', 'monthly']).optional(),
   payout_frequency: payoutFrequencyEnum.optional(),
   default_payment_method: paymentMethodEnum.optional(),
@@ -739,7 +760,7 @@ const patchMemberSchema = z.object({
   base_rate: z.coerce.number().min(0).max(9999999).optional(),
   is_active: z.boolean().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
-});
+}).strict();
 
 const patchWorkLogSchema = z.object({
   entity: z.literal('work_log'),
@@ -752,7 +773,7 @@ const patchWorkLogSchema = z.object({
   tips_or_bonus: z.coerce.number().min(0).max(9999999).optional(),
   extra_money: z.coerce.number().min(0).max(9999999).optional(),
   notes: z.string().trim().max(400).nullable().optional(),
-});
+}).strict();
 
 const patchPaymentSchema = z.object({
   entity: z.literal('payment'),
@@ -763,7 +784,7 @@ const patchPaymentSchema = z.object({
   amount: z.coerce.number().min(0.01).max(9999999).optional(),
   payment_method: paymentMethodEnum.optional(),
   notes: z.string().trim().max(400).nullable().optional(),
-});
+}).strict();
 
 const patchScheduleSchema = z.object({
   entity: z.literal('schedule'),
@@ -778,7 +799,14 @@ const patchScheduleSchema = z.object({
   station: z.string().trim().max(80).nullable().optional(),
   status: scheduleStatusEnum.optional(),
   notes: z.string().trim().max(400).nullable().optional(),
-});
+}).strict();
+
+const deletePayrollQuerySchema = z
+  .object({
+    entity: z.enum(['member', 'work_log', 'payment', 'schedule']),
+    id: z.string().trim().uuid('Valid UUID id required'),
+  })
+  .strict();
 
 const payrollPatchSchema = z.discriminatedUnion('entity', [
   patchMemberSchema,
@@ -788,11 +816,8 @@ const payrollPatchSchema = z.discriminatedUnion('entity', [
 ]);
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   let body: unknown;
   try {
@@ -810,7 +835,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const input = parsed.data;
 
   if (input.entity === 'member') {
@@ -818,6 +843,9 @@ export async function PATCH(request: NextRequest) {
     if (input.full_name !== undefined) patch.full_name = input.full_name;
     if (input.role !== undefined) patch.role = input.role;
     if (input.phone !== undefined) patch.phone = input.phone ?? '';
+    if (input.pin_code !== undefined) {
+      patch.pin_code = input.pin_code ? hashPinScrypt(input.pin_code) : '';
+    }
     if (input.pay_type !== undefined) patch.pay_type = input.pay_type;
     if (input.payout_frequency !== undefined) patch.payout_frequency = input.payout_frequency;
     if (input.default_payment_method !== undefined) {
@@ -843,9 +871,10 @@ export async function PATCH(request: NextRequest) {
       .single<StaffMember>();
 
     if (error || !data) {
-      return NextResponse.json({ error: error?.message || 'Update failed' }, { status: 500 });
+      console.error('[API /admin/payroll PATCH member] Error:', error);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
-    return NextResponse.json({ member: { ...data, base_rate: Number(data.base_rate) } });
+    return NextResponse.json({ member: sanitizeStaffMember(data) });
   }
 
   if (input.entity === 'work_log') {
@@ -870,7 +899,8 @@ export async function PATCH(request: NextRequest) {
       .single<StaffWorkLog>();
 
     if (error || !data) {
-      return NextResponse.json({ error: error?.message || 'Update failed' }, { status: 500 });
+      console.error('[API /admin/payroll PATCH work_log] Error:', error);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
     return NextResponse.json({ workLog: data });
   }
@@ -899,7 +929,8 @@ export async function PATCH(request: NextRequest) {
       .single<StaffSchedule>();
 
     if (error || !data) {
-      return NextResponse.json({ error: error?.message || 'Update failed' }, { status: 500 });
+      console.error('[API /admin/payroll PATCH schedule] Error:', error);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
     return NextResponse.json({ schedule: data });
   }
@@ -921,24 +952,26 @@ export async function PATCH(request: NextRequest) {
     .single<StaffPayment>();
 
   if (error || !data) {
-    return NextResponse.json({ error: error?.message || 'Update failed' }, { status: 500 });
+    console.error('[API /admin/payroll PATCH payment] Error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
   return NextResponse.json({ payment: data });
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const entity = request.nextUrl.searchParams.get('entity');
-  const id = request.nextUrl.searchParams.get('id');
-
-  if (!id || !['member', 'work_log', 'payment', 'schedule'].includes(entity || '')) {
-    return NextResponse.json({ error: 'Valid entity and id required' }, { status: 400 });
+  const parsedQuery = deletePayrollQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Valid entity and UUID id required' },
+      { status: 400 }
+    );
   }
+  const { entity, id } = parsedQuery.data;
 
   const admin = createAdminClient();
   const tableName =
@@ -954,10 +987,11 @@ export async function DELETE(request: NextRequest) {
     .from(tableName)
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
-    return NextResponse.json({ error: error.message || 'Delete failed' }, { status: 500 });
+    console.error('[API /admin/payroll DELETE] Error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

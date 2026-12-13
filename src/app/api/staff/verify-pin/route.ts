@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import {
   getStaffCookieName,
   signStaffSession,
-  verifyPinConstantTime,
+  verifyPinHash,
   verifyStaffSession,
 } from '@/lib/promo';
 import {
@@ -15,12 +15,18 @@ import {
   rateLimitExceededResponse,
   recordFailedAttempt,
 } from '@/lib/rateLimit';
-import type { Restaurant } from '@/types/database';
+import type { Restaurant, StaffMember } from '@/types/database';
 
 const pinSchema = z.object({
   restaurantSlug: z.string().min(1).max(120),
   pin: z.string().regex(/^\d{4}$/, 'PIN must be exactly 4 digits'),
-});
+}).strict();
+
+const deletePinSessionQuerySchema = z
+  .object({
+    restaurantSlug: z.string().trim().min(1).max(120).optional(),
+  })
+  .strict();
 
 export async function GET(request: NextRequest) {
   const restaurantSlug = request.nextUrl.searchParams.get('restaurantSlug')?.trim();
@@ -92,7 +98,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
     }
 
-    if (!verifyPinConstantTime(pin, restaurant.staff_pin)) {
+    let pinMatched = verifyPinHash(pin, restaurant.staff_pin);
+
+    if (!pinMatched) {
+      const { data: staffRows } = await supabase
+        .from('staff_members')
+        .select('id, pin_code')
+        .eq('restaurant_id', restaurant.id)
+        .eq('is_active', true)
+        .neq('pin_code', '')
+        .returns<Pick<StaffMember, 'id' | 'pin_code'>[]>();
+
+      if (staffRows && staffRows.length > 0) {
+        pinMatched = staffRows.some((s) => Boolean(s.pin_code) && verifyPinHash(pin, s.pin_code!));
+      }
+    }
+
+    if (!pinMatched) {
       const nextState = recordFailedAttempt(limitKeys);
       if (nextState.locked) {
         return rateLimitExceededResponse(nextState.retryAfterSeconds);
@@ -128,7 +150,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const restaurantSlug = request.nextUrl.searchParams.get('restaurantSlug')?.trim() || '';
+  const parsedQuery = deletePinSessionQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json({ error: 'Invalid query parameter' }, { status: 400 });
+  }
+  const restaurantSlug = parsedQuery.data.restaurantSlug || '';
   const response = NextResponse.json({ ok: true });
   if (restaurantSlug) {
     response.cookies.delete(getStaffCookieName(restaurantSlug));

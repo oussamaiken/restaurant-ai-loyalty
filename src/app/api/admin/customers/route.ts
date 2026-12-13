@@ -1,36 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 
-const idSchema = z.string().uuid('Invalid customer id');
+const deleteCustomerQuerySchema = z
+  .object({
+    id: z.string().trim().uuid('Invalid customer id'),
+  })
+  .strict();
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const rawId = request.nextUrl.searchParams.get('id')?.trim() || '';
-  const parsed = idSchema.safeParse(rawId);
+  const parsed = deleteCustomerQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid customer id' }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Invalid customer id' },
+      { status: 400 }
+    );
   }
 
   const admin = createAdminClient();
   const { error } = await admin
     .from('customers')
     .delete()
-    .eq('id', parsed.data)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('id', parsed.data.id)
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
     console.error('[API /admin/customers DELETE] Supabase error:', error);
     return NextResponse.json({ error: 'Failed to delete customer' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, id: parsed.data });
+  return NextResponse.json({ ok: true, id: parsed.data.id });
 }

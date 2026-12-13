@@ -4,6 +4,7 @@ import { fetchRestaurantSlotAlerts } from '@/lib/booking-engine';
 import { sendSlotOpenedAlertEmail } from '@/lib/emailService';
 import { env } from '@/lib/env';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
+import { parseSlugParam } from '@/lib/sqlSafe';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Restaurant, SlotAlert } from '@/types/database';
 
@@ -11,7 +12,7 @@ const staffSlotAlertSchema = z.object({
   restaurantSlug: z.string().trim().min(1).max(120),
   id: z.string().uuid(),
   action: z.enum(['notify_ready', 'cancel']).default('notify_ready'),
-});
+}).strict();
 
 async function authorizeStaff(request: NextRequest, restaurantSlug: string) {
   const supabase = createAdminClient();
@@ -39,9 +40,9 @@ async function authorizeStaff(request: NextRequest, restaurantSlug: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const restaurantSlug = request.nextUrl.searchParams.get('restaurantSlug')?.trim() || '';
+  const restaurantSlug = parseSlugParam(request.nextUrl.searchParams.get('restaurantSlug'));
   if (!restaurantSlug) {
-    return NextResponse.json({ error: 'Missing restaurantSlug' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid or missing restaurantSlug' }, { status: 400 });
   }
 
   const auth = await authorizeStaff(request, restaurantSlug);

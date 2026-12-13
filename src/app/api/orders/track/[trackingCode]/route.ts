@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { parseSafeCodeParam } from '@/lib/sqlSafe';
 import type { PublicRestaurant, TableOrder, TableOrderItem } from '@/types/database';
 
 export const dynamic = 'force-dynamic';
@@ -9,9 +10,9 @@ export async function GET(
   context: { params: Promise<{ trackingCode: string }> }
 ) {
   const { trackingCode } = await context.params;
-  const cleanCode = trackingCode?.trim().toUpperCase();
+  const cleanCode = parseSafeCodeParam(trackingCode, 2, 32)?.toUpperCase();
   if (!cleanCode) {
-    return NextResponse.json({ error: 'Missing tracking code' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid or missing tracking code' }, { status: 400 });
   }
 
   const admin = createAdminClient();

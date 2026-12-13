@@ -20,7 +20,7 @@ const checkoutSchema = z.object({
   mode: z.enum(['signup', 'signin']).optional().default('signup'),
   billingInterval: z.enum(['monthly', 'quarterly', 'annual']).optional().default('monthly'),
   businessCategory: z.string().trim().max(40).optional().default('restaurant'),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   const stripe = getStripeClient();
@@ -123,7 +123,8 @@ export async function POST(request: NextRequest) {
           clearRateLimit(limitKeys);
           user = fallbackSignIn.user;
         } else {
-          return NextResponse.json({ error: createErr.message }, { status: 400 });
+          console.error('[API /billing/checkout createUser] Error:', createErr);
+          return NextResponse.json({ error: 'Could not create owner account' }, { status: 400 });
         }
       } else if (createdData.user) {
         const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
@@ -131,8 +132,9 @@ export async function POST(request: NextRequest) {
           password,
         });
         if (signInErr || !signInData.user) {
+          console.error('[API /billing/checkout signIn] Error:', signInErr);
           return NextResponse.json(
-            { error: signInErr?.message || 'Could not initialize owner session' },
+            { error: 'Could not initialize owner session' },
             { status: 500 }
           );
         }

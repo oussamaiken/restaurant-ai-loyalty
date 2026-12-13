@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { fetchRestaurantVenueTables } from '@/lib/bookings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Database, VenueTable } from '@/types/database';
@@ -19,11 +19,11 @@ const floorTableItemSchema = z.object({
   active_guest_name: z.string().trim().max(120).nullable().optional().default(null),
   booking_id: z.string().uuid().nullable().optional().default(null),
   reserved_time: z.string().trim().max(24).nullable().optional().default(null),
-});
+}).strict();
 
 const putFloorPlanSchema = z.object({
   tables: z.array(floorTableItemSchema).max(120),
-});
+}).strict();
 
 const patchTableStatusSchema = z.object({
   id: z.string().uuid(),
@@ -33,26 +33,21 @@ const patchTableStatusSchema = z.object({
   active_guest_name: z.string().trim().max(120).nullable().optional(),
   booking_id: z.string().uuid().nullable().optional(),
   reserved_time: z.string().trim().max(24).nullable().optional(),
-});
+}).strict();
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ tables: [], floorTableAvailable: true });
-  }
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const result = await fetchRestaurantVenueTables(admin, ctx.restaurant.id);
+  const result = await fetchRestaurantVenueTables(admin, guard.restaurantId);
   return NextResponse.json(result);
 }
 
 export async function PUT(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {
@@ -80,13 +75,14 @@ export async function PUT(request: NextRequest) {
     .eq('restaurant_id', restaurantId);
 
   if (fetchErr) {
+    console.error('[API /admin/floor-plan PUT] Fetch error:', fetchErr);
     const missing =
       fetchErr.code === '42P01' || fetchErr.code === 'PGRST205' || fetchErr.message?.includes('venue_tables');
     return NextResponse.json(
       {
         error: missing
           ? 'venue_tables table has not been migrated in Supabase yet (run add_venue_tables.sql).'
-          : fetchErr.message || 'Failed to save floor layout',
+          : 'Internal server error',
         tableMissing: missing,
       },
       { status: missing ? 503 : 500 }
@@ -126,8 +122,9 @@ export async function PUT(request: NextRequest) {
 
     const { error: upsertErr } = await admin.from('venue_tables').upsert(upsertRows);
     if (upsertErr) {
+      console.error('[API /admin/floor-plan PUT] Upsert error:', upsertErr);
       return NextResponse.json(
-        { error: upsertErr.message || 'Failed to save tables' },
+        { error: 'Internal server error' },
         { status: 500 }
       );
     }
@@ -138,11 +135,9 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {

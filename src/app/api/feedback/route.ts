@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { sanitizeText } from '@/lib/sanitize';
 import { sendNegativeFeedbackAlertToOwner } from '@/lib/notifications';
 import type { Customer, Feedback, Restaurant } from '@/types/database';
 
@@ -14,14 +15,15 @@ const createFeedbackSchema = z
     comment: z.string().trim().max(2000).optional().default(''),
     autoRedirect: z.boolean().optional().default(false),
   })
+  .strict()
   .refine((data) => Boolean(data.customerToken || data.restaurantSlug), {
     message: 'Missing customerToken or restaurantSlug',
   });
 
 const googleClickSchema = z.object({
-  customerToken: z.string().min(10),
+  customerToken: z.string().min(10).max(128),
   feedbackId: z.string().uuid(),
-});
+}).strict();
 
 /**
  * Submit a 1-5 star rating.
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
     if (customerToken) {
       const { data: foundCustomer } = await supabase
         .from('customers')
-        .select('*')
+        .select('id, restaurant_id, full_name, email, loyalty_points, visit_count')
         .eq('access_token', customerToken)
         .maybeSingle<Customer>();
 
@@ -64,7 +66,9 @@ export async function POST(request: NextRequest) {
       if (customer) {
         const { data: foundRestaurant } = await supabase
           .from('restaurants')
-          .select('*')
+          .select(
+            'id, name, slug, owner_email, sender_name, google_review_url, feedback_threshold, brand_primary_color, logo_url, currency'
+          )
           .eq('id', customer.restaurant_id)
           .maybeSingle<Restaurant>();
         restaurant = foundRestaurant ?? null;
@@ -74,7 +78,9 @@ export async function POST(request: NextRequest) {
     if (!restaurant && restaurantSlug) {
       const { data: foundRestaurant } = await supabase
         .from('restaurants')
-        .select('*')
+        .select(
+          'id, name, slug, owner_email, sender_name, google_review_url, feedback_threshold, brand_primary_color, logo_url, currency'
+        )
         .eq('slug', restaurantSlug.trim())
         .maybeSingle<Restaurant>();
       restaurant = foundRestaurant ?? null;
@@ -84,6 +90,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Restaurant or pass not found' }, { status: 404 });
     }
 
+    const cleanGuestName = sanitizeText(guestName, 120);
+    const cleanGuestEmail = sanitizeText(guestEmail, 180);
+    const cleanComment = sanitizeText(comment, 2000);
     const isPositive = rating >= 4;
     const shouldAwardBonus = Boolean(
       isPositive && autoRedirect && customer && restaurant.google_review_url
@@ -94,10 +103,10 @@ export async function POST(request: NextRequest) {
       .insert({
         restaurant_id: restaurant.id,
         customer_id: customer?.id ?? null,
-        guest_name: customer ? customer.full_name : guestName,
-        guest_email: customer ? customer.email : guestEmail,
+        guest_name: customer ? sanitizeText(customer.full_name, 120) : cleanGuestName,
+        guest_email: customer ? customer.email : cleanGuestEmail,
         rating,
-        comment: isPositive ? '' : comment,
+        comment: isPositive ? '' : cleanComment,
         redirected_to_google: isPositive,
         google_bonus_awarded: shouldAwardBonus,
       })
@@ -132,10 +141,10 @@ export async function POST(request: NextRequest) {
       const ownerAlert = await sendNegativeFeedbackAlertToOwner({
         restaurant,
         customer,
-        guestName,
-        guestEmail,
+        guestName: cleanGuestName,
+        guestEmail: cleanGuestEmail,
         rating,
-        comment,
+        comment: cleanComment,
       });
       return NextResponse.json(
         {

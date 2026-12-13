@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { syncMenuAvailabilityForIngredients } from '@/lib/inventory';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Database, InventoryItem, MenuItem, MenuItemRecipe } from '@/types/database';
@@ -23,15 +23,12 @@ function isMissingInventoryError(err: { code?: string; message?: string } | null
   );
 }
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
 
   const [invRes, recRes, menuRes] = await Promise.all([
     admin
@@ -62,14 +59,9 @@ export async function GET() {
   }
 
   if (invRes.error || recRes.error || menuRes.error) {
+    console.error('[API /admin/inventory GET] Error:', invRes.error || recRes.error || menuRes.error);
     return NextResponse.json(
-      {
-        error:
-          invRes.error?.message ||
-          recRes.error?.message ||
-          menuRes.error?.message ||
-          'Failed loading inventory data',
-      },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -158,7 +150,7 @@ const createIngredientSchema = z.object({
   min_stock_alert: z.coerce.number().min(0).max(999999).default(5),
   unit_cost: z.coerce.number().min(0).max(999999).default(0),
   supplier_name: z.string().trim().max(120).nullable().optional().default(''),
-});
+}).strict();
 
 const saveRecipeSchema = z.object({
   entity: z.literal('recipe'),
@@ -168,17 +160,17 @@ const saveRecipeSchema = z.object({
       z.object({
         inventory_item_id: z.string().uuid(),
         quantity_required: z.coerce.number().positive('Quantity must be > 0').max(99999),
-      })
+      }).strict()
     )
     .max(50),
-});
+}).strict();
 
 const quickRestockSchema = z.object({
   entity: z.literal('restock'),
   inventory_item_id: z.string().uuid(),
   add_quantity: z.coerce.number().positive('Restock quantity must be > 0').max(999999),
   unit_cost: z.coerce.number().min(0).max(999999).optional(),
-});
+}).strict();
 
 const inventoryPostSchema = z.discriminatedUnion('entity', [
   createIngredientSchema,
@@ -187,11 +179,8 @@ const inventoryPostSchema = z.discriminatedUnion('entity', [
 ]);
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   let body: unknown;
   try {
@@ -209,7 +198,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const input = parsed.data;
   const nowIso = new Date().toISOString();
 
@@ -230,8 +219,9 @@ export async function POST(request: NextRequest) {
       .single<InventoryItem>();
 
     if (error || !data) {
+      console.error('[API /admin/inventory POST ingredient] Error:', error);
       return NextResponse.json(
-        { error: error?.message || 'Could not create ingredient' },
+        { error: isMissingInventoryError(error) ? 'Inventory setup required' : 'Internal server error' },
         { status: isMissingInventoryError(error) ? 503 : 500 }
       );
     }
@@ -269,7 +259,8 @@ export async function POST(request: NextRequest) {
       .single<InventoryItem>();
 
     if (error || !updated) {
-      return NextResponse.json({ error: error?.message || 'Restock failed' }, { status: 500 });
+      console.error('[API /admin/inventory POST restock] Error:', error);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 
     const syncResult = await syncMenuAvailabilityForIngredients(admin, restaurantId, [current.id]);
@@ -295,8 +286,9 @@ export async function POST(request: NextRequest) {
     .eq('menu_item_id', input.menu_item_id);
 
   if (delErr) {
+    console.error('[API /admin/inventory POST recipe delete] Error:', delErr);
     return NextResponse.json(
-      { error: delErr.message || 'Could not update recipe' },
+      { error: isMissingInventoryError(delErr) ? 'Inventory setup required' : 'Internal server error' },
       { status: isMissingInventoryError(delErr) ? 503 : 500 }
     );
   }
@@ -311,7 +303,8 @@ export async function POST(request: NextRequest) {
 
     const { error: insErr } = await admin.from('menu_item_recipes').insert(rows);
     if (insErr) {
-      return NextResponse.json({ error: insErr.message }, { status: 500 });
+      console.error('[API /admin/inventory POST recipe insert] Error:', insErr);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 
     const syncResult = await syncMenuAvailabilityForIngredients(
@@ -334,14 +327,18 @@ const patchIngredientSchema = z.object({
   min_stock_alert: z.coerce.number().min(0).max(999999).optional(),
   unit_cost: z.coerce.number().min(0).max(999999).optional(),
   supplier_name: z.string().trim().max(120).nullable().optional(),
-});
+}).strict();
+
+const deleteInventoryQuerySchema = z
+  .object({
+    entity: z.enum(['ingredient', 'recipe']),
+    id: z.string().trim().uuid('Valid UUID id required'),
+  })
+  .strict();
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   let body: unknown;
   try {
@@ -359,7 +356,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const restaurantId = ctx.restaurant.id;
+  const restaurantId = guard.restaurantId;
   const input = parsed.data;
 
   const patch: Database['public']['Tables']['inventory_items']['Update'] = {
@@ -381,7 +378,8 @@ export async function PATCH(request: NextRequest) {
     .single<InventoryItem>();
 
   if (error || !data) {
-    return NextResponse.json({ error: error?.message || 'Update failed' }, { status: 500 });
+    console.error('[API /admin/inventory PATCH] Error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 
   const syncResult = await syncMenuAvailabilityForIngredients(admin, restaurantId, [data.id]);
@@ -389,17 +387,19 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const entity = request.nextUrl.searchParams.get('entity');
-  const id = request.nextUrl.searchParams.get('id');
-  if (!id || !['ingredient', 'recipe'].includes(entity || '')) {
-    return NextResponse.json({ error: 'Valid entity and id required' }, { status: 400 });
+  const parsedQuery = deleteInventoryQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Valid entity and UUID id required' },
+      { status: 400 }
+    );
   }
+  const { entity, id } = parsedQuery.data;
 
   const admin = createAdminClient();
   const tableName = entity === 'ingredient' ? 'inventory_items' : 'menu_item_recipes';
@@ -407,10 +407,11 @@ export async function DELETE(request: NextRequest) {
     .from(tableName)
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
-    return NextResponse.json({ error: error.message || 'Delete failed' }, { status: 500 });
+    console.error('[API /admin/inventory DELETE] Error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

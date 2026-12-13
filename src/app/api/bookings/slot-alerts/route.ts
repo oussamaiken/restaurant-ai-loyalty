@@ -12,7 +12,7 @@ const createSlotAlertSchema = z.object({
   guestName: z.string().trim().min(2, 'Please enter your name').max(120),
   guestEmail: z.string().trim().email('Please enter a valid email address'),
   guestPhone: z.string().trim().max(40).optional().default(''),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -51,13 +51,13 @@ export async function POST(request: NextRequest) {
   // Avoid duplicate active alert for same email/slot
   const { data: existing } = await admin
     .from('slot_alerts')
-    .select('*')
+    .select('id, booking_date, time_slot, party_size, status')
     .eq('restaurant_id', restaurant.id)
     .eq('booking_date', input.bookingDate)
     .eq('time_slot', input.timeSlot)
     .eq('guest_email', cleanEmail)
     .eq('status', 'waiting')
-    .maybeSingle<SlotAlert>();
+    .maybeSingle<Pick<SlotAlert, 'id' | 'booking_date' | 'time_slot' | 'party_size' | 'status'>>();
 
   if (existing) {
     return NextResponse.json({ alert: existing, alreadySubscribed: true }, { status: 200 });
@@ -75,16 +75,17 @@ export async function POST(request: NextRequest) {
       guest_phone: input.guestPhone,
       status: 'waiting',
     })
-    .select('*')
-    .single<SlotAlert>();
+    .select('id, booking_date, time_slot, party_size, status')
+    .single<Pick<SlotAlert, 'id' | 'booking_date' | 'time_slot' | 'party_size' | 'status'>>();
 
   if (error || !alert) {
+    console.error('[API /bookings/slot-alerts POST] Error:', error);
     return NextResponse.json(
       {
         error:
           error?.code === '42P01' || error?.code === 'PGRST205'
             ? 'Slot alerts table has not been migrated yet.'
-            : error?.message || 'Could not save slot alert',
+            : 'Internal server error',
       },
       { status: 500 }
     );

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { fetchRestaurantSlotAlerts } from '@/lib/booking-engine';
 import { sendSlotOpenedAlertEmail } from '@/lib/emailService';
 import { env } from '@/lib/env';
@@ -10,26 +10,21 @@ import type { SlotAlert } from '@/types/database';
 const notifyAlertSchema = z.object({
   id: z.string().uuid(),
   action: z.enum(['notify_ready', 'cancel']).default('notify_ready'),
-});
+}).strict();
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ alerts: [], alertsTableAvailable: true });
-  }
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const result = await fetchRestaurantSlotAlerts(admin, ctx.restaurant.id);
+  const result = await fetchRestaurantSlotAlerts(admin, guard.restaurantId);
   return NextResponse.json(result);
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {

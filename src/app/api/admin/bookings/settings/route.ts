@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { getRestaurantPacingConfig } from '@/lib/booking-engine';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Database, Restaurant } from '@/types/database';
@@ -16,22 +16,21 @@ const pacingSettingsSchema = z
     booking_deposit_amount: z.coerce.number().min(0).max(999999).optional(),
     booking_deposit_per_guest: z.boolean().optional(),
   })
+  .strict()
   .refine((d) => d.booking_max_party_size >= d.booking_min_party_size, {
     message: 'Maximum party size must be greater than or equal to minimum party size.',
   });
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  return NextResponse.json({ pacing: getRestaurantPacingConfig(ctx.restaurant) });
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  return NextResponse.json({ pacing: getRestaurantPacingConfig(guard.restaurant) });
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {
@@ -95,13 +94,14 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (error || !updated) {
+    console.error('[API /admin/bookings/settings PATCH] Error:', error);
     const missing =
       error?.code === '42703' || error?.message?.includes('booking_max_guests_per_slot');
     return NextResponse.json(
       {
         error: missing
           ? 'Please run add_booking_engine_features.sql in Supabase first.'
-          : error?.message || 'Failed to update pacing settings',
+          : 'Internal server error',
       },
       { status: missing ? 503 : 500 }
     );

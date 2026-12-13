@@ -11,7 +11,7 @@ const wheelPrizeInputSchema = z.object({
   label: z.string().trim().min(1).max(80),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#EA580C'),
   probability_weight: z.number().int().min(1).max(1000).default(25),
-});
+}).strict();
 
 const menuItemInputSchema = z.object({
   category: z.string().trim().min(1).max(60),
@@ -22,7 +22,7 @@ const menuItemInputSchema = z.object({
   allergens: z.array(z.string().trim().max(40)).optional().default([]),
   dietary_tags: z.array(z.string().trim().max(40)).optional().default([]),
   image_url: z.string().trim().max(1000).optional().default(''),
-});
+}).strict();
 
 const onboardingSchema = z.object({
   name: z.string().trim().min(2, 'Restaurant name is required').max(120),
@@ -52,7 +52,7 @@ const onboardingSchema = z.object({
   business_category: z.string().trim().max(40).optional().default('restaurant'),
   wheel_prizes: z.array(wheelPrizeInputSchema).max(12).optional().default([]),
   menu_items: z.array(menuItemInputSchema).max(50).optional().default([]),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedOwnerContext();
@@ -144,8 +144,9 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
+    console.error('[API /onboarding/complete POST] Error:', insertError);
     return NextResponse.json(
-      { error: insertError?.message || 'Failed to create restaurant' },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

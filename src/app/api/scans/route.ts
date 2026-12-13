@@ -6,7 +6,7 @@ const scanSchema = z.object({
   restaurantSlug: z.string().min(1).max(120),
   tableNumber: z.string().max(40).optional().nullable(),
   referralCode: z.string().max(40).optional().nullable(),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   try {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { getIndustryPreset, normalizeBusinessCategory } from '@/lib/industryPresets';
 import type { MenuItem, Restaurant, WheelPrize } from '@/types/database';
 
@@ -10,16 +10,12 @@ const applyPresetSchema = z.object({
   replaceWheel: z.boolean().optional().default(true),
   seedCatalogIfEmpty: z.boolean().optional().default(true),
   replaceCatalog: z.boolean().optional().default(false),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = guard;
 
   let body: unknown;
   try {

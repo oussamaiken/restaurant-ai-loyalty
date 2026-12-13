@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateMenuAssistantReply } from '@/lib/gemini';
+import { sanitizeText } from '@/lib/sanitize';
 import type { MenuItem } from '@/types/database';
 
 const chatRequestSchema = z.object({
@@ -14,12 +15,12 @@ const chatRequestSchema = z.object({
       z.object({
         role: z.enum(['user', 'assistant']),
         message: z.string().min(1).max(2000),
-      })
+      }).strict()
     )
     .max(20)
     .optional()
     .default([]),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   try {
@@ -34,14 +35,28 @@ export async function POST(request: NextRequest) {
     }
 
     const { restaurantSlug, message, customerToken, sessionId, history } = parsed.data;
+    const cleanMessage = sanitizeText(message, 1000);
+    if (!cleanMessage) {
+      return NextResponse.json({ error: 'Please enter a valid message' }, { status: 400 });
+    }
+    const cleanHistory = history.map((h) => ({
+      role: h.role,
+      message: sanitizeText(h.message, 2000),
+    }));
     const supabase = createAdminClient();
 
-    // 1. Resolve restaurant (safe select('*') in case business_category migration hasn't run yet)
+    // 1. Resolve restaurant with explicit safe columns (never exposing staff_pin or owner contact)
     const { data: restaurant } = await supabase
       .from('restaurants')
-      .select('*')
+      .select('id, name, slug, currency, business_category')
       .eq('slug', restaurantSlug.trim())
-      .maybeSingle();
+      .maybeSingle<{
+        id: string;
+        name: string;
+        slug: string;
+        currency: string;
+        business_category?: string | null;
+      }>();
 
     if (!restaurant) {
       return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
@@ -64,7 +79,9 @@ export async function POST(request: NextRequest) {
     // 3. Load structured, available menu items from PostgreSQL
     const { data: menuItems, error: menuError } = await supabase
       .from('menu_items')
-      .select('*')
+      .select(
+        'id, restaurant_id, category, name, description, price, ingredients, allergens, dietary_tags, is_available, image_url'
+      )
       .eq('restaurant_id', restaurant.id)
       .eq('is_available', true)
       .order('category', { ascending: true })
@@ -82,8 +99,8 @@ export async function POST(request: NextRequest) {
       currency: restaurant.currency || 'USD',
       businessCategory:
         (restaurant as { business_category?: string | null }).business_category ?? 'restaurant',
-      history,
-      userMessage: message,
+      history: cleanHistory,
+      userMessage: cleanMessage,
     });
 
     // 5. Persist conversation turn to chat_logs
@@ -94,7 +111,7 @@ export async function POST(request: NextRequest) {
         customer_id: customerId,
         session_id: normalizedSessionId,
         role: 'user',
-        message,
+        message: cleanMessage,
       },
       {
         restaurant_id: restaurant.id,

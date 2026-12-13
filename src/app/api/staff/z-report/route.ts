@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
+import { sanitizeText } from '@/lib/sanitize';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { BusinessExpense, DailyZReport, Restaurant, TableOrder } from '@/types/database';
 
@@ -29,25 +30,18 @@ async function authorizeStaffOrOwner(request: NextRequest, restaurantSlug?: stri
       return { admin, restaurant };
     }
 
-    const ownerCtx = await getAuthenticatedOwnerContext();
-    if (ownerCtx?.restaurant && ownerCtx.restaurant.id === restaurant.id) {
-      return { admin, restaurant };
+    const guard = await authorizeRole(request, restaurant.id, ['owner', 'manager']);
+    if (!('error' in guard)) {
+      return { admin, restaurant: guard.restaurant };
     }
 
-    return {
-      error: NextResponse.json(
-        { error: 'Staff PIN or Owner session required.' },
-        { status: 401 }
-      ),
-    };
+    return guard;
   }
 
-  const ownerCtx = await getAuthenticatedOwnerContext();
-  if (!ownerCtx?.restaurant) {
-    return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard;
 
-  return { admin, restaurant: ownerCtx.restaurant };
+  return { admin, restaurant: guard.restaurant };
 }
 
 function isMissingZReportTableError(err: { code?: string; message?: string } | null): boolean {
@@ -172,7 +166,7 @@ const createZReportSchema = z.object({
   opening_float: z.coerce.number().min(0).max(9999999).default(0),
   counted_cash: z.coerce.number().min(0).max(9999999),
   notes: z.string().trim().max(500).nullable().optional().default(''),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -206,7 +200,7 @@ export async function POST(request: NextRequest) {
     .insert({
       restaurant_id: auth.restaurant.id,
       report_date: reportDate,
-      closed_by: input.closed_by,
+      closed_by: sanitizeText(input.closed_by, 120) || 'Cashier',
       opening_float: openingFloat,
       expected_cash_sales: live.expectedCashSales,
       counted_cash: countedCash,
@@ -215,17 +209,18 @@ export async function POST(request: NextRequest) {
       split_sales_total: live.splitSalesTotal,
       total_orders_count: live.totalOrdersCount,
       total_gross_sales: live.totalGrossSales,
-      notes: input.notes ?? '',
+      notes: sanitizeText(input.notes, 500),
     })
     .select('*')
     .single<DailyZReport>();
 
   if (error || !data) {
+    console.error('[API /staff/z-report POST] Error:', error);
     return NextResponse.json(
       {
         error: isMissingZReportTableError(error)
           ? 'Z-Report table is not migrated yet (run add_inventory_finance_zreport.sql).'
-          : error?.message || 'Could not save Z-Report',
+          : 'Internal server error',
       },
       { status: isMissingZReportTableError(error) ? 503 : 500 }
     );

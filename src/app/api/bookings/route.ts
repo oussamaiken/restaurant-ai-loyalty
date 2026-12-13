@@ -10,6 +10,8 @@ import {
 import { generateBookingRefCode, getTodayIsoDate } from '@/lib/bookings';
 import { sendBookingConfirmationEmail } from '@/lib/emailService';
 import { env } from '@/lib/env';
+import { sanitizeText } from '@/lib/sanitize';
+import { optionalPhoneSchema } from '@/lib/validation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Booking, Restaurant } from '@/types/database';
 
@@ -17,7 +19,7 @@ const publicCreateBookingSchema = z
   .object({
     restaurantSlug: z.string().trim().min(1, 'Business slug is required').max(120),
     customerName: z.string().trim().min(2, 'Please enter your full name').max(120),
-    customerPhone: z.string().trim().max(40).optional().default(''),
+    customerPhone: optionalPhoneSchema.optional().default(''),
     customerEmail: z
       .string()
       .trim()
@@ -37,6 +39,7 @@ const publicCreateBookingSchema = z
     depositPaid: z.boolean().optional().default(false),
     depositPaymentRef: z.string().trim().max(120).optional().default(''),
   })
+  .strict()
   .refine((data) => Boolean(data.customerPhone || data.customerEmail), {
     message: 'Please provide a phone number or email address for confirmation.',
   });
@@ -70,7 +73,9 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: restaurant } = await admin
     .from('restaurants')
-    .select('*')
+    .select(
+      'id, name, slug, owner_email, sender_name, brand_primary_color, currency, timezone, booking_max_guests_per_slot, booking_min_party_size, booking_max_party_size, booking_auto_assign_table, booking_deposit_enabled, booking_deposit_min_guests, booking_deposit_amount, booking_deposit_per_guest'
+    )
     .eq('slug', input.restaurantSlug)
     .maybeSingle<Restaurant>();
 
@@ -188,11 +193,19 @@ export async function POST(request: NextRequest) {
       })
     : null;
 
+  const cleanGuestName = sanitizeText(input.customerName, 120);
+  const cleanNotes = sanitizeText(input.notes, 500);
+  const cleanServiceOrTable = sanitizeText(input.serviceOrTable, 120);
+
+  if (cleanGuestName.length < 2) {
+    return NextResponse.json({ error: 'Please enter a valid full name' }, { status: 400 });
+  }
+
   const resolvedServiceOrTable = matchedTable
-    ? input.serviceOrTable
-      ? `${matchedTable.label} · ${input.serviceOrTable}`
+    ? cleanServiceOrTable
+      ? `${matchedTable.label} · ${cleanServiceOrTable}`
       : matchedTable.label
-    : input.serviceOrTable;
+    : cleanServiceOrTable;
 
   const bookingSource = normalizeBookingSource(input.bookingSource);
   const { depositRequired, depositAmount } = computeBookingDeposit(pacing, input.partySize);
@@ -208,14 +221,14 @@ export async function POST(request: NextRequest) {
       restaurant_id: restaurant.id,
       customer_id: customerId,
       reference_code: refCode,
-      guest_name: input.customerName,
+      guest_name: cleanGuestName,
       guest_phone: normalizedPhone,
       guest_email: normalizedEmail,
       booking_date: bookingDate,
       time_slot: input.bookingTime,
       party_size: input.partySize,
       service_or_table: resolvedServiceOrTable,
-      notes: input.notes,
+      notes: cleanNotes,
       is_vip: isVip,
       status: 'confirmed',
       booking_source: bookingSource,
@@ -235,14 +248,14 @@ export async function POST(request: NextRequest) {
         restaurant_id: restaurant.id,
         customer_id: customerId,
         reference_code: refCode,
-        guest_name: input.customerName,
+        guest_name: cleanGuestName,
         guest_phone: normalizedPhone,
         guest_email: normalizedEmail,
         booking_date: bookingDate,
         time_slot: input.bookingTime,
         party_size: input.partySize,
         service_or_table: resolvedServiceOrTable,
-        notes: input.notes,
+        notes: cleanNotes,
         is_vip: isVip,
         status: 'confirmed',
         booking_source: bookingSource,
@@ -255,12 +268,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (error || !booking) {
+    console.error('[API /bookings POST] Error:', error);
     return NextResponse.json(
       {
         error:
           error?.code === '42P01' || error?.code === 'PGRST205'
             ? 'Bookings are temporarily unavailable while database setup finishes.'
-            : error?.message || 'Could not confirm your reservation. Please try again.',
+            : 'Internal server error',
       },
       { status: 500 }
     );

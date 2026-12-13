@@ -1,9 +1,11 @@
 import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import { deductOrderStockIfNeeded } from '@/lib/inventory';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
+import { sanitizeText } from '@/lib/sanitize';
+import { parseUuidParam } from '@/lib/sqlSafe';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type {
   Customer,
@@ -64,27 +66,20 @@ async function authorizeStaffOrOwner(request: NextRequest, restaurantSlug?: stri
       return { admin, restaurant };
     }
 
-    // 2. Fallback to authenticated owner if cookie wasn't set for staff
-    const ownerCtx = await getAuthenticatedOwnerContext();
-    if (ownerCtx?.restaurant && ownerCtx.restaurant.id === restaurant.id) {
-      return { admin, restaurant };
+    // 2. Fallback to RBAC-verified owner/manager session if PIN cookie wasn't set
+    const guard = await authorizeRole(request, restaurant.id, ['owner', 'manager']);
+    if (!('error' in guard)) {
+      return { admin, restaurant: guard.restaurant };
     }
 
-    return {
-      error: NextResponse.json(
-        { error: 'Staff PIN or Owner session required.' },
-        { status: 401 }
-      ),
-    };
+    return guard;
   }
 
-  // No slug provided: require authenticated owner session
-  const ownerCtx = await getAuthenticatedOwnerContext();
-  if (!ownerCtx?.restaurant) {
-    return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-  }
+  // No slug provided: require RBAC-verified owner/manager session
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard;
 
-  return { admin, restaurant: ownerCtx.restaurant };
+  return { admin, restaurant: guard.restaurant };
 }
 
 async function loadOrdersWithItems(
@@ -248,7 +243,11 @@ export async function GET(request: NextRequest) {
   const auth = await authorizeStaffOrOwner(request, restaurantSlug);
   if ('error' in auth) return auth.error;
 
-  const tableId = request.nextUrl.searchParams.get('tableId');
+  const rawTableId = request.nextUrl.searchParams.get('tableId');
+  const tableId = rawTableId ? parseUuidParam(rawTableId) : null;
+  if (rawTableId && !tableId) {
+    return NextResponse.json({ error: 'Invalid tableId UUID' }, { status: 400 });
+  }
   const kitchenOnly = request.nextUrl.searchParams.get('kitchen') === 'true';
   const includeMenu = request.nextUrl.searchParams.get('includeMenu') === 'true';
   const includeTodaySummary = request.nextUrl.searchParams.get('includeTodaySummary') === 'true';
@@ -317,16 +316,16 @@ const posPostSchema = z.object({
       menuItemId: z.string().uuid().nullable().optional(),
       quantity: z.coerce.number().int().min(1).max(99).default(1),
       notes: z.string().trim().max(240).nullable().optional().default(''),
-    })
+    }).strict()
     .optional(),
   updateItem: z
     .object({
       itemId: z.string().uuid(),
       quantity: z.coerce.number().int().min(0).max(99).optional(),
       notes: z.string().trim().max(240).nullable().optional(),
-    })
+    }).strict()
     .optional(),
-});
+}).strict();
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -433,10 +432,13 @@ export async function POST(request: NextRequest) {
     }
 
     const trackingCode = generateOrderTrackingCode();
+    const cleanInputGuestName = sanitizeText(input.guestName, 120);
+    const cleanAllergyNotes = sanitizeText(input.allergyNotes, 400);
+    const cleanTableLabel = sanitizeText(input.tableLabel, 80);
     const label =
       input.orderType === 'takeaway'
-        ? input.tableLabel || `Takeaway (${trackingCode})`
-        : input.tableLabel || 'Table';
+        ? cleanTableLabel || `Takeaway (${trackingCode})`
+        : cleanTableLabel || 'Table';
 
     let { data: created, error: createErr } = await admin
       .from('table_orders')
@@ -446,10 +448,10 @@ export async function POST(request: NextRequest) {
         table_label: label,
         tracking_code: trackingCode,
         order_type: input.orderType,
-        guest_name: input.guestName || matchedCustomerRow?.full_name || bookingGuestName || '',
+        guest_name: cleanInputGuestName || matchedCustomerRow?.full_name || bookingGuestName || '',
         guest_phone: input.guestPhone || matchedCustomerRow?.phone || bookingGuestPhone || '',
         customer_id: matchedCustomerRow?.id ?? bookingCustomerId ?? null,
-        allergy_notes: input.allergyNotes || '',
+        allergy_notes: cleanAllergyNotes,
         booking_id: resolvedBookingId,
         deposit_credited: depositCredited,
         status: 'open',
@@ -467,10 +469,10 @@ export async function POST(request: NextRequest) {
           table_label: label,
           tracking_code: trackingCode,
           order_type: input.orderType,
-          guest_name: input.guestName || matchedCustomerRow?.full_name || bookingGuestName || '',
+          guest_name: cleanInputGuestName || matchedCustomerRow?.full_name || bookingGuestName || '',
           guest_phone: input.guestPhone || matchedCustomerRow?.phone || bookingGuestPhone || '',
           customer_id: matchedCustomerRow?.id ?? bookingCustomerId ?? null,
-          allergy_notes: input.allergyNotes || '',
+          allergy_notes: cleanAllergyNotes,
           status: 'open',
           kitchen_stage: 'received',
         })
@@ -551,10 +553,12 @@ export async function POST(request: NextRequest) {
 
     // Update guest/allergy metadata if supplied
     const metaUpdates: Database['public']['Tables']['table_orders']['Update'] = {};
-    if (input.guestName !== undefined) metaUpdates.guest_name = input.guestName ?? '';
+    if (input.guestName !== undefined) metaUpdates.guest_name = sanitizeText(input.guestName, 120);
     if (input.guestPhone !== undefined) metaUpdates.guest_phone = input.guestPhone ?? '';
     if (matchedCustomerRow) metaUpdates.customer_id = matchedCustomerRow.id;
-    if (input.allergyNotes !== undefined) metaUpdates.allergy_notes = input.allergyNotes ?? '';
+    if (input.allergyNotes !== undefined) {
+      metaUpdates.allergy_notes = sanitizeText(input.allergyNotes, 400);
+    }
 
     if (Object.keys(metaUpdates).length > 0) {
       await admin
@@ -590,7 +594,7 @@ export async function POST(request: NextRequest) {
 
     const authoritativeUnitPrice = round2(Math.max(0, Number(menuItemRow.price)));
     const authoritativeName = menuItemRow.name;
-    const cleanNotes = input.addItem.notes?.trim() || '';
+    const cleanNotes = sanitizeText(input.addItem.notes, 240);
     let merged = false;
 
     if (!cleanNotes) {
@@ -638,7 +642,9 @@ export async function POST(request: NextRequest) {
     } else {
       const linePatch: Database['public']['Tables']['table_order_items']['Update'] = {};
       if (input.updateItem.quantity !== undefined) linePatch.quantity = input.updateItem.quantity;
-      if (input.updateItem.notes !== undefined) linePatch.notes = input.updateItem.notes ?? '';
+      if (input.updateItem.notes !== undefined) {
+        linePatch.notes = sanitizeText(input.updateItem.notes, 240);
+      }
       if (Object.keys(linePatch).length > 0) {
         await admin
           .from('table_order_items')
@@ -688,7 +694,7 @@ const posPatchSchema = z.object({
   guestName: z.string().trim().max(120).nullable().optional(),
   guestPhone: z.string().trim().max(40).nullable().optional(),
   allergyNotes: z.string().trim().max(400).nullable().optional(),
-});
+}).strict();
 
 export async function PATCH(request: NextRequest) {
   let body: unknown;

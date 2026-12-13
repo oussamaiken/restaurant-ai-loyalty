@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
+import {
+  ALLOWED_BUCKET_MIME_TYPES,
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_UPLOAD_SIZE_BYTES,
+  generateSafeUploadFilename,
+  validateUploadedFile,
+} from '@/lib/validateUpload';
 import type { Restaurant } from '@/types/database';
 
-const BUCKET_NAME = 'restaurant-logos';
-const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB
-const ALLOWED_MIME_TYPES: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-};
+const LOGOS_BUCKET = 'restaurant-logos';
+const RECEIPTS_BUCKET = 'receipts';
 
 export async function POST(request: NextRequest) {
   const ctx = await getAuthenticatedOwnerContext();
@@ -29,80 +30,75 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get('file');
-    const rawKind = String(formData.get('kind') || 'logo').toLowerCase();
-    const kind =
-      rawKind === 'cover'
-        ? 'cover'
-        : rawKind === 'menu'
-          ? 'menu'
-          : rawKind === 'receipt'
-            ? 'receipt'
-            : rawKind === 'stamp_bg'
-              ? 'stamp_bg'
-              : 'logo';
+    const kindParsed = z
+      .enum(['logo', 'cover', 'menu', 'receipt', 'stamp_bg'])
+      .optional()
+      .default('logo')
+      .safeParse(formData.get('kind') ? String(formData.get('kind')).toLowerCase() : undefined);
+    if (!kindParsed.success) {
+      return NextResponse.json({ error: 'Invalid upload kind' }, { status: 400 });
+    }
+    const kind = kindParsed.data;
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'Please choose an image file to upload' }, { status: 400 });
+      return NextResponse.json({ error: 'Please choose a file to upload' }, { status: 400 });
     }
 
-    const ext = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
-    if (!ext) {
-      return NextResponse.json(
-        { error: 'Unsupported image type. Please upload PNG, JPG, WebP, GIF, or SVG.' },
-        { status: 400 }
-      );
-    }
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json(
-        { error: 'Image must be 4 MB or smaller.' },
-        { status: 400 }
-      );
+    const validated = await validateUploadedFile(file, {
+      allowPdf: kind === 'receipt',
+      maxBytes: MAX_UPLOAD_SIZE_BYTES,
+    });
+    if (!validated.ok) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
     }
 
     const admin = createAdminClient();
+    const isPrivateReceipt = kind === 'receipt';
+    const targetBucket = isPrivateReceipt ? RECEIPTS_BUCKET : LOGOS_BUCKET;
+    const bucketMimeTypes = isPrivateReceipt
+      ? [...ALLOWED_BUCKET_MIME_TYPES]
+      : [...ALLOWED_IMAGE_MIME_TYPES];
 
-    const { data: bucket } = await admin.storage.getBucket(BUCKET_NAME);
+    const { data: bucket } = await admin.storage.getBucket(targetBucket);
     if (!bucket) {
-      const { error: createBucketError } = await admin.storage.createBucket(BUCKET_NAME, {
-        public: true,
-        fileSizeLimit: MAX_FILE_SIZE_BYTES,
-        allowedMimeTypes: Object.keys(ALLOWED_MIME_TYPES),
+      const { error: createBucketError } = await admin.storage.createBucket(targetBucket, {
+        public: !isPrivateReceipt,
+        fileSizeLimit: MAX_UPLOAD_SIZE_BYTES,
+        allowedMimeTypes: bucketMimeTypes,
       });
       if (createBucketError) {
         console.error('[API /admin/logo] Bucket creation error:', createBucketError);
         return NextResponse.json(
-          { error: `Could not prepare image storage: ${createBucketError.message}` },
+          { error: 'Could not prepare file storage' },
           { status: 500 }
         );
       }
     }
 
-    const arrayBuffer = await file.arrayBuffer();
     const folder = ctx.restaurant ? ctx.restaurant.id : `drafts/${ctx.userId}`;
-    const filePath = `${folder}/${kind}-${Date.now()}.${ext}`;
+    const filePath = `${folder}/${generateSafeUploadFilename(kind, validated.ext)}`;
 
     let { error: uploadError } = await admin.storage
-      .from(BUCKET_NAME)
-      .upload(filePath, Buffer.from(arrayBuffer), {
-        contentType: file.type,
-        upsert: true,
+      .from(targetBucket)
+      .upload(filePath, validated.buffer, {
+        contentType: validated.mimeType,
+        upsert: false,
       });
 
     if (
       uploadError &&
       uploadError.message?.toLowerCase().includes('mime')
     ) {
-      await admin.storage.updateBucket(BUCKET_NAME, {
-        public: true,
-        fileSizeLimit: MAX_FILE_SIZE_BYTES,
-        allowedMimeTypes: Object.keys(ALLOWED_MIME_TYPES),
+      await admin.storage.updateBucket(targetBucket, {
+        public: !isPrivateReceipt,
+        fileSizeLimit: MAX_UPLOAD_SIZE_BYTES,
+        allowedMimeTypes: bucketMimeTypes,
       });
       const retry = await admin.storage
-        .from(BUCKET_NAME)
-        .upload(filePath, Buffer.from(arrayBuffer), {
-          contentType: file.type,
-          upsert: true,
+        .from(targetBucket)
+        .upload(filePath, validated.buffer, {
+          contentType: validated.mimeType,
+          upsert: false,
         });
       uploadError = retry.error;
     }
@@ -110,14 +106,28 @@ export async function POST(request: NextRequest) {
     if (uploadError) {
       console.error('[API /admin/logo] Upload error:', uploadError);
       return NextResponse.json(
-        { error: `Failed to upload image: ${uploadError.message}` },
+        { error: 'Failed to upload file' },
         { status: 500 }
       );
     }
 
-    const {
-      data: { publicUrl },
-    } = admin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+    let publicUrl = '';
+    if (isPrivateReceipt) {
+      const { data: signedData, error: signedError } = await admin.storage
+        .from(targetBucket)
+        .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+
+      if (signedError || !signedData?.signedUrl) {
+        console.error('[API /admin/logo] Signed URL generation error:', signedError);
+        return NextResponse.json(
+          { error: 'Failed to generate secure file URL' },
+          { status: 500 }
+        );
+      }
+      publicUrl = signedData.signedUrl;
+    } else {
+      publicUrl = admin.storage.from(targetBucket).getPublicUrl(filePath).data.publicUrl;
+    }
 
     if (kind === 'menu' || kind === 'receipt' || kind === 'stamp_bg') {
       return NextResponse.json({ image_url: publicUrl });
@@ -160,24 +170,31 @@ export async function POST(request: NextRequest) {
   }
 }
 
+const deleteLogoQuerySchema = z
+  .object({
+    kind: z.enum(['logo', 'cover']).optional().default('logo'),
+  })
+  .strict();
+
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+
+  const parsedQuery = deleteLogoQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json({ error: 'Invalid logo delete parameter' }, { status: 400 });
   }
 
-  const kind = request.nextUrl.searchParams.get('kind') === 'cover' ? 'cover' : 'logo';
+  const kind = parsedQuery.data.kind;
   const updateFields = kind === 'cover' ? { cover_image_url: '' } : { logo_url: '' };
 
   const admin = createAdminClient();
   const { data: updatedRestaurant, error } = await admin
     .from('restaurants')
     .update(updateFields)
-    .eq('id', ctx.restaurant.id)
-    .eq('owner_id', ctx.userId)
+    .eq('id', guard.restaurantId)
     .select('*')
     .single<Restaurant>();
 

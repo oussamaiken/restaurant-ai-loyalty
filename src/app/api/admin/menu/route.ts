@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { sanitizeText } from '@/lib/sanitize';
+import { authorizeRole } from '@/lib/authGuard';
 import { SAMPLE_POS_STARTER_MENU } from '@/lib/pos';
 import type { MenuItem } from '@/types/database';
 
@@ -17,26 +18,40 @@ const menuItemInputSchema = z.object({
   upsell_hint: z.string().trim().max(300).optional().default(''),
   is_available: z.boolean().optional().default(true),
   sort_order: z.coerce.number().int().min(0).max(9999).optional().default(0),
-});
+}).strict();
+
+const seedSampleMenuSchema = z
+  .object({
+    seedSampleMenu: z.literal(true),
+  })
+  .strict();
 
 const bulkMenuSchema = z.object({
   items: z.array(menuItemInputSchema).min(1).max(200),
-});
+}).strict();
 
-const patchMenuSchema = menuItemInputSchema.partial().extend({
-  id: z.string().uuid(),
-});
+const patchMenuSchema = menuItemInputSchema
+  .partial()
+  .extend({
+    id: z.string().uuid(),
+  })
+  .strict();
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) return NextResponse.json({ items: [] });
+const deleteMenuQuerySchema = z
+  .object({
+    id: z.string().trim().uuid('Valid menu item UUID id is required'),
+  })
+  .strict();
+
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('menu_items')
     .select('*')
-    .eq('restaurant_id', ctx.restaurant.id)
+    .eq('restaurant_id', guard.restaurantId)
     .order('category', { ascending: true })
     .order('name', { ascending: true });
 
@@ -48,20 +63,24 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Create your restaurant profile first' }, { status: 400 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   try {
     const body = await request.json();
     const admin = createAdminClient();
 
     // 1-click starter menu seeding (Starters, Mains, Drinks, Desserts)
-    if (body?.seedSampleMenu === true) {
+    if (body?.seedSampleMenu !== undefined) {
+      const parsedSeed = seedSampleMenuSchema.safeParse(body);
+      if (!parsedSeed.success) {
+        return NextResponse.json(
+          { error: parsedSeed.error.issues[0]?.message || 'Invalid starter menu request' },
+          { status: 400 }
+        );
+      }
       const seedRows = SAMPLE_POS_STARTER_MENU.map((item) => ({
-        restaurant_id: ctx.restaurant!.id,
+        restaurant_id: guard.restaurantId,
         category: item.category,
         name: item.name,
         description: item.description,
@@ -82,7 +101,7 @@ export async function POST(request: NextRequest) {
       ) {
         // Fallback before add_pos_and_order_tracking.sql migration runs
         const fallbackRows = SAMPLE_POS_STARTER_MENU.map((item) => ({
-          restaurant_id: ctx.restaurant!.id,
+          restaurant_id: guard.restaurantId,
           category: item.category,
           name: item.name,
           description: item.description,
@@ -115,8 +134,15 @@ export async function POST(request: NextRequest) {
       }
 
       const rows = parsedBulk.data.items.map((item) => ({
-        restaurant_id: ctx.restaurant!.id,
+        restaurant_id: guard.restaurantId,
         ...item,
+        category: sanitizeText(item.category, 80),
+        name: sanitizeText(item.name, 140),
+        description: sanitizeText(item.description, 1000),
+        ingredients: sanitizeText(item.ingredients, 1000),
+        allergens: item.allergens.map((a) => sanitizeText(a, 60)).filter(Boolean),
+        dietary_tags: item.dietary_tags.map((d) => sanitizeText(d, 60)).filter(Boolean),
+        upsell_hint: sanitizeText(item.upsell_hint, 300),
       }));
 
       const { data, error } = await admin.from('menu_items').insert(rows).select('*');
@@ -134,11 +160,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const sanitizedSingle = {
+      ...parsedSingle.data,
+      category: sanitizeText(parsedSingle.data.category, 80),
+      name: sanitizeText(parsedSingle.data.name, 140),
+      description: sanitizeText(parsedSingle.data.description, 1000),
+      ingredients: sanitizeText(parsedSingle.data.ingredients, 1000),
+      allergens: parsedSingle.data.allergens.map((a) => sanitizeText(a, 60)).filter(Boolean),
+      dietary_tags: parsedSingle.data.dietary_tags.map((d) => sanitizeText(d, 60)).filter(Boolean),
+      upsell_hint: sanitizeText(parsedSingle.data.upsell_hint, 300),
+    };
+
     let { data, error } = await admin
       .from('menu_items')
       .insert({
-        restaurant_id: ctx.restaurant.id,
-        ...parsedSingle.data,
+        restaurant_id: guard.restaurantId,
+        ...sanitizedSingle,
       })
       .select('*')
       .single<MenuItem>();
@@ -147,13 +184,13 @@ export async function POST(request: NextRequest) {
       error &&
       (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('upsell_hint'))
     ) {
-      const restData = { ...parsedSingle.data };
+      const restData = { ...sanitizedSingle };
       delete (restData as { upsell_hint?: string }).upsell_hint;
       delete (restData as { sort_order?: number }).sort_order;
       const fallback = await admin
         .from('menu_items')
         .insert({
-          restaurant_id: ctx.restaurant.id,
+          restaurant_id: guard.restaurantId,
           ...restData,
         })
         .select('*')
@@ -173,9 +210,8 @@ export async function POST(request: NextRequest) {
 }
 
 async function handleUpdateMenuItem(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   try {
     const body = await request.json();
@@ -187,13 +223,33 @@ async function handleUpdateMenuItem(request: NextRequest) {
       );
     }
 
-    const { id, ...updates } = parsed.data;
+    const { id, ...rawUpdates } = parsed.data;
+    const updates = {
+      ...rawUpdates,
+      ...(rawUpdates.category !== undefined ? { category: sanitizeText(rawUpdates.category, 80) } : {}),
+      ...(rawUpdates.name !== undefined ? { name: sanitizeText(rawUpdates.name, 140) } : {}),
+      ...(rawUpdates.description !== undefined
+        ? { description: sanitizeText(rawUpdates.description, 1000) }
+        : {}),
+      ...(rawUpdates.ingredients !== undefined
+        ? { ingredients: sanitizeText(rawUpdates.ingredients, 1000) }
+        : {}),
+      ...(rawUpdates.allergens !== undefined
+        ? { allergens: rawUpdates.allergens.map((a) => sanitizeText(a, 60)).filter(Boolean) }
+        : {}),
+      ...(rawUpdates.dietary_tags !== undefined
+        ? { dietary_tags: rawUpdates.dietary_tags.map((d) => sanitizeText(d, 60)).filter(Boolean) }
+        : {}),
+      ...(rawUpdates.upsell_hint !== undefined
+        ? { upsell_hint: sanitizeText(rawUpdates.upsell_hint, 300) }
+        : {}),
+    };
     const admin = createAdminClient();
     const { data, error } = await admin
       .from('menu_items')
       .update(updates)
       .eq('id', id)
-      .eq('restaurant_id', ctx.restaurant.id)
+      .eq('restaurant_id', guard.restaurantId)
       .select('*')
       .single<MenuItem>();
 
@@ -216,21 +272,26 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const id = request.nextUrl.searchParams.get('id')?.trim();
-  if (!id) {
-    return NextResponse.json({ error: 'Missing menu item id' }, { status: 400 });
+  const parsedQuery = deleteMenuQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Invalid menu item id' },
+      { status: 400 }
+    );
   }
+  const id = parsedQuery.data.id;
 
   const admin = createAdminClient();
   const { error } = await admin
     .from('menu_items')
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to delete menu item' }, { status: 500 });

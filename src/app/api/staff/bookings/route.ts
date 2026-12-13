@@ -9,6 +9,7 @@ import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { fetchRestaurantBookings, generateBookingRefCode, getTodayIsoDate } from '@/lib/bookings';
 import { sendPostVisitThankYouEmail } from '@/lib/emailService';
 import { env } from '@/lib/env';
+import { sanitizeText } from '@/lib/sanitize';
 import type { Booking, Database, Restaurant } from '@/types/database';
 
 const staffCreateBookingSchema = z.object({
@@ -22,13 +23,13 @@ const staffCreateBookingSchema = z.object({
   service_or_table: z.string().trim().max(120).optional().default(''),
   notes: z.string().trim().max(500).optional().default(''),
   status: z.enum(['confirmed', 'checked_in']).optional().default('checked_in'),
-});
+}).strict();
 
 const staffPatchBookingSchema = z.object({
   restaurantSlug: z.string().min(1).max(120),
   id: z.string().uuid(),
   status: z.enum(['confirmed', 'checked_in', 'completed', 'cancelled', 'no_show']),
-});
+}).strict();
 
 async function authorizeStaff(request: NextRequest, restaurantSlug: string) {
   const supabase = createAdminClient();
@@ -89,14 +90,14 @@ export async function POST(request: NextRequest) {
       restaurant_id: auth.restaurant.id,
       customer_id: null,
       reference_code: generateBookingRefCode(),
-      guest_name: input.guest_name,
+      guest_name: sanitizeText(input.guest_name, 120),
       guest_phone: input.guest_phone,
       guest_email: input.guest_email.toLowerCase(),
       booking_date: input.booking_date || getTodayIsoDate(),
       time_slot: input.time_slot,
       party_size: input.party_size,
-      service_or_table: input.service_or_table,
-      notes: input.notes,
+      service_or_table: sanitizeText(input.service_or_table, 120),
+      notes: sanitizeText(input.notes, 500),
       is_vip: false,
       status: input.status,
       checked_in_at: input.status === 'checked_in' ? new Date().toISOString() : null,
@@ -105,12 +106,13 @@ export async function POST(request: NextRequest) {
     .single<Booking>();
 
   if (error || !booking) {
+    console.error('[API /staff/bookings POST] Error:', error);
     return NextResponse.json(
       {
         error:
           error?.code === '42P01' || error?.code === 'PGRST205'
             ? 'Bookings table needs Supabase migration (add_bookings.sql).'
-            : error?.message || 'Failed to add walk-in booking',
+            : 'Internal server error',
       },
       { status: 500 }
     );

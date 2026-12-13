@@ -14,8 +14,8 @@ import { createClient } from '@/lib/supabase/server';
 const authRequestSchema = z.object({
   mode: z.enum(['signin', 'signup', 'reset_password']).default('signin'),
   email: z.string().trim().email('Please enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters').optional(),
-});
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128).optional(),
+}).strict();
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -54,11 +54,12 @@ export async function POST(request: NextRequest) {
       redirectTo: `${origin}/login`,
     });
     if (error) {
+      console.error('[API /auth/login reset_password] Error:', error);
       const nextState = recordFailedAttempt(limitKeys);
       if (nextState.locked) {
         return rateLimitExceededResponse(nextState.retryAfterSeconds);
       }
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: 'Unable to send reset email right now' }, { status: 400 });
     }
     // Count password-reset requests toward window to prevent abuse
     recordFailedAttempt(limitKeys);
@@ -76,12 +77,13 @@ export async function POST(request: NextRequest) {
   if (mode === 'signin') {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error || !data.user) {
+      console.error('[API /auth/login signin] Error:', error);
       const nextState = recordFailedAttempt(limitKeys);
       if (nextState.locked) {
         return rateLimitExceededResponse(nextState.retryAfterSeconds);
       }
       return NextResponse.json(
-        { error: error?.message || 'Invalid email or password' },
+        { error: 'Invalid email or password' },
         { status: 401 }
       );
     }
@@ -92,11 +94,12 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await supabase.auth.signUp({ email, password });
   if (error) {
+    console.error('[API /auth/login signup] Error:', error);
     const nextState = recordFailedAttempt(limitKeys);
     if (nextState.locked) {
       return rateLimitExceededResponse(nextState.retryAfterSeconds);
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ error: 'Could not complete signup. Please check your details.' }, { status: 400 });
   }
 
   clearRateLimit(limitKeys);

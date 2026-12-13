@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
+import { parseSafeCodeParam } from '@/lib/sqlSafe';
 import type { Customer, PublicRestaurant } from '@/types/database';
 
 /**
@@ -14,15 +15,16 @@ export async function GET(
   context: { params: Promise<{ customerToken: string }> }
 ) {
   const { customerToken } = await context.params;
-  if (!customerToken || customerToken.length < 10) {
+  const cleanToken = parseSafeCodeParam(customerToken, 10, 128);
+  if (!cleanToken) {
     return NextResponse.json({ error: 'Invalid customer pass token' }, { status: 400 });
   }
 
   const supabase = createAdminClient();
   const { data: customer } = await supabase
     .from('customers')
-    .select('*')
-    .eq('access_token', customerToken)
+    .select('id, restaurant_id, full_name, loyalty_points, visit_stamps, free_dishes_available, wallet_pass_serial')
+    .eq('access_token', cleanToken)
     .maybeSingle<Customer>();
 
   if (!customer) {
@@ -31,7 +33,7 @@ export async function GET(
 
   const { data: restaurant } = await supabase
     .from('public_restaurants')
-    .select('*')
+    .select('id, name, slug, stamp_card_target, stamp_card_reward_title')
     .eq('id', customer.restaurant_id)
     .maybeSingle<PublicRestaurant>();
 

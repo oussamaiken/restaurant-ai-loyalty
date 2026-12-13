@@ -14,7 +14,7 @@ const staffPatchTableSchema = z.object({
   active_guest_name: z.string().trim().max(120).nullable().optional(),
   booking_id: z.string().uuid().nullable().optional(),
   reserved_time: z.string().trim().max(24).nullable().optional(),
-});
+}).strict();
 
 async function authorizeStaff(request: NextRequest, restaurantSlug: string) {
   const supabase = createAdminClient();

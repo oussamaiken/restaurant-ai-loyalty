@@ -839,6 +839,7 @@ CREATE TABLE IF NOT EXISTS public.staff_members (
   full_name TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'Waiter',
   phone TEXT NOT NULL DEFAULT '',
+  pin_code TEXT NOT NULL DEFAULT '',
   pay_type TEXT NOT NULL DEFAULT 'monthly'
     CHECK (pay_type IN ('hourly', 'daily', 'monthly')),
   payout_frequency TEXT NOT NULL DEFAULT 'monthly'

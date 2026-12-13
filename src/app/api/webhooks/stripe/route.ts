@@ -29,9 +29,8 @@ export async function POST(request: NextRequest) {
     const rawBody = await request.text();
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Invalid webhook signature';
-    console.error('[Stripe Webhook] Signature verification failed:', message);
-    return NextResponse.json({ error: message }, { status: 400 });
+    console.error('[Stripe Webhook] Signature verification failed:', err);
+    return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 400 });
   }
 
   const admin = createAdminClient();

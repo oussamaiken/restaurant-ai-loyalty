@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
+import { authorizeRole } from '@/lib/authGuard';
 import {
   releaseTableForBooking,
   triggerSlotAlertsForFreedSlot,
@@ -9,6 +9,7 @@ import {
 import { fetchRestaurantBookings, generateBookingRefCode, getTodayIsoDate } from '@/lib/bookings';
 import { sendPostVisitThankYouEmail } from '@/lib/emailService';
 import { env } from '@/lib/env';
+import { sanitizeText } from '@/lib/sanitize';
 import type { Booking, Database } from '@/types/database';
 
 const createBookingSchema = z.object({
@@ -22,7 +23,7 @@ const createBookingSchema = z.object({
   notes: z.string().trim().max(500).optional().default(''),
   status: z.enum(['confirmed', 'checked_in', 'completed', 'cancelled', 'no_show']).optional().default('confirmed'),
   is_vip: z.boolean().optional(),
-});
+}).strict();
 
 const patchBookingSchema = z.object({
   id: z.string().uuid(),
@@ -30,26 +31,27 @@ const patchBookingSchema = z.object({
   notes: z.string().trim().max(500).optional(),
   service_or_table: z.string().trim().max(120).optional(),
   time_slot: z.string().trim().min(2).max(20).optional(),
-});
+}).strict();
 
-export async function GET() {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ bookings: [], tableAvailable: true });
-  }
+const deleteBookingQuerySchema = z
+  .object({
+    id: z.string().trim().uuid('Valid booking UUID id is required'),
+  })
+  .strict();
+
+export async function GET(request: NextRequest) {
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
   const admin = createAdminClient();
-  const result = await fetchRestaurantBookings(admin, ctx.restaurant.id);
+  const result = await fetchRestaurantBookings(admin, guard.restaurantId);
   return NextResponse.json(result);
 }
 
 export async function POST(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Create your business profile first' }, { status: 400 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {
@@ -102,14 +104,14 @@ export async function POST(request: NextRequest) {
       restaurant_id: ctx.restaurant.id,
       customer_id: customerId,
       reference_code: generateBookingRefCode(),
-      guest_name: input.guest_name,
+      guest_name: sanitizeText(input.guest_name, 120),
       guest_phone: input.guest_phone,
       guest_email: input.guest_email.toLowerCase(),
       booking_date: bookingDate,
       time_slot: input.time_slot,
       party_size: input.party_size,
-      service_or_table: input.service_or_table,
-      notes: input.notes,
+      service_or_table: sanitizeText(input.service_or_table, 120),
+      notes: sanitizeText(input.notes, 500),
       is_vip: autoVip,
       status: input.status,
       checked_in_at: input.status === 'checked_in' ? new Date().toISOString() : null,
@@ -118,12 +120,13 @@ export async function POST(request: NextRequest) {
     .single<Booking>();
 
   if (error || !booking) {
+    console.error('[API /admin/bookings POST] Error:', error);
     return NextResponse.json(
       {
         error:
           error?.code === '42P01' || error?.code === 'PGRST205'
             ? 'Bookings table needs Supabase migration (add_bookings.sql).'
-            : error?.message || 'Failed to create booking',
+            : 'Internal server error',
       },
       { status: 500 }
     );
@@ -133,11 +136,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
+  const ctx = { restaurant: guard.restaurant };
 
   let body: unknown;
   try {
@@ -165,6 +166,10 @@ export async function PATCH(request: NextRequest) {
 
   const payload: Database['public']['Tables']['bookings']['Update'] = {
     ...updates,
+    ...(updates.notes !== undefined ? { notes: sanitizeText(updates.notes, 500) } : {}),
+    ...(updates.service_or_table !== undefined
+      ? { service_or_table: sanitizeText(updates.service_or_table, 120) }
+      : {}),
     updated_at: new Date().toISOString(),
   };
   if (updates.status === 'checked_in') {
@@ -225,21 +230,26 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const ctx = await getAuthenticatedOwnerContext();
-  if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!ctx.restaurant) {
-    return NextResponse.json({ error: 'Business profile not found' }, { status: 404 });
-  }
+  const guard = await authorizeRole(request, null, ['owner', 'manager']);
+  if ('error' in guard) return guard.error;
 
-  const id = request.nextUrl.searchParams.get('id')?.trim();
-  if (!id) return NextResponse.json({ error: 'Missing booking id' }, { status: 400 });
+  const parsedQuery = deleteBookingQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: parsedQuery.error.issues[0]?.message || 'Invalid booking id' },
+      { status: 400 }
+    );
+  }
+  const id = parsedQuery.data.id;
 
   const admin = createAdminClient();
   const { error } = await admin
     .from('bookings')
     .delete()
     .eq('id', id)
-    .eq('restaurant_id', ctx.restaurant.id);
+    .eq('restaurant_id', guard.restaurantId);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to delete booking' }, { status: 500 });
