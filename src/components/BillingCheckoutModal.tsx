@@ -10,23 +10,69 @@ import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
 import type { BusinessCategory } from '@/lib/industryPresets';
+import type { SubscriptionPlan } from '@/lib/plans';
 
 interface BillingCheckoutModalProps {
   open: boolean;
   onClose: () => void;
   defaultInterval?: 'monthly' | 'quarterly';
+  defaultPlan?: SubscriptionPlan;
   isAuthenticated?: boolean;
   userEmail?: string;
+}
+
+const MODAL_PLANS: Array<{
+  id: SubscriptionPlan;
+  nameEn: string;
+  nameHu: string;
+  monthlyHuf: number;
+  badge?: string;
+  branchesEn: string;
+  branchesHu: string;
+}> = [
+  {
+    id: 'starter',
+    nameEn: 'Starter',
+    nameHu: 'Starter',
+    monthlyHuf: 12900,
+    branchesEn: '1 Branch',
+    branchesHu: '1 üzlet',
+  },
+  {
+    id: 'professional',
+    nameEn: 'Professional',
+    nameHu: 'Professional',
+    monthlyHuf: 24900,
+    badge: 'POPULAR',
+    branchesEn: 'POS + NAV/NTAK',
+    branchesHu: 'POS + NAV/NTAK',
+  },
+  {
+    id: 'ultimate',
+    nameEn: 'Ultimate',
+    nameHu: 'Ultimate',
+    monthlyHuf: 49900,
+    branchesEn: '3 Branches + Payroll',
+    branchesHu: '3 üzlet + Bérezés',
+  },
+];
+
+function formatHufSpace(n: number): string {
+  return Math.round(n)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
 export function BillingCheckoutModal({
   open,
   onClose,
   defaultInterval = 'monthly',
+  defaultPlan = 'professional',
   isAuthenticated = false,
   userEmail = '',
 }: BillingCheckoutModalProps) {
   const { tr } = useLanguage();
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>(defaultPlan);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'quarterly'>(defaultInterval);
   const [businessCategory, setBusinessCategory] = useState<BusinessCategory>('restaurant');
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
@@ -34,6 +80,10 @@ export function BillingCheckoutModal({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activePlan = MODAL_PLANS.find((p) => p.id === selectedPlan) ?? MODAL_PLANS[1];
+  const quarterlyTotalHuf = Math.round(activePlan.monthlyHuf * 3 * 0.85);
+  const quarterlyMonthlyEqHuf = Math.round(quarterlyTotalHuf / 3);
 
   async function handleCheckoutSubmit(e: FormEvent) {
     e.preventDefault();
@@ -43,6 +93,7 @@ export function BillingCheckoutModal({
     try {
       try {
         window.localStorage.setItem('ourtablo_selected_category', businessCategory);
+        window.localStorage.setItem('ourtablo_selected_plan', selectedPlan);
       } catch {
         // Ignore storage errors
       }
@@ -52,8 +103,15 @@ export function BillingCheckoutModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           isAuthenticated
-            ? { billingInterval, businessCategory }
-            : { email: email.trim(), password, mode: authMode, billingInterval, businessCategory }
+            ? { billingInterval, businessCategory, plan: selectedPlan }
+            : {
+                email: email.trim(),
+                password,
+                mode: authMode,
+                billingInterval,
+                businessCategory,
+                plan: selectedPlan,
+              }
         ),
       });
 
@@ -109,7 +167,10 @@ export function BillingCheckoutModal({
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
                   <OurTabloMark className="h-4 w-4" />
-                  {tr('OurTablo · 1 Business Location', 'OurTablo · 1 üzlethelyiség')}
+                  {tr(
+                    `OurTablo · ${activePlan.nameEn} (${activePlan.branchesEn})`,
+                    `OurTablo · ${activePlan.nameHu} (${activePlan.branchesHu})`
+                  )}
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
                   {tr('Launch Your Business', 'Indítsd el a vállalkozásod')}
@@ -135,7 +196,46 @@ export function BillingCheckoutModal({
             </div>
 
             <form onSubmit={handleCheckoutSubmit} className="p-6 space-y-5">
-              {/* Billing Interval Switcher */}
+              {/* 3-Tier Plan Selector */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-black uppercase tracking-wider text-stone-500">
+                  {tr('1. Choose Your Package', '1. Válassz csomagot')}
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {MODAL_PLANS.map((plan) => {
+                    const active = selectedPlan === plan.id;
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => setSelectedPlan(plan.id)}
+                        className={`relative rounded-2xl border p-2.5 text-left transition ${
+                          active
+                            ? 'border-[#EA580C] bg-white shadow-sm ring-2 ring-[#EA580C]/20'
+                            : 'border-stone-200 bg-white/70 text-stone-600 hover:border-stone-300 hover:bg-white'
+                        }`}
+                      >
+                        {plan.badge && (
+                          <span className="absolute -top-2 right-1.5 rounded-full bg-[#F59E0B] px-1.5 py-0.5 text-[8px] font-black uppercase text-[#18181B]">
+                            {plan.badge}
+                          </span>
+                        )}
+                        <p className="text-xs font-black text-[#18181B]">
+                          {tr(plan.nameEn, plan.nameHu)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-extrabold text-[#EA580C]">
+                          {formatHufSpace(plan.monthlyHuf)} Ft
+                        </p>
+                        <p className="text-[9px] font-semibold text-stone-500">
+                          {tr(plan.branchesEn, plan.branchesHu)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Billing Interval Switcher (Monthly vs. Quarterly Save 15%) */}
               <div className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-200/70 p-1">
                 <button
                   type="button"
@@ -146,9 +246,11 @@ export function BillingCheckoutModal({
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <p className="text-xs font-extrabold">{tr('40,000 Ft / month', '40 000 Ft / hó')}</p>
+                  <p className="text-xs font-extrabold">
+                    {formatHufSpace(activePlan.monthlyHuf)} {tr('Ft / month', 'Ft / hó')}
+                  </p>
                   <p className="text-[10px] text-stone-500">
-                    {tr('Flexible monthly billing', 'Rugalmas havi számlázás')}
+                    {tr('+ VAT · Flexible monthly', '+ ÁFA · Havi számlázás')}
                   </p>
                 </button>
                 <button
@@ -161,11 +263,13 @@ export function BillingCheckoutModal({
                   }`}
                 >
                   <span className="absolute -top-2 right-2 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
-                    {tr('Save 20k Ft', '20 ezer Ft megtakarítás')}
+                    {tr('Save 15%', '15% kedvezmény')}
                   </span>
-                  <p className="text-xs font-extrabold">{tr('100,000 Ft / 3 mo', '100 000 Ft / 3 hó')}</p>
+                  <p className="text-xs font-extrabold">
+                    {formatHufSpace(quarterlyTotalHuf)} {tr('Ft / 3 mo', 'Ft / 3 hó')}
+                  </p>
                   <p className="text-[10px] text-stone-500">
-                    {tr('33,333 Ft/mo · Billed 3-monthly', '33 333 Ft/hó · Negyedéves számlázás')}
+                    {formatHufSpace(quarterlyMonthlyEqHuf)} {tr('Ft/mo + VAT · Quarterly', 'Ft/hó + ÁFA · Negyedéves')}
                   </p>
                 </button>
               </div>

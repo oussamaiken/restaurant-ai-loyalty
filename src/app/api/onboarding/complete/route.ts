@@ -97,6 +97,13 @@ export async function POST(request: NextRequest) {
   const preset = getIndustryPreset(resolvedCategory);
   const admin = createAdminClient();
 
+  const subPlanRaw = ctx.subscription?.plan_tier;
+  const resolvedPlan: 'starter' | 'professional' | 'ultimate' =
+    subPlanRaw === 'starter' || subPlanRaw === 'professional' || subPlanRaw === 'ultimate'
+      ? subPlanRaw
+      : 'starter';
+  const maxBranches = resolvedPlan === 'ultimate' ? 3 : 1;
+
   let { data: restaurant, error: insertError } = await admin
     .from('restaurants')
     .insert({
@@ -105,6 +112,8 @@ export async function POST(request: NextRequest) {
       brand_primary_color: '#EA580C',
       brand_accent_color: '#18181B',
       business_category: resolvedCategory,
+      subscription_plan: resolvedPlan,
+      max_branches: maxBranches,
       ...restaurantInput,
     })
     .select('*')
@@ -114,7 +123,8 @@ export async function POST(request: NextRequest) {
     insertError &&
     (insertError.code === '42703' ||
       insertError.code === 'PGRST204' ||
-      insertError.message?.includes('business_category'))
+      insertError.message?.includes('business_category') ||
+      insertError.message?.includes('subscription_plan'))
   ) {
     const fallbackInsert = await admin
       .from('restaurants')

@@ -20,6 +20,7 @@ import { ShowcaseCarousel } from '@/components/ShowcaseCarousel';
 import { BillingCheckoutModal } from '@/components/BillingCheckoutModal';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
+import type { SubscriptionPlan } from '@/lib/plans';
 import {
   CurvedHandArrow,
   DoubleUnderline,
@@ -264,6 +265,7 @@ export function SalesLandingClient({
   const { tr, lang } = useLanguage();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pricingInterval, setPricingInterval] = useState<'monthly' | 'quarterly'>('monthly');
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('starter');
 
   // Interactive Hero Phone Spin-the-Wheel state
   const [wheelAngle, setWheelAngle] = useState(0);
@@ -304,8 +306,12 @@ export function SalesLandingClient({
     }, 1850);
   }
 
-  function openCheckout(interval: 'monthly' | 'quarterly' = pricingInterval) {
+  function openCheckout(
+    interval: 'monthly' | 'quarterly' = pricingInterval,
+    plan: SubscriptionPlan = 'starter'
+  ) {
     setPricingInterval(interval);
+    setSelectedPlan(plan);
     setCheckoutOpen(true);
   }
 
@@ -498,7 +504,7 @@ export function SalesLandingClient({
                       variant="dark-white"
                       size="lg"
                     >
-                      {tr('Start My Business — 40,000 Ft/mo', 'Indítsd el most — 40 000 Ft/hó')}
+                      {tr('Start From 12,900 Ft/mo', 'Indulás 12 900 Ft/hó-tól')}
                       <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
                     </BrushButton>
                   )}
@@ -1065,7 +1071,7 @@ export function SalesLandingClient({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => openCheckout('monthly')}
+                        onClick={() => openCheckout('monthly', tier.id)}
                         className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-black uppercase tracking-wide shadow-sm transition cursor-pointer ${tier.ctaClass}`}
                       >
                         {tr('Get Started', 'Indulás most')}
@@ -1120,10 +1126,11 @@ export function SalesLandingClient({
       </footer>
 
       <BillingCheckoutModal
-        key={pricingInterval}
+        key={`${pricingInterval}-${selectedPlan}`}
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         defaultInterval={pricingInterval}
+        defaultPlan={selectedPlan}
         isAuthenticated={isAuthenticated}
         userEmail={userEmail}
       />

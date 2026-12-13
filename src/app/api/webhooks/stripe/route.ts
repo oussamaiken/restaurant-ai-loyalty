@@ -45,6 +45,14 @@ export async function POST(request: NextRequest) {
             ? session.subscription
             : session.subscription?.id;
 
+        const rawPlan =
+          session.metadata?.subscription_plan || session.metadata?.plan_tier || 'starter';
+        const resolvedPlan =
+          rawPlan === 'starter' || rawPlan === 'professional' || rawPlan === 'ultimate'
+            ? rawPlan
+            : 'starter';
+        const maxBranches = resolvedPlan === 'ultimate' ? 3 : 1;
+
         if (subscriptionId) {
           const subscription = await stripe.subscriptions.retrieve(subscriptionId);
           await syncStripeSubscriptionToDatabase(admin, subscription, userId);
@@ -55,12 +63,25 @@ export async function POST(request: NextRequest) {
             {
               user_id: userId,
               stripe_customer_id: customerId,
-              plan_tier: session.metadata?.plan_tier || 'single_restaurant',
+              plan_tier: resolvedPlan,
               status: 'active',
-              max_restaurants: 1,
+              max_restaurants: maxBranches,
             },
             { onConflict: 'user_id' }
           );
+        }
+
+        if (userId) {
+          const { error: restPlanErr } = await admin
+            .from('restaurants')
+            .update({
+              subscription_plan: resolvedPlan,
+              max_branches: maxBranches,
+            })
+            .eq('owner_id', userId);
+          if (restPlanErr && restPlanErr.code !== '42703' && restPlanErr.code !== 'PGRST204') {
+            console.error('[Stripe Webhook] Failed updating restaurant subscription_plan:', restPlanErr);
+          }
         }
         break;
       }

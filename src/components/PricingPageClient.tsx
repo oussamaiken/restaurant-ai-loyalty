@@ -151,7 +151,7 @@ export function PricingPageClient({
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              {tr('Monthly (40,000 Ft/mo)', 'Havi (40 000 Ft/hó)')}
+              {tr('Monthly (12 900 Ft/mo)', 'Havi (12 900 Ft/hó)')}
             </button>
             <button
               type="button"
@@ -162,9 +162,9 @@ export function PricingPageClient({
                   : 'text-stone-700 hover:text-stone-900'
               }`}
             >
-              {tr('3 Months (100,000 Ft)', '3 hónap (100 000 Ft)')}
+              {tr('3 Months (32 895 Ft)', '3 hónap (32 895 Ft)')}
               <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
-                {tr('Save 20,000 Ft', '20 000 Ft megtakarítás')}
+                {tr('Save 15%', '15% kedvezmény')}
               </span>
             </button>
           </div>
@@ -188,8 +188,8 @@ export function PricingPageClient({
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900">
                 {interval === 'monthly'
-                  ? tr('40,000 Ft', '40 000 Ft')
-                  : tr('100,000 Ft', '100 000 Ft')}
+                  ? tr('12 900 Ft', '12 900 Ft')
+                  : tr('32 895 Ft', '32 895 Ft')}
               </span>
               <span className="text-sm font-bold text-stone-500">
                 {interval === 'monthly' ? tr('/ month', '/ hó') : tr('/ 3 months', '/ 3 hó')}

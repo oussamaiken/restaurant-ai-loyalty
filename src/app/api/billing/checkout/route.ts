@@ -20,6 +20,7 @@ const checkoutSchema = z.object({
   mode: z.enum(['signup', 'signin']).optional().default('signup'),
   billingInterval: z.enum(['monthly', 'quarterly', 'annual']).optional().default('monthly'),
   businessCategory: z.string().trim().max(40).optional().default('restaurant'),
+  plan: z.enum(['starter', 'professional', 'ultimate']).optional().default('professional'),
 }).strict();
 
 export async function POST(request: NextRequest) {
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { email, password, mode, billingInterval, businessCategory } = parsed.data;
+  const { email, password, mode, billingInterval, businessCategory, plan } = parsed.data;
   const supabase = await createClient();
   const admin = createAdminClient();
 
@@ -212,18 +213,22 @@ export async function POST(request: NextRequest) {
     allow_promotion_codes: true,
     metadata: {
       user_id: user.id,
-      plan_tier: 'single_restaurant',
+      plan_tier: plan,
+      subscription_plan: plan,
+      max_branches: plan === 'ultimate' ? '3' : '1',
       billing_interval: billingInterval,
       business_category: businessCategory,
     },
     subscription_data: {
       metadata: {
         user_id: user.id,
-        plan_tier: 'single_restaurant',
+        plan_tier: plan,
+        subscription_plan: plan,
+        max_branches: plan === 'ultimate' ? '3' : '1',
         business_category: businessCategory,
       },
     },
-    success_url: `${origin}/onboarding?checkout=success&session_id={CHECKOUT_SESSION_ID}&category=${encodeURIComponent(businessCategory)}`,
+    success_url: `${origin}/onboarding?checkout=success&session_id={CHECKOUT_SESSION_ID}&category=${encodeURIComponent(businessCategory)}&plan=${encodeURIComponent(plan)}`,
     cancel_url: `${origin}/pricing?checkout=canceled`,
   });
 
