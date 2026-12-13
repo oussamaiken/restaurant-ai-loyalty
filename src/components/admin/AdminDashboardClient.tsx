@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Layers,
   Loader2,
+  Lock,
   Plus,
   UtensilsCrossed,
   Users,
@@ -52,7 +53,14 @@ import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { AppBackButton } from '@/components/ui/AppBackButton';
+import { UpgradeModal } from '@/components/ui/UpgradeModal';
 import { useLanguage } from '@/lib/i18n';
+import {
+  hasFeature,
+  normalizePlan,
+  type PlanFeature,
+  type SubscriptionPlan,
+} from '@/lib/plans';
 import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
@@ -160,6 +168,9 @@ export function AdminDashboardClient({
   const [addBranchOpen, setAddBranchOpen] = useState(false);
   const [switchingBranchId, setSwitchingBranchId] = useState<string | null>(null);
   const [chainRefreshCounter, setChainRefreshCounter] = useState(0);
+  const [upgradeFeature, setUpgradeFeature] = useState<PlanFeature | null>(null);
+  const [switchingPlan, setSwitchingPlan] = useState(false);
+  const currentPlan = normalizePlan(restaurant?.subscription_plan);
   const navRef = useRef<HTMLElement | null>(null);
   const branchDropdownRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -266,9 +277,55 @@ export function AdminDashboardClient({
   }
 
   function selectNavTab(tab: AdminTab) {
+    if (tab === 'chain' && !hasFeature(currentPlan, 'multi_branch')) {
+      setOpenDropdown(null);
+      setBranchDropdownOpen(false);
+      setUpgradeFeature('multi_branch');
+      return;
+    }
+    if (tab === 'finance' && !hasFeature(currentPlan, 'inventory_profit')) {
+      setOpenDropdown(null);
+      setBranchDropdownOpen(false);
+      setUpgradeFeature('inventory_profit');
+      return;
+    }
+    if (tab === 'payroll' && !hasFeature(currentPlan, 'payroll')) {
+      setOpenDropdown(null);
+      setBranchDropdownOpen(false);
+      setUpgradeFeature('payroll');
+      return;
+    }
     setActiveTab(tab);
     setOpenDropdown(null);
     setBranchDropdownOpen(false);
+  }
+
+  async function handleSuperAdminPlanChange(nextPlan: SubscriptionPlan) {
+    if (!restaurant || switchingPlan) return;
+    setSwitchingPlan(true);
+    const nextMaxBranches = nextPlan === 'ultimate' ? 3 : 1;
+    setRestaurant((prev) =>
+      prev ? { ...prev, subscription_plan: nextPlan, max_branches: nextMaxBranches } : prev
+    );
+    setBranches((prev) =>
+      prev.map((b) =>
+        b.id === restaurant.id
+          ? { ...b, subscription_plan: nextPlan, max_branches: nextMaxBranches }
+          : b
+      )
+    );
+    try {
+      await fetch('/api/admin/restaurant', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription_plan: nextPlan,
+          max_branches: nextMaxBranches,
+        }),
+      });
+    } finally {
+      setSwitchingPlan(false);
+    }
   }
 
   async function handleSwitchBranch(targetBranchId: string) {
@@ -573,8 +630,14 @@ export function AdminDashboardClient({
                         <Layers className="h-3.5 w-3.5" />
                       </span>
                       <div>
-                        <p className="text-xs font-black text-[#18181B]">
+                        <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
                           {t('nav.allBranchesChainSummary')}
+                          {!hasFeature(currentPlan, 'multi_branch') && (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 border border-amber-300">
+                              <Lock className="h-2.5 w-2.5" />
+                              ULTIMATE
+                            </span>
+                          )}
                         </p>
                         <p className="text-[10px] text-stone-500">
                           {t('nav.combinedSalesProfitStock')}
@@ -626,12 +689,25 @@ export function AdminDashboardClient({
                       type="button"
                       onClick={() => {
                         setBranchDropdownOpen(false);
+                        if (!hasFeature(currentPlan, 'multi_branch')) {
+                          setUpgradeFeature('multi_branch');
+                          return;
+                        }
                         setAddBranchOpen(true);
                       }}
                       className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-2 text-xs font-black uppercase tracking-wide text-white hover:bg-[#C2410C] transition"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      {hasFeature(currentPlan, 'multi_branch') ? (
+                        <Plus className="h-3.5 w-3.5" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
                       {t('nav.addNewBranch')}
+                      {!hasFeature(currentPlan, 'multi_branch') && (
+                        <span className="rounded bg-black/25 px-1.5 py-0.5 text-[9px] font-black">
+                          ULTIMATE
+                        </span>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -640,6 +716,27 @@ export function AdminDashboardClient({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {isSuperAdmin && (
+              <select
+                aria-label="Super-Admin Plan Switcher"
+                value={currentPlan}
+                disabled={switchingPlan}
+                onChange={(e) =>
+                  void handleSuperAdminPlanChange(e.target.value as SubscriptionPlan)
+                }
+                className="rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200 outline-none hover:bg-white/15"
+              >
+                <option value="starter" className="text-stone-900">
+                  Plan: Starter (12 900 Ft)
+                </option>
+                <option value="professional" className="text-stone-900">
+                  Plan: Pro (24 900 Ft)
+                </option>
+                <option value="ultimate" className="text-stone-900">
+                  Plan: Ultimate (49 900 Ft)
+                </option>
+              </select>
+            )}
             <LanguageToggle />
             <button
               type="button"
@@ -802,22 +899,50 @@ export function AdminDashboardClient({
                     placement="right"
                     className="w-full"
                   >
-                    <Link
-                      href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                      onClick={() => setOpenDropdown(null)}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
-                          <ChefHat className="h-3.5 w-3.5" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-black text-[#18181B]">{t('nav.kds')}</p>
-                          <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
+                    {hasFeature(currentPlan, 'kds') ? (
+                      <Link
+                        href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                        onClick={() => setOpenDropdown(null)}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
+                            <ChefHat className="h-3.5 w-3.5" />
+                          </span>
+                          <div>
+                            <p className="text-xs font-black text-[#18181B]">{t('nav.kds')}</p>
+                            <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
+                          </div>
                         </div>
-                      </div>
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                    </Link>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenDropdown(null);
+                          setUpgradeFeature('kds');
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-200 text-stone-600">
+                            <ChefHat className="h-3.5 w-3.5" />
+                          </span>
+                          <div>
+                            <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+                              {t('nav.kds')}
+                              <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-cyan-800 border border-cyan-300">
+                                <Lock className="h-2.5 w-2.5" />
+                                PRO
+                              </span>
+                            </p>
+                            <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
+                          </div>
+                        </div>
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-cyan-600" />
+                      </button>
+                    )}
                   </ActionTooltip>
                 </div>
               </div>
@@ -881,6 +1006,12 @@ export function AdminDashboardClient({
                   {businessItems.map((item) => {
                     const ItemIcon = item.icon;
                     const active = activeTab === item.id;
+                    const lockedBadge =
+                      item.id === 'finance' && !hasFeature(currentPlan, 'inventory_profit')
+                        ? 'ULTIMATE'
+                        : item.id === 'payroll' && !hasFeature(currentPlan, 'payroll')
+                          ? 'ULTIMATE'
+                          : null;
                     return (
                       <button
                         key={item.id}
@@ -901,7 +1032,15 @@ export function AdminDashboardClient({
                             <ItemIcon className="h-3.5 w-3.5" />
                           </span>
                           <div>
-                            <p className="text-xs font-black text-[#18181B]">{item.label}</p>
+                            <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+                              {item.label}
+                              {lockedBadge && (
+                                <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 border border-amber-300">
+                                  <Lock className="h-2.5 w-2.5" />
+                                  {lockedBadge}
+                                </span>
+                              )}
+                            </p>
                             <p className="text-[10px] text-stone-500">{item.description}</p>
                           </div>
                         </div>
@@ -1055,6 +1194,14 @@ export function AdminDashboardClient({
             setActiveTab('overview');
             router.refresh();
           }}
+        />
+      )}
+      {upgradeFeature && (
+        <UpgradeModal
+          feature={upgradeFeature}
+          currentPlan={currentPlan}
+          restaurantName={restaurant.name}
+          onClose={() => setUpgradeFeature(null)}
         />
       )}
     </div>

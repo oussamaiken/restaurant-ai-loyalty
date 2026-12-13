@@ -30,6 +30,7 @@ export type ExpenseCategory =
 export type ExpensePaymentMethod = 'cash' | 'card' | 'bank_transfer';
 export type VatMode = 'standard_hu' | 'aam';
 export type NtakCategory = 'ETEL' | 'ALKOHOLMENTES' | 'ALKOHOLOS' | 'EGYEB';
+export type SubscriptionPlan = 'starter' | 'professional' | 'ultimate';
 
 export type DailyClosure = {
   id: string;
@@ -326,6 +327,8 @@ export type Restaurant = {
   szamlazz_prefix?: string | null;
   vat_mode?: VatMode;
   ntak_reg_number?: string | null;
+  subscription_plan?: SubscriptionPlan;
+  max_branches?: number;
   created_at: string;
   updated_at: string;
 };
@@ -369,6 +372,8 @@ export type PublicRestaurant = Pick<
   | 'stamp_card_icon'
   | 'stamp_card_bg_overlay'
   | 'default_language'
+  | 'subscription_plan'
+  | 'max_branches'
 >;
 
 export type MenuItem = {
@@ -539,6 +544,8 @@ export type Database = {
           szamlazz_prefix?: string | null;
           vat_mode?: VatMode;
           ntak_reg_number?: string | null;
+          subscription_plan?: SubscriptionPlan;
+          max_branches?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -589,6 +596,8 @@ export type Database = {
           szamlazz_prefix: string | null;
           vat_mode: VatMode;
           ntak_reg_number: string | null;
+          subscription_plan: SubscriptionPlan;
+          max_branches: number;
           created_at: string;
           updated_at: string;
         }>;

@@ -4,6 +4,7 @@ import {
   loadDayFiscalData,
   NTAK_CATEGORY_LABELS,
 } from '@/lib/fiscal';
+import { hasFeature } from '@/lib/plans';
 import type { NtakCategory } from '@/types/database';
 
 function csvEscape(value: string | number): string {
@@ -15,6 +16,13 @@ export async function GET(request: NextRequest) {
   const restaurantSlug = request.nextUrl.searchParams.get('restaurantSlug');
   const auth = await authorizeFiscalStaffOrOwner(request, restaurantSlug);
   if ('error' in auth) return auth.error;
+
+  if (!hasFeature(auth.restaurant.subscription_plan, 'ntak_reports')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'professional' },
+      { status: 403 }
+    );
+  }
 
   const rawDate = request.nextUrl.searchParams.get('date') || new Date().toISOString().slice(0, 10);
   const businessDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)

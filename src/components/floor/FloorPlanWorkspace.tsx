@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Grid,
   LayoutTemplate,
+  Lock,
   Maximize2,
   Minimize2,
   Minus,
@@ -43,7 +44,9 @@ import { ReservationTimelineGrid } from '@/components/ReservationTimelineGrid';
 import { ZReportModal } from '@/components/pos/ZReportModal';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { UpgradeModal } from '@/components/ui/UpgradeModal';
 import { useLanguage } from '@/lib/i18n';
+import { hasFeature, normalizePlan, type PlanFeature } from '@/lib/plans';
 import { getTodayIsoDate } from '@/lib/bookings';
 import { formatPrice } from '@/lib/currency';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
@@ -63,7 +66,7 @@ interface FloorPlanWorkspaceProps {
   restaurant: Pick<
     Restaurant,
     'id' | 'name' | 'slug' | 'business_category' | 'brand_primary_color' | 'brand_accent_color' | 'logo_url'
-  > & { currency?: string; payment_timing?: PaymentTiming };
+  > & { currency?: string; payment_timing?: PaymentTiming; subscription_plan?: Restaurant['subscription_plan'] };
   initialTables: VenueTable[];
   floorTableAvailable?: boolean;
   bookings: Booking[];
@@ -197,6 +200,11 @@ export function FloorPlanWorkspace({
     initialOrder: TableOrderWithItems | null;
   } | null>(null);
   const [showZReportModal, setShowZReportModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState<PlanFeature | null>(null);
+  const currentPlan = normalizePlan(restaurant.subscription_plan);
+  const canUsePos = hasFeature(currentPlan, 'pos');
+  const canUseKds = hasFeature(currentPlan, 'kds');
+  const canUseZReport = hasFeature(currentPlan, 'z_report_close');
   const [, setTimerTick] = useState(0);
 
   useEffect(() => {
@@ -776,6 +784,10 @@ export function FloorPlanWorkspace({
   }
 
   function handleSeatAndOpenPos(table: VenueTable, preferredSize?: number) {
+    if (!canUsePos) {
+      setUpgradeFeature('pos');
+      return;
+    }
     const existingOrder = openOrderByTableId.get(table.id) ?? null;
     if (table.status === 'available' || table.status === 'cleaning') {
       const nextCount = Math.max(1, preferredSize ?? 1);
@@ -950,17 +962,26 @@ export function FloorPlanWorkspace({
                 >
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      if (!canUsePos) {
+                        setUpgradeFeature('pos');
+                        return;
+                      }
                       setPosModalTarget({
                         table: null,
                         orderType: 'takeaway',
                         initialOrder: null,
-                      })
-                    }
+                      });
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition whitespace-nowrap"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    {canUsePos ? <Plus className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
                     {t('floor.newTakeawayOrder')}
+                    {!canUsePos && (
+                      <span className="rounded bg-black/25 px-1.5 py-0.5 text-[9px] font-black">
+                        PRO
+                      </span>
+                    )}
                   </button>
                 </ActionTooltip>
 
@@ -968,13 +989,27 @@ export function FloorPlanWorkspace({
                   text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
                   placement="bottom"
                 >
-                  <Link
-                    href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition whitespace-nowrap"
-                  >
-                    <ChefHat className="h-3.5 w-3.5" />
-                    {t('floor.kitchenDisplay')}
-                  </Link>
+                  {canUseKds ? (
+                    <Link
+                      href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition whitespace-nowrap"
+                    >
+                      <ChefHat className="h-3.5 w-3.5" />
+                      {t('floor.kitchenDisplay')}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setUpgradeFeature('kds')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition whitespace-nowrap"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      {t('floor.kitchenDisplay')}
+                      <span className="rounded bg-cyan-500/30 px-1.5 py-0.5 text-[9px] font-black text-cyan-200">
+                        PRO
+                      </span>
+                    </button>
+                  )}
                 </ActionTooltip>
 
                 <ActionTooltip
@@ -983,11 +1018,26 @@ export function FloorPlanWorkspace({
                 >
                   <button
                     type="button"
-                    onClick={() => setShowZReportModal(true)}
+                    onClick={() => {
+                      if (!canUseZReport) {
+                        setUpgradeFeature('z_report_close');
+                        return;
+                      }
+                      setShowZReportModal(true);
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C]/60 hover:text-[#EA580C] transition whitespace-nowrap"
                   >
-                    <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
+                    {canUseZReport ? (
+                      <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 text-cyan-600" />
+                    )}
                     Z-Report
+                    {!canUseZReport && (
+                      <span className="rounded bg-cyan-100 px-1.5 py-0.5 text-[9px] font-black text-cyan-800">
+                        PRO
+                      </span>
+                    )}
                   </button>
                 </ActionTooltip>
               </>
@@ -2054,6 +2104,14 @@ export function FloorPlanWorkspace({
               text: `Z-Report saved for ${rep.report_date} (Gross sales: ${formatPrice(rep.total_gross_sales, restaurant.currency || 'HUF')})`,
             });
           }}
+        />
+      )}
+      {upgradeFeature && (
+        <UpgradeModal
+          feature={upgradeFeature}
+          currentPlan={currentPlan}
+          restaurantName={restaurant.name}
+          onClose={() => setUpgradeFeature(null)}
         />
       )}
     </div>

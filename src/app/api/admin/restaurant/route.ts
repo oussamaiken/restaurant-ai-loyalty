@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { authorizeRole } from '@/lib/authGuard';
+import { env } from '@/lib/env';
 import type { Restaurant } from '@/types/database';
 
 const restaurantUpsertSchema = z.object({
@@ -60,6 +61,8 @@ const restaurantUpsertSchema = z.object({
   szamlazz_prefix: z.string().trim().max(12).optional(),
   vat_mode: z.enum(['standard_hu', 'aam']).optional(),
   ntak_reg_number: z.string().trim().max(60).nullable().optional(),
+  subscription_plan: z.enum(['starter', 'professional', 'ultimate']).optional(),
+  max_branches: z.coerce.number().int().min(1).max(50).optional(),
 }).strict();
 
 export async function GET() {
@@ -152,10 +155,26 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    const updatePayload = { ...parsed.data };
+    if ('subscription_plan' in updatePayload || 'max_branches' in updatePayload) {
+      const ownerCtx = await getAuthenticatedOwnerContext();
+      const email = (ownerCtx?.userEmail || '').trim().toLowerCase();
+      const isSuperAdmin = email.length > 0 && env.superAdminEmails().includes(email);
+      if (!isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Only platform super-admins can change subscription plans directly.' },
+          { status: 403 }
+        );
+      }
+      if (updatePayload.subscription_plan && !updatePayload.max_branches) {
+        updatePayload.max_branches = updatePayload.subscription_plan === 'ultimate' ? 3 : 1;
+      }
+    }
+
     const admin = createAdminClient();
     let { data, error } = await admin
       .from('restaurants')
-      .update(parsed.data)
+      .update(updatePayload)
       .eq('id', ctx.restaurant.id)
       .eq('owner_id', ctx.userId)
       .select('*')
@@ -169,9 +188,11 @@ export async function PATCH(request: NextRequest) {
         error.message?.includes('payment_timing') ||
         error.message?.includes('szamlazz_') ||
         error.message?.includes('vat_mode') ||
-        error.message?.includes('ntak_reg_number'))
+        error.message?.includes('ntak_reg_number') ||
+        error.message?.includes('subscription_plan') ||
+        error.message?.includes('max_branches'))
     ) {
-      const restPayload = { ...parsed.data };
+      const restPayload = { ...updatePayload };
       if (error.message?.includes('payment_timing')) {
         delete restPayload.payment_timing;
       }
@@ -183,12 +204,16 @@ export async function PATCH(request: NextRequest) {
         error.code === 'PGRST204' ||
         error.message?.includes('szamlazz_') ||
         error.message?.includes('vat_mode') ||
-        error.message?.includes('ntak_reg_number')
+        error.message?.includes('ntak_reg_number') ||
+        error.message?.includes('subscription_plan') ||
+        error.message?.includes('max_branches')
       ) {
         delete restPayload.szamlazz_agent_key;
         delete restPayload.szamlazz_prefix;
         delete restPayload.vat_mode;
         delete restPayload.ntak_reg_number;
+        delete restPayload.subscription_plan;
+        delete restPayload.max_branches;
       }
       const retry = await admin
         .from('restaurants')

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizeRole } from '@/lib/authGuard';
+import { hasFeature } from '@/lib/plans';
 import { hashPinScrypt } from '@/lib/promo';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type {
@@ -101,6 +102,12 @@ function isMissingScheduleTableError(err: { code?: string; message?: string } | 
 export async function GET(request: NextRequest) {
   const guard = await authorizeRole(request, null, ['owner', 'manager']);
   if ('error' in guard) return guard.error;
+  if (!hasFeature(guard.restaurant.subscription_plan, 'payroll')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'ultimate' },
+      { status: 403 }
+    );
+  }
 
   const { month, startDate, endDate } = getMonthBounds(
     request.nextUrl.searchParams.get('month')
@@ -495,6 +502,12 @@ const payrollPostSchema = z.discriminatedUnion('entity', [
 export async function POST(request: NextRequest) {
   const guard = await authorizeRole(request, null, ['owner', 'manager']);
   if ('error' in guard) return guard.error;
+  if (!hasFeature(guard.restaurant.subscription_plan, 'payroll')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'ultimate' },
+      { status: 403 }
+    );
+  }
 
   let body: unknown;
   try {
@@ -818,6 +831,12 @@ const payrollPatchSchema = z.discriminatedUnion('entity', [
 export async function PATCH(request: NextRequest) {
   const guard = await authorizeRole(request, null, ['owner', 'manager']);
   if ('error' in guard) return guard.error;
+  if (!hasFeature(guard.restaurant.subscription_plan, 'payroll')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'ultimate' },
+      { status: 403 }
+    );
+  }
 
   let body: unknown;
   try {
@@ -961,6 +980,12 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const guard = await authorizeRole(request, null, ['owner', 'manager']);
   if ('error' in guard) return guard.error;
+  if (!hasFeature(guard.restaurant.subscription_plan, 'payroll')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'ultimate' },
+      { status: 403 }
+    );
+  }
 
   const parsedQuery = deletePayrollQuerySchema.safeParse(
     Object.fromEntries(request.nextUrl.searchParams.entries())

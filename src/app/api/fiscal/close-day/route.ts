@@ -5,6 +5,7 @@ import {
   issueSzamlazzInvoiceForOrder,
   loadDayFiscalData,
 } from '@/lib/fiscal';
+import { hasFeature } from '@/lib/plans';
 import { sanitizeText } from '@/lib/sanitize';
 
 const closeDaySchema = z
@@ -36,6 +37,13 @@ export async function POST(request: NextRequest) {
     const body = parsed.data;
     const auth = await authorizeFiscalStaffOrOwner(request, body.restaurantSlug);
     if ('error' in auth) return auth.error;
+
+    if (!hasFeature(auth.restaurant.subscription_plan, 'z_report_close')) {
+      return NextResponse.json(
+        { error: 'Upgrade required', requiredPlan: 'professional' },
+        { status: 403 }
+      );
+    }
 
     const businessDate = body.businessDate ?? new Date().toISOString().slice(0, 10);
     const data = await loadDayFiscalData({

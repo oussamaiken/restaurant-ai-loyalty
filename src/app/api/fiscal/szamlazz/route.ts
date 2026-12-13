@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizeFiscalStaffOrOwner, issueSzamlazzInvoiceForOrder } from '@/lib/fiscal';
+import { hasFeature } from '@/lib/plans';
 import { sanitizeText } from '@/lib/sanitize';
 import type { MenuItem, TableOrder, TableOrderItem, TableOrderWithItems } from '@/types/database';
 
@@ -31,6 +32,13 @@ export async function POST(request: NextRequest) {
     const body = parsed.data;
     const auth = await authorizeFiscalStaffOrOwner(request, body.restaurantSlug);
     if ('error' in auth) return auth.error;
+
+    if (!hasFeature(auth.restaurant.subscription_plan, 'szamlazz_nav')) {
+      return NextResponse.json(
+        { error: 'Upgrade required', requiredPlan: 'professional' },
+        { status: 403 }
+      );
+    }
 
     if (body.invoiceType === 'company') {
       const cleanTax = (body.buyerTaxNumber || '').trim();

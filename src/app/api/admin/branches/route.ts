@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ACTIVE_BRANCH_COOKIE, getAuthenticatedOwnerContext } from '@/lib/admin-auth';
 import { authorizeRole } from '@/lib/authGuard';
+import { hasFeature } from '@/lib/plans';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { Database, InventoryUnit, Restaurant } from '@/types/database';
 
@@ -354,6 +355,23 @@ export async function POST(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!ctx.hasActiveAccess) {
     return NextResponse.json({ error: 'Active owner subscription required.' }, { status: 402 });
+  }
+  const activePlan = ctx.restaurant?.subscription_plan ?? ctx.restaurants[0]?.subscription_plan;
+  if (!hasFeature(activePlan, 'multi_branch')) {
+    return NextResponse.json(
+      { error: 'Upgrade required', requiredPlan: 'ultimate' },
+      { status: 403 }
+    );
+  }
+  const maxBranches = ctx.restaurant?.max_branches ?? 3;
+  if (ctx.restaurants.length >= maxBranches) {
+    return NextResponse.json(
+      {
+        error: `Branch limit reached (${maxBranches}). Contact hello@ourtablo.com to add more locations.`,
+        requiredPlan: 'ultimate',
+      },
+      { status: 403 }
+    );
   }
 
   let body: unknown;
