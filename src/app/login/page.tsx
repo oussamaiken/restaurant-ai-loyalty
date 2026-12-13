@@ -9,7 +9,6 @@ import { VisitLoopLogo } from '@/components/VisitLoopLogo';
 import { BrushButton } from '@/components/BrushButton';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
-import { createClient } from '@/lib/supabase/client';
 
 export default function OwnerLoginPage() {
   const router = useRouter();
@@ -28,40 +27,42 @@ export default function OwnerLoginPage() {
     setLoading(true);
 
     try {
-      const supabase = createClient();
-
-      if (mode === 'signin') {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
           email: email.trim(),
           password,
-        });
-        if (signInError) {
-          setError(signInError.message);
-          return;
-        }
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        hasSession?: boolean;
+      };
+
+      if (!res.ok) {
+        setError(
+          data.error ||
+            tr(
+              'Authentication failed. Please check your credentials.',
+              'Sikertelen hitelesítés. Kérjük, ellenőrizze adatait.'
+            )
+        );
+        return;
+      }
+
+      if (mode === 'signin' || data.hasSession) {
         router.push('/admin');
         router.refresh();
       } else {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-        });
-        if (signUpError) {
-          setError(signUpError.message);
-          return;
-        }
-        if (data.session) {
-          router.push('/admin');
-          router.refresh();
-        } else {
-          setMessage(
-            tr(
-              'Account created! Check your email inbox to confirm, then sign in.',
-              'A fiók létrejött! Ellenőrizd az e-mail fiókodat a megerősítéshez, majd jelentkezz be.'
-            )
-          );
-          setMode('signin');
-        }
+        setMessage(
+          tr(
+            'Account created! Check your email inbox to confirm, then sign in.',
+            'A fiók létrejött! Ellenőrizd az e-mail fiókodat a megerősítéshez, majd jelentkezz be.'
+          )
+        );
+        setMode('signin');
       }
     } catch {
       setError(

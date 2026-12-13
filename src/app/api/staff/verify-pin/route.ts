@@ -7,6 +7,14 @@ import {
   verifyPinConstantTime,
   verifyStaffSession,
 } from '@/lib/promo';
+import {
+  buildRateLimitKey,
+  checkRateLimit,
+  clearRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+  recordFailedAttempt,
+} from '@/lib/rateLimit';
 import type { Restaurant } from '@/types/database';
 
 const pinSchema = z.object({
@@ -57,6 +65,18 @@ export async function POST(request: NextRequest) {
     }
 
     const { restaurantSlug, pin } = parsed.data;
+    const cleanSlug = restaurantSlug.trim().toLowerCase();
+    const ip = getClientIp(request);
+    const limitKeys = [
+      buildRateLimitKey('staff_pin', ip, cleanSlug),
+      buildRateLimitKey('staff_pin_ip', ip),
+    ];
+
+    const guard = checkRateLimit(limitKeys);
+    if (!guard.allowed) {
+      return rateLimitExceededResponse(guard.retryAfterSeconds);
+    }
+
     const supabase = createAdminClient();
     const { data: restaurant } = await supabase
       .from('restaurants')
@@ -65,12 +85,22 @@ export async function POST(request: NextRequest) {
       .maybeSingle<Pick<Restaurant, 'id' | 'name' | 'slug' | 'staff_pin' | 'brand_primary_color'>>();
 
     if (!restaurant) {
+      const nextState = recordFailedAttempt(limitKeys);
+      if (nextState.locked) {
+        return rateLimitExceededResponse(nextState.retryAfterSeconds);
+      }
       return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
     }
 
     if (!verifyPinConstantTime(pin, restaurant.staff_pin)) {
+      const nextState = recordFailedAttempt(limitKeys);
+      if (nextState.locked) {
+        return rateLimitExceededResponse(nextState.retryAfterSeconds);
+      }
       return NextResponse.json({ error: 'Incorrect 4-digit staff PIN' }, { status: 401 });
     }
+
+    clearRateLimit(limitKeys);
 
     const sessionToken = signStaffSession(restaurant.id);
     const response = NextResponse.json({

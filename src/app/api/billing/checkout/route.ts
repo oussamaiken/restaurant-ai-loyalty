@@ -3,6 +3,14 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
+import {
+  buildRateLimitKey,
+  checkRateLimit,
+  clearRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+  recordFailedAttempt,
+} from '@/lib/rateLimit';
 import { getStripeClient } from '@/lib/stripe';
 import type { Subscription } from '@/types/database';
 
@@ -58,6 +66,16 @@ export async function POST(request: NextRequest) {
     }
 
     const normalizedEmail = email.toLowerCase();
+    const ip = getClientIp(request);
+    const limitKeys = [
+      buildRateLimitKey('checkout_auth', ip, normalizedEmail),
+      buildRateLimitKey('auth_ip', ip),
+    ];
+
+    const guard = checkRateLimit(limitKeys);
+    if (!guard.allowed) {
+      return rateLimitExceededResponse(guard.retryAfterSeconds);
+    }
 
     if (mode === 'signin') {
       const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
@@ -65,11 +83,16 @@ export async function POST(request: NextRequest) {
         password,
       });
       if (signInErr || !signInData.user) {
+        const nextState = recordFailedAttempt(limitKeys);
+        if (nextState.locked) {
+          return rateLimitExceededResponse(nextState.retryAfterSeconds);
+        }
         return NextResponse.json(
           { error: signInErr?.message || 'Invalid email or password' },
           { status: 401 }
         );
       }
+      clearRateLimit(limitKeys);
       user = signInData.user;
     } else {
       const { data: createdData, error: createErr } = await admin.auth.admin.createUser({
@@ -88,11 +111,16 @@ export async function POST(request: NextRequest) {
               password,
             });
           if (fallbackErr || !fallbackSignIn.user) {
+            const nextState = recordFailedAttempt(limitKeys);
+            if (nextState.locked) {
+              return rateLimitExceededResponse(nextState.retryAfterSeconds);
+            }
             return NextResponse.json(
               { error: 'An account with this email already exists. Please switch to Sign In.' },
               { status: 409 }
             );
           }
+          clearRateLimit(limitKeys);
           user = fallbackSignIn.user;
         } else {
           return NextResponse.json({ error: createErr.message }, { status: 400 });
@@ -108,6 +136,7 @@ export async function POST(request: NextRequest) {
             { status: 500 }
           );
         }
+        clearRateLimit(limitKeys);
         user = signInData.user;
       }
     }
