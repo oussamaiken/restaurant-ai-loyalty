@@ -13,6 +13,7 @@ import { sanitizeText } from '@/lib/sanitize';
 import type { Booking, Database } from '@/types/database';
 
 const createBookingSchema = z.object({
+  restaurantSlug: z.string().trim().max(120).optional(),
   guest_name: z.string().trim().min(2, 'Guest name is required').max(120),
   guest_phone: z.string().trim().max(40).optional().default(''),
   guest_email: z.string().trim().email('Invalid email address').or(z.literal('')).optional().default(''),
@@ -26,6 +27,7 @@ const createBookingSchema = z.object({
 }).strict();
 
 const patchBookingSchema = z.object({
+  restaurantSlug: z.string().trim().max(120).optional(),
   id: z.string().uuid(),
   status: z.enum(['confirmed', 'checked_in', 'completed', 'cancelled', 'no_show']).optional(),
   notes: z.string().trim().max(500).optional(),

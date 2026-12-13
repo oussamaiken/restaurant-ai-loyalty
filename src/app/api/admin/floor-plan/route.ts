@@ -26,6 +26,7 @@ const putFloorPlanSchema = z.object({
 }).strict();
 
 const patchTableStatusSchema = z.object({
+  restaurantSlug: z.string().trim().max(120).optional(),
   id: z.string().uuid(),
   status: z.enum(['available', 'occupied', 'reserved', 'cleaning']),
   seated_count: z.coerce.number().int().min(0).max(40).optional(),

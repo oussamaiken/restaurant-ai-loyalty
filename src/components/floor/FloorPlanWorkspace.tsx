@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   CalendarCheck,
+  CalendarRange,
   Check,
   ChefHat,
   Clock,
@@ -36,6 +37,7 @@ import {
   TableShapeSvg,
 } from '@/components/floor/TableShapes';
 import { TablePosModal } from '@/components/pos/TablePosModal';
+import { ReservationTimelineGrid } from '@/components/ReservationTimelineGrid';
 import { ZReportModal } from '@/components/pos/ZReportModal';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
@@ -96,7 +98,24 @@ export function FloorPlanWorkspace({
   const storageKey = `vl_floor_plan_${restaurant.id}`;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [fullScreenPos, setFullScreenPos] = useState(fullViewport);
+  const [viewMode, setViewMode] = useState<'2d' | 'timeline'>('2d');
+  const [timelineDate, setTimelineDate] = useState<string>(() => getTodayIsoDate());
+  const [timelineBookingOverrides, setTimelineBookingOverrides] = useState<
+    Record<string, Booking>
+  >({});
+  const [timelineCreatedBookings, setTimelineCreatedBookings] = useState<Booking[]>([]);
   const isStaticViewport = Boolean(onBackToAdmin) || fullScreenPos;
+
+  const mergedTimelineBookings = useMemo(() => {
+    const map = new Map<string, Booking>();
+    for (const b of bookings) {
+      map.set(b.id, timelineBookingOverrides[b.id] ?? b);
+    }
+    for (const created of timelineCreatedBookings) {
+      map.set(created.id, timelineBookingOverrides[created.id] ?? created);
+    }
+    return Array.from(map.values());
+  }, [bookings, timelineBookingOverrides, timelineCreatedBookings]);
 
   function normalizeZoneName(z: string): string {
     if (z === 'Outdoor') return 'Outdoor Terrace';
@@ -778,7 +797,7 @@ export function FloorPlanWorkspace({
       {/* Compact Top Bar: Back Button + Zone Tabs + Status Counters + Action Buttons */}
       <div className="shrink-0 rounded-2xl border border-stone-200/80 bg-white px-3.5 py-2.5 shadow-xs space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Back to Admin + Zone Tabs */}
+          {/* Left: Back to Admin + 2D Floor / Timeline Toggle + Zone Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             {onBackToAdmin && (
               <button
@@ -790,6 +809,36 @@ export function FloorPlanWorkspace({
                 {t('floor.backToAdmin')}
               </button>
             )}
+            <div
+              role="group"
+              aria-label="Reservations View Mode"
+              className="mr-1 inline-flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('2d')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                  viewMode === '2d'
+                    ? 'bg-[#18181B] text-white shadow-xs'
+                    : 'text-stone-600 hover:text-[#18181B]'
+                }`}
+              >
+                <Grid className="h-3 w-3 text-[#EA580C]" />
+                2D Floor
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('timeline')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                  viewMode === 'timeline'
+                    ? 'bg-[#EA580C] text-white shadow-xs'
+                    : 'text-stone-600 hover:text-[#18181B]'
+                }`}
+              >
+                <CalendarRange className="h-3 w-3" />
+                Timeline
+              </button>
+            </div>
             {FLOOR_ZONES.map((zone) => {
               const active = activeZone === zone;
               const count = zoneCounts[zone] ?? 0;
@@ -1003,7 +1052,34 @@ export function FloorPlanWorkspace({
         </div>
       )}
 
-      {/* Main Split Workspace: Palette (Design Mode) + Floor Canvas + Inspector/Action Drawer */}
+      {/* Main Workspace: 2D Floor Plan (Primary Default) OR Reservation Timeline Grid */}
+      {viewMode === 'timeline' ? (
+        <div className={isStaticViewport ? 'flex-1 min-h-0 overflow-hidden' : 'min-h-[540px]'}>
+          <ReservationTimelineGrid
+            restaurant={restaurant}
+            tables={tables}
+            bookings={mergedTimelineBookings}
+            selectedDate={timelineDate}
+            onDateChange={setTimelineDate}
+            mode={mode}
+            onBookingCreated={(created) => {
+              setTimelineCreatedBookings((prev) => [created, ...prev]);
+              onBookingSynced?.(created.id, created.service_or_table || '');
+            }}
+            onBookingUpdated={(updated) => {
+              setTimelineBookingOverrides((prev) => ({ ...prev, [updated.id]: updated }));
+            }}
+            onSeatGuestOnFloor={(table, bk) => {
+              void handleLiveStatusUpdate(table, 'occupied', {
+                guestName: bk.guest_name,
+                bookingId: bk.id,
+                reservedTime: bk.time_slot,
+                seatedCount: bk.party_size,
+              });
+            }}
+          />
+        </div>
+      ) : (
       <div
         className={`grid w-full min-w-0 gap-3 ${
           isStaticViewport ? 'flex-1 min-h-0 overflow-hidden' : ''
@@ -1754,6 +1830,7 @@ export function FloorPlanWorkspace({
           </div>
         </div>
       </div>
+      )}
 
       {/* Load Default Template Modal */}
       {showTemplatePicker && (

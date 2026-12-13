@@ -6,6 +6,7 @@ import {
   BellRing,
   CalendarCheck,
   CalendarDays,
+  CalendarRange,
   Check,
   CheckCircle2,
   Clock,
@@ -33,6 +34,7 @@ import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { PacingSettingsModal, WaitlistQueueModal } from '@/components/bookings/PacingAndWaitlistModals';
 import { PreShiftReportModal } from '@/components/bookings/PreShiftReportModal';
+import { ReservationTimelineGrid } from '@/components/ReservationTimelineGrid';
 import {
   BOOKING_SOURCE_META,
   BOOKING_STATUS_META,
@@ -146,6 +148,8 @@ export function BookingsManager({
 
   const [filterTab, setFilterTab] = useState<FilterTab>('all');
   const [selectedDate, setSelectedDate] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'list' | 'timeline'>('list');
+  const [timelineDate, setTimelineDate] = useState<string>(() => getTodayIsoDate());
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<{
@@ -782,40 +786,58 @@ export function BookingsManager({
         </div>
       </div>
 
-      {/* Reservations Tools & Quick Floor Plan Shortcut */}
+      {/* Reservations View Toggle (2D Floor | Timeline | List) & Tools */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {onOpenFloorPlan ? (
-          <ActionTooltip
-            text={tr(
-              'Opens the full-screen Floor Plan map to seat tables and launch POS orders.',
-              'Megnyitja a teljes képernyős alaprajzot asztalok ültetéséhez és kasszás rendelések indításához.'
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={tr('Reservations view mode', 'Foglalási nézet')}
+            className="inline-flex items-center rounded-2xl border border-stone-300/80 bg-white p-1 shadow-xs"
           >
+            {onOpenFloorPlan ? (
+              <button
+                type="button"
+                onClick={onOpenFloorPlan}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black text-stone-700 hover:bg-[#EA580C]/10 hover:text-[#EA580C] transition"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
+                {tr('2D Floor Plan', '2D Alaprajz')}
+              </button>
+            ) : (
+              <Link
+                href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black text-stone-700 hover:bg-[#EA580C]/10 hover:text-[#EA580C] transition"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-[#EA580C]" />
+                {tr('2D Floor Plan', '2D Alaprajz')}
+              </Link>
+            )}
             <button
               type="button"
-              onClick={onOpenFloorPlan}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
+              onClick={() => setViewMode('timeline')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                viewMode === 'timeline'
+                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
             >
-              <LayoutGrid className="h-4 w-4" />
-              {tr('View Floor Plan & Tables', 'Alaprajz és asztalok')}
+              <CalendarRange className="h-3.5 w-3.5" />
+              {tr('Timeline Grid', 'Idővonal')}
             </button>
-          </ActionTooltip>
-        ) : (
-          <ActionTooltip
-            text={tr(
-              'Opens the live Floor Plan and POS terminal for staff seating and table orders.',
-              'Megnyitja az élő alaprajzot és kasszaterminált a személyzeti ültetéshez és asztali rendelésekhez.'
-            )}
-          >
-            <Link
-              href={`/staff/pos?slug=${encodeURIComponent(restaurant.slug)}`}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] transition"
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                viewMode === 'list'
+                  ? 'bg-[#18181B] text-white shadow-xs'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
             >
-              <LayoutGrid className="h-4 w-4" />
-              {tr('View Floor Plan & POS', 'Alaprajz és kassza')}
-            </Link>
-          </ActionTooltip>
-        )}
+              <CalendarCheck className="h-3.5 w-3.5" />
+              {tr('List', 'Lista')}
+            </button>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <ActionTooltip
@@ -870,6 +892,40 @@ export function BookingsManager({
         </div>
       </div>
 
+      {viewMode === 'timeline' ? (
+        <ReservationTimelineGrid
+          restaurant={restaurant}
+          tables={initialVenueTables}
+          bookings={activeList}
+          selectedDate={timelineDate}
+          onDateChange={setTimelineDate}
+          mode={mode}
+          onBookingCreated={(created) => {
+            if (dataSource === 'sample') {
+              setSampleBookings((prev) => [created, ...prev]);
+            } else {
+              setLiveBookings((prev) => {
+                const next = [created, ...prev];
+                onBookingsChange?.(next);
+                return next;
+              });
+            }
+          }}
+          onBookingUpdated={(updated) => {
+            if (dataSource === 'sample') {
+              setSampleBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            } else {
+              setLiveBookings((prev) => {
+                const next = prev.map((b) => (b.id === updated.id ? updated : b));
+                onBookingsChange?.(next);
+                return next;
+              });
+              onStatusChanged?.();
+            }
+          }}
+        />
+      ) : (
+        <>
       {/* Smart Filter Bar & Search */}
       <div className="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-xs space-y-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -1160,6 +1216,8 @@ export function BookingsManager({
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {/* Add Manual Booking / Walk-In Modal */}
