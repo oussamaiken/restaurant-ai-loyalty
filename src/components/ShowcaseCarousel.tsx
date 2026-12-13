@@ -6,6 +6,7 @@ import type { Swiper as SwiperInstance } from 'swiper';
 import { Autoplay, EffectFade, Navigation } from 'swiper/modules';
 import { ArrowLeft2, ArrowRight2, ArrowRight3 } from 'iconsax-reactjs';
 import { BrushBadge } from '@/components/BrushBadge';
+import { useLanguage } from '@/lib/i18n';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 import 'swiper/css/navigation';
@@ -78,12 +79,76 @@ const SHOWCASE_SLIDES: EditorialShowcaseSlide[] = [
   },
 ];
 
-const OUTLINE_ROW_1 = 'VISITLOOP • TABLE RESERVATIONS • SPIN & WIN • VIP PASS • ';
-const OUTLINE_ROW_2 = 'RESTAURANTS • CAFÉS • BISTROS • TERRACES • BAKERIES • ';
+const OUTLINE_ROW_1_EN = 'VISITLOOP • TABLE RESERVATIONS • SPIN & WIN • VIP PASS • ';
+const OUTLINE_ROW_2_EN = 'RESTAURANTS • CAFÉS • BISTROS • TERRACES • BAKERIES • ';
+const OUTLINE_ROW_1_HU = 'VISITLOOP • ASZTALFOGLALÁS • PÖRGESS ÉS NYERJ • VIP KÁRTYA • ';
+const OUTLINE_ROW_2_HU = 'ÉTTERMEK • KÁVÉZÓK • BISZTRÓK • TERASZOK • PÉKSÉGEK • ';
 
 export function ShowcaseCarousel() {
+  const { lang, tr } = useLanguage();
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const outlineRow1 = lang === 'hu' ? OUTLINE_ROW_1_HU : OUTLINE_ROW_1_EN;
+  const outlineRow2 = lang === 'hu' ? OUTLINE_ROW_2_HU : OUTLINE_ROW_2_EN;
+
+  const slides: EditorialShowcaseSlide[] =
+    lang === 'hu'
+      ? [
+          {
+            id: 'bistro',
+            tabLabel: 'Éttermek és Bisztrók',
+            indexLabel: '#01 · BISZTRÓ ÉS ÉTTEREM',
+            industryTag: 'Teljes körű éttermek',
+            metricRibbon: '2.4× több 5★ Google értékelés',
+            headline: 'Cseréld le a statikus QR szórólapot élő foglalásra, digitális étlapra és ajándékokra',
+            subcopy:
+              'A vendégek jutalék nélkül foglalnak asztalt 0–24 órában, az AI pincérrel ellenőrzik az allergéneket, és pörgethetnek egy ajándék italért vagy desszertért.',
+            stickerText: 'VIP KÖR',
+            imageUrl: '/images/showcase/restaurant.jpg',
+            imageAlt: 'Hangulatos étterem és séfajánlatok',
+          },
+          {
+            id: 'cafe',
+            tabLabel: 'Kávézók és Pékségek',
+            indexLabel: '#02 · KÁVÉZÓ ÉS PÉKSÉG',
+            industryTag: 'Specialty kávézók és pékségek',
+            metricRibbon: '+42% visszatérő reggeli vendég',
+            headline: 'Változtasd a reggeli eszpresszó-betérőket mindennapos törzsvendégekké',
+            subcopy:
+              'A pultos és teraszos QR kártyákkal a vendégek azonnal megnézhetik a tejhelyettesítőket és allergéneket, ingyen specialty kávét pörgethetnek, és születésnapi meghívót kapnak.',
+            stickerText: 'KÁVÉKLUB',
+            imageUrl: '/images/hero-cover.jpg',
+            imageAlt: 'Kézműves kávézó asztal friss eszpresszóval és süteménnyel',
+          },
+          {
+            id: 'trattoria',
+            tabLabel: 'Trattoriák és Pizzériák',
+            indexLabel: '#03 · ASZTALTÉRKÉP ÉS VÁRÓLISTA',
+            industryTag: 'Helyi trattoriák',
+            metricRibbon: '41% beváltási arány',
+            headline: 'Ültesd le a betérő vendégeket villámgyors húzható asztaltérképpel',
+            subcopy:
+              'A hosztok egy érintéssel ültethetik a betérőket vagy oszthatják be a foglalásokat a Fő éttermi tér és a Terasz között, míg a telt időpontok automatikusan várólistát gyűjtenek.',
+            stickerText: 'HOSZT PULT',
+            imageUrl: '/images/hero-seafood-pasta.jpg',
+            imageAlt: 'Autentikus tésztaétel egy népszerű trattoriában',
+          },
+          {
+            id: 'patio',
+            tabLabel: 'Brunch és Teraszos Helyek',
+            indexLabel: '#04 · TERASZ ÉS BRUNCH',
+            industryTag: 'Hétvégi brunch és teraszok',
+            metricRibbon: '68% szülinapi kupon beváltás',
+            headline: 'Töltsd fel a hétvégi brunch asztalokat okos kapacitással és e-mail emlékeztetőkkel',
+            subcopy:
+              'Állíts be maximális létszámot 30 perces idősávonként, küldj automatikus emlékeztetőt érkezés előtt 2 órával, és fordítsd a boldog vendégeket 5 csillagos Google értékelésekre.',
+            stickerText: 'NULLA MEGNEMJELENÉS',
+            imageUrl: '/images/showcase/restaurant.jpg',
+            imageAlt: 'Napfényes szabadtéri brunch asztal vendégekre várva',
+          },
+        ]
+      : SHOWCASE_SLIDES;
 
   const handleSelectIndustry = (index: number) => {
     setActiveIndex(index);
@@ -104,13 +169,13 @@ export function ShowcaseCarousel() {
             className="text-7xl md:text-9xl font-black uppercase tracking-wider text-transparent px-4"
             style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.32)' }}
           >
-            {OUTLINE_ROW_1.repeat(4)}
+            {outlineRow1.repeat(4)}
           </span>
           <span
             className="text-7xl md:text-9xl font-black uppercase tracking-wider text-transparent px-4"
             style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.32)' }}
           >
-            {OUTLINE_ROW_1.repeat(4)}
+            {outlineRow1.repeat(4)}
           </span>
         </div>
 
@@ -119,13 +184,13 @@ export function ShowcaseCarousel() {
             className="text-7xl md:text-9xl font-black uppercase tracking-wider text-transparent px-4"
             style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.32)' }}
           >
-            {OUTLINE_ROW_2.repeat(4)}
+            {outlineRow2.repeat(4)}
           </span>
           <span
             className="text-7xl md:text-9xl font-black uppercase tracking-wider text-transparent px-4"
             style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.32)' }}
           >
-            {OUTLINE_ROW_2.repeat(4)}
+            {outlineRow2.repeat(4)}
           </span>
         </div>
       </div>
@@ -140,22 +205,26 @@ export function ShowcaseCarousel() {
             className="px-8 py-2.5"
             contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
           >
-            Restaurant &amp; Café Playbooks
+            {tr('Restaurant & Café Playbooks', 'Éttermi és Kávézói Forgatókönyvek')}
           </BrushBadge>
           <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-white">
-            Built Exclusively For{' '}
-            <span className="text-stroke-white">Restaurants &amp; Cafés</span>
+            {tr('Built Exclusively For', 'Kifejezetten Nekik Készült:')}{' '}
+            <span className="text-stroke-white">
+              {tr('Restaurants & Cafés', 'Éttermek és Kávézók')}
+            </span>
           </h2>
           <p className="text-sm sm:text-base text-orange-50/90 max-w-2xl mx-auto">
-            See how independent restaurants, trattorias, cafés, and bakeries fill every table and
-            bring diners back on autopilot.
+            {tr(
+              'See how independent restaurants, trattorias, cafés, and bakeries fill every table and bring diners back on autopilot.',
+              'Nézd meg, hogyan töltik meg az éttermek, trattoriák, kávézók és pékségek az összes asztalt, és hozzák vissza a vendégeket automatikusan.'
+            )}
           </p>
         </div>
 
         {/* Playbook Switcher Tabs + Prev/Next Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 max-w-4xl mx-auto">
           <div className="flex flex-wrap items-center gap-2">
-            {SHOWCASE_SLIDES.map((slide, idx) => {
+            {slides.map((slide, idx) => {
               const isActive = idx === activeIndex;
               return (
                 <button
@@ -178,7 +247,7 @@ export function ShowcaseCarousel() {
             <button
               type="button"
               onClick={() => swiperRef.current?.slidePrev()}
-              aria-label="Previous dining playbook"
+              aria-label={tr('Previous dining playbook', 'Előző forgatókönyv')}
               className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-white hover:bg-stone-800 transition shadow-sm"
             >
               <ArrowLeft2 size={18} variant="Bulk" color="currentColor" />
@@ -186,7 +255,7 @@ export function ShowcaseCarousel() {
             <button
               type="button"
               onClick={() => swiperRef.current?.slideNext()}
-              aria-label="Next dining playbook"
+              aria-label={tr('Next dining playbook', 'Következő forgatókönyv')}
               className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#18181B] text-white hover:bg-stone-800 transition shadow-sm"
             >
               <ArrowRight2 size={18} variant="Bulk" color="currentColor" />
@@ -209,7 +278,7 @@ export function ShowcaseCarousel() {
           }}
           className="max-w-5xl mx-auto"
         >
-          {SHOWCASE_SLIDES.map((slide) => (
+          {slides.map((slide) => (
             <SwiperSlide key={slide.id}>
               <div className="grid grid-cols-1 lg:grid-cols-12 rounded-[32px] overflow-hidden bg-[#18181B] text-white shadow-2xl border-4 border-[#18181B]">
                 {/* Left: Clean Real Dining Photography */}
@@ -271,11 +340,11 @@ export function ShowcaseCarousel() {
                       href="#pricing"
                       className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300 hover:text-white transition"
                     >
-                      Launch For Your Venue
+                      {tr('Launch For Your Venue', 'Indítsd el az éttermedben')}
                       <ArrowRight3 size={16} variant="Bulk" color="currentColor" />
                     </a>
                     <span className="text-[11px] font-bold text-stone-400">
-                      Zero-commission bookings · Instant QR
+                      {tr('Zero-commission bookings · Instant QR', 'Jutalékmentes foglalás · Azonnali QR')}
                     </span>
                   </div>
                 </div>
