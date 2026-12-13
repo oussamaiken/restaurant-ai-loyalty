@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { GoogleGenAI, type Content } from '@google/genai';
 import { env } from '@/lib/env';
 import { getIndustryPreset } from '@/lib/industryPresets';

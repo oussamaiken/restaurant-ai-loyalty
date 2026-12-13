@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { Resend } from 'resend';
 import { formatBookingShortDate } from '@/lib/bookings';
 import { env } from '@/lib/env';

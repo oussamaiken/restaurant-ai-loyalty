@@ -1,3 +1,5 @@
+import 'server-only';
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value || value.trim().length === 0) {
@@ -29,7 +31,7 @@ export const env = {
   resendApiKey: () => optionalEnv('RESEND_API_KEY'),
   resendFromEmail: () => optionalEnv('RESEND_FROM_EMAIL', 'onboarding@resend.dev'),
   cronSecret: () => requireEnv('CRON_SECRET'),
-  staffSessionSecret: () => requireEnv('STAFF_SESSION_SECRET'),
+  staffSessionSecret: () => optionalEnv('STAFF_SESSION_SECRET') || optionalEnv('SUPABASE_SERVICE_ROLE_KEY'),
   stripeSecretKey: () => optionalEnv('STRIPE_SECRET_KEY'),
   stripePublishableKey: () => optionalEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'),
   stripePriceIdMonthly: () => optionalEnv('STRIPE_PRICE_ID_MONTHLY'),
@@ -37,6 +39,10 @@ export const env = {
     optionalEnv('STRIPE_PRICE_ID_QUARTERLY') || optionalEnv('STRIPE_PRICE_ID_ANNUAL'),
   stripePriceIdAnnual: () => optionalEnv('STRIPE_PRICE_ID_ANNUAL'),
   stripeWebhookSecret: () => optionalEnv('STRIPE_WEBHOOK_SECRET'),
+  appleWalletPassTypeId: () => optionalEnv('APPLE_WALLET_PASS_TYPE_ID'),
+  appleWalletTeamId: () => optionalEnv('APPLE_WALLET_TEAM_ID'),
+  appleWalletCertPem: () => optionalEnv('APPLE_WALLET_CERT_PEM'),
+  appleWalletKeyPem: () => optionalEnv('APPLE_WALLET_KEY_PEM'),
   superAdminEmails: () =>
     optionalEnv('SUPER_ADMIN_EMAILS', 'oussamaiken03@gmail.com')
       .split(',')

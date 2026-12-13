@@ -44,17 +44,17 @@ export async function GET(
   const walletUrl = `${env.appUrl()}/wallet/${encodeURIComponent(serial)}`;
 
   const certsConfigured = Boolean(
-    process.env.APPLE_WALLET_PASS_TYPE_ID &&
-      process.env.APPLE_WALLET_TEAM_ID &&
-      process.env.APPLE_WALLET_CERT_PEM &&
-      process.env.APPLE_WALLET_KEY_PEM
+    env.appleWalletPassTypeId() &&
+      env.appleWalletTeamId() &&
+      env.appleWalletCertPem() &&
+      env.appleWalletKeyPem()
   );
 
   const passJson = {
     formatVersion: 1,
-    passTypeIdentifier: process.env.APPLE_WALLET_PASS_TYPE_ID || 'pass.com.visitloop.loyalty',
+    passTypeIdentifier: env.appleWalletPassTypeId() || 'pass.com.visitloop.loyalty',
     serialNumber: serial,
-    teamIdentifier: process.env.APPLE_WALLET_TEAM_ID || 'VISITLOOP0',
+    teamIdentifier: env.appleWalletTeamId() || 'VISITLOOP0',
     organizationName: restaurant.name,
     description: `${restaurant.name} VIP Stamp Card`,
     backgroundColor: 'rgb(24, 24, 27)',

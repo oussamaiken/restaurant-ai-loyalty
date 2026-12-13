@@ -15,6 +15,24 @@ const cancelManageSchema = z.object({
   action: z.literal('cancel'),
 });
 
+const PUBLIC_BOOKING_SELECT =
+  'id, reference_code, guest_name, booking_date, time_slot, party_size, service_or_table, notes, is_vip, status';
+
+function toPublicBookingSummary(booking: Booking) {
+  return {
+    id: booking.id,
+    reference_code: booking.reference_code,
+    guest_name: booking.guest_name,
+    booking_date: booking.booking_date,
+    time_slot: booking.time_slot,
+    party_size: booking.party_size,
+    service_or_table: booking.service_or_table,
+    notes: booking.notes,
+    is_vip: booking.is_vip,
+    status: booking.status,
+  };
+}
+
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug')?.trim() || '';
   const ref = request.nextUrl.searchParams.get('ref')?.trim().toUpperCase() || '';
@@ -36,7 +54,7 @@ export async function GET(request: NextRequest) {
 
   const { data: booking } = await admin
     .from('bookings')
-    .select('id, reference_code, guest_name, booking_date, time_slot, party_size, service_or_table, notes, is_vip, status')
+    .select(PUBLIC_BOOKING_SELECT)
     .eq('restaurant_id', restaurant.id)
     .eq('reference_code', ref)
     .maybeSingle<
@@ -98,7 +116,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (existing.status === 'cancelled') {
-    return NextResponse.json({ booking: existing, notifiedAlerts: 0 });
+    return NextResponse.json({ booking: toPublicBookingSummary(existing), notifiedAlerts: 0 });
   }
 
   const { data: updated, error } = await admin
@@ -131,7 +149,7 @@ export async function PATCH(request: NextRequest) {
   });
 
   return NextResponse.json({
-    booking: updated,
+    booking: toPublicBookingSummary(updated),
     notifiedAlerts: notifiedCount,
   });
 }

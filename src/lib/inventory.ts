@@ -1,3 +1,5 @@
+import 'server-only';
+
 import type { createAdminClient } from '@/lib/supabase/admin';
 
 type AdminSupabase = ReturnType<typeof createAdminClient>;

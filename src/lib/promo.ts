@@ -1,4 +1,7 @@
+import 'server-only';
+
 import crypto from 'crypto';
+import { env } from '@/lib/env';
 
 const PROMO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Excludes 0, O, 1, I, L
 
@@ -72,7 +75,7 @@ export function isValidMonthDay(month: number, day: number): boolean {
 }
 
 function getStaffSecret(): string {
-  const secret = process.env.STAFF_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const secret = env.staffSessionSecret();
   if (!secret) {
     throw new Error('Missing STAFF_SESSION_SECRET environment variable');
   }

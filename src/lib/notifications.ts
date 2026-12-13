@@ -1,3 +1,5 @@
+import 'server-only';
+
 import twilio from 'twilio';
 import { Resend } from 'resend';
 import { env } from '@/lib/env';
