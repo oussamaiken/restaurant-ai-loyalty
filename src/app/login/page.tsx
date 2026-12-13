@@ -196,8 +196,8 @@ export default function OwnerLoginPage() {
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
             {tr(
-              'New to OurTablo? Start your 1-restaurant plan (40,000 Ft/mo)',
-              'Új vagy a OurTablonál? Indítsd el 1 üzletes csomagodat (40 000 Ft/hó)'
+              'New to OurTablo? Start your plan from 12,900 Ft/mo',
+              'Új az OurTablo-nál? Indulás 12 900 Ft/hó-tól'
             )}
             <ArrowRight3 size={14} variant="Bulk" color="#EA580C" />
           </Link>
