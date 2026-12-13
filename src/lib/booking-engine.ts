@@ -138,7 +138,7 @@ export async function triggerSlotAlertsForFreedSlot({
     return { notifiedCount: 0 };
   }
 
-  const origin = (baseUrl || env.appUrl() || 'https://madamemonsieurbp.com').replace(/\/+$/, '');
+  const origin = (baseUrl || env.appUrl() || 'https://ourtablo.com').replace(/\/+$/, '');
   const nowIso = new Date().toISOString();
   let notifiedCount = 0;
 

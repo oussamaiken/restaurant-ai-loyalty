@@ -94,7 +94,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ alert: cancelled, emailSent: false });
   }
 
-  const origin = (request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com').replace(
+  const origin = (request.nextUrl.origin || env.appUrl() || 'https://ourtablo.com').replace(
     /\/+$/,
     ''
   );

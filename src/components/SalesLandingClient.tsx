@@ -1008,6 +1008,9 @@ export function SalesLandingClient({
             <Link href="/admin" className="hover:text-white transition">
               {tr('Admin Dashboard', 'Admin vezérlőpult')}
             </Link>
+            <a href="mailto:hello@ourtablo.com" className="text-[#FF6B00] hover:text-orange-300 transition">
+              hello@ourtablo.com
+            </a>
           </div>
           <p className="text-[11px] text-stone-500">
             {tr(

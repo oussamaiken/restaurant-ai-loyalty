@@ -132,7 +132,7 @@ export function BookingsManager({
   const shareOrigin = (
     appUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(appUrl)
       ? appUrl
-      : 'https://madamemonsieurbp.com'
+      : (process.env.NEXT_PUBLIC_APP_URL || 'https://ourtablo.com')
   ).replace(/\/+$/, '');
   const shareableBookingUrl = `${shareOrigin}/book/${restaurant.slug}`;
 

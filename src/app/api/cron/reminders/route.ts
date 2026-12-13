@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to load businesses' }, { status: 500 });
   }
 
-  const origin = env.appUrl() || 'https://madamemonsieurbp.com';
+  const origin = env.appUrl() || 'https://ourtablo.com';
   let remindersSent = 0;
   let checkedBookings = 0;
   const failures: { bookingId: string; error: string }[] = [];

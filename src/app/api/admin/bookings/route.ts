@@ -190,7 +190,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to update booking' }, { status: 500 });
   }
 
-  const origin = request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com';
+  const origin = request.nextUrl.origin || env.appUrl() || 'https://ourtablo.com';
 
   if (
     (updates.status === 'cancelled' || updates.status === 'no_show') &&

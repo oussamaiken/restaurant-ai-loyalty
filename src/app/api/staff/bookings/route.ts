@@ -168,7 +168,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const fullRest = auth.restaurant as Restaurant;
-  const origin = request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com';
+  const origin = request.nextUrl.origin || env.appUrl() || 'https://ourtablo.com';
 
   if (
     (parsed.data.status === 'cancelled' || parsed.data.status === 'no_show') &&

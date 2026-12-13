@@ -305,7 +305,7 @@ export async function POST(request: NextRequest) {
       .in('status', ['waiting', 'notified']);
   }
 
-  const origin = request.nextUrl.origin || env.appUrl() || 'https://madamemonsieurbp.com';
+  const origin = request.nextUrl.origin || env.appUrl() || 'https://ourtablo.com';
   const emailResult = await sendBookingConfirmationEmail({
     restaurant,
     booking,

@@ -321,7 +321,7 @@ export function TablePosModal({
   const resolvedOrigin = useMemo(() => {
     if (appUrl && appUrl.trim()) return appUrl.replace(/\/$/, '');
     if (typeof window !== 'undefined') return window.location.origin;
-    return 'https://madamemonsieurbp.com';
+    return process.env.NEXT_PUBLIC_APP_URL || 'https://ourtablo.com';
   }, [appUrl]);
 
   useEffect(() => {
@@ -1076,9 +1076,14 @@ export function TablePosModal({
           <p className="mt-2 text-center text-[9px] text-stone-500">
             Thank you for dining with {restaurant.name}!
           </p>
-          <div className="mt-1.5 flex items-center justify-center gap-1 border-t border-dashed border-stone-300 pt-1.5 text-[9px] font-bold uppercase tracking-widest text-stone-500">
-            <OurTabloMark className="h-3.5 w-3.5" />
-            <span>Powered by OURTABLO</span>
+          <div className="mt-1.5 flex flex-col items-center justify-center gap-0.5 border-t border-dashed border-stone-300 pt-1.5 text-[9px] font-bold uppercase tracking-widest text-stone-500">
+            <div className="flex items-center gap-1">
+              <OurTabloMark className="h-3.5 w-3.5" />
+              <span>Powered by OURTABLO</span>
+            </div>
+            <span className="text-[8px] font-medium lowercase tracking-normal text-stone-400">
+              ourtablo.com • hello@ourtablo.com
+            </span>
           </div>
         </div>
       )}

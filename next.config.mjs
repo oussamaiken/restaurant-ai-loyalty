@@ -22,11 +22,14 @@ function getAllowedDevOrigins() {
 }
 
 const APP_ORIGIN = (() => {
-  const raw = process.env.NEXT_PUBLIC_APP_URL || 'https://madamemonsieurbp.com';
+  const raw =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    'https://ourtablo.com';
   try {
     return new URL(raw).origin;
   } catch {
-    return 'https://madamemonsieurbp.com';
+    return 'https://ourtablo.com';
   }
 })();
 

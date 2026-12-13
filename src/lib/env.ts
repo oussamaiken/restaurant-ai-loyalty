@@ -14,7 +14,11 @@ function optionalEnv(name: string, fallback = ''): string {
 }
 
 export const env = {
-  appUrl: () => optionalEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000').replace(/\/+$/, ''),
+  appUrl: () =>
+    optionalEnv(
+      'NEXT_PUBLIC_APP_URL',
+      optionalEnv('NEXT_PUBLIC_SITE_URL', 'https://ourtablo.com')
+    ).replace(/\/+$/, ''),
   supabaseUrl: () => requireEnv('NEXT_PUBLIC_SUPABASE_URL'),
   supabaseAnonKey: () => requireEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
   supabaseServiceRoleKey: () => requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
@@ -29,7 +33,7 @@ export const env = {
   twilioPhoneNumber: () => optionalEnv('TWILIO_PHONE_NUMBER'),
   twilioWhatsappNumber: () => optionalEnv('TWILIO_WHATSAPP_NUMBER'),
   resendApiKey: () => optionalEnv('RESEND_API_KEY'),
-  resendFromEmail: () => optionalEnv('RESEND_FROM_EMAIL', 'onboarding@resend.dev'),
+  resendFromEmail: () => optionalEnv('RESEND_FROM_EMAIL', 'hello@ourtablo.com'),
   cronSecret: () => requireEnv('CRON_SECRET'),
   staffSessionSecret: () => optionalEnv('STAFF_SESSION_SECRET') || optionalEnv('SUPABASE_SERVICE_ROLE_KEY'),
   stripeSecretKey: () => optionalEnv('STRIPE_SECRET_KEY'),
