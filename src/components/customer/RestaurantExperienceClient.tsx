@@ -7,6 +7,7 @@ import { LeadCaptureModal } from './LeadCaptureModal';
 import { MenuBrowser } from './MenuBrowser';
 import { AiMenuChat } from './AiMenuChat';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
+import { OurTabloLogo } from '@/components/Logo';
 import { getIndustryPreset } from '@/lib/industryPresets';
 import { SocialLinksBar } from './SocialLinksBar';
 import { FeedbackFunnel } from './FeedbackFunnel';
@@ -378,6 +379,10 @@ export function RestaurantExperienceClient({
             primaryColor={primaryColor}
           />
         </div>
+
+        <footer className="mt-8 flex items-center justify-center border-t border-stone-200/80 pt-5 pb-2">
+          <OurTabloLogo tone="on-light" subtitle="QR Menu & Loyalty" />
+        </footer>
       </main>
 
       {/* Lead Capture Modal */}

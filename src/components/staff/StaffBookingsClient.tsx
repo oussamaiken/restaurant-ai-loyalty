@@ -8,7 +8,7 @@ import { BrushDivider } from '@/components/BrushDivider';
 import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
@@ -182,7 +182,7 @@ export function StaffBookingsClient({
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <div className="flex items-center gap-3.5">
                 <Link href="/" className="shrink-0">
-                  <VisitLoopLogo tone="on-dark" subtitle={tr('Host Check-In', 'Vendégfogadás')} />
+                  <OurTabloLogo tone="on-dark" subtitle={tr('Host Check-In', 'Vendégfogadás')} />
                 </Link>
 
                 {restaurant && (

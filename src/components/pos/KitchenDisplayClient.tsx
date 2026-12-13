@@ -20,7 +20,7 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { useLanguage } from '@/lib/i18n';
 import { computeElapsedMinutes, formatElapsedBadge, KITCHEN_STAGE_META } from '@/lib/pos';
 import type { KitchenStage, Restaurant, TableOrderWithItems } from '@/types/database';
@@ -269,7 +269,7 @@ export function KitchenDisplayClient({
         <div className="mx-auto max-w-md">
           <div className="mb-8 flex items-center justify-between">
             <Link href="/" className="inline-flex items-center gap-2">
-              <VisitLoopLogo tone="on-light" />
+              <OurTabloLogo tone="on-light" />
             </Link>
             <BrushBadge
               variant="tag"

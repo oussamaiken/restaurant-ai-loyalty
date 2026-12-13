@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { ArrowRight3 } from 'iconsax-reactjs';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { BrushButton } from '@/components/BrushButton';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
@@ -84,7 +84,7 @@ export default function OwnerLoginPage() {
         </div>
         <div className="text-center space-y-3">
           <Link href="/" className="inline-flex justify-center">
-            <VisitLoopLogo tone="on-light" />
+            <OurTabloLogo tone="on-light" layout="stacked" />
           </Link>
           <h1 className="text-2xl font-black text-[#18181B]">
             {mode === 'signin'
@@ -196,8 +196,8 @@ export default function OwnerLoginPage() {
             className="inline-flex items-center gap-1 text-xs font-extrabold text-[#EA580C] hover:underline"
           >
             {tr(
-              'New to VisitLoop? Start your 1-restaurant plan (40,000 Ft/mo)',
-              'Új vagy a VisitLoopnál? Indítsd el 1 üzletes csomagodat (40 000 Ft/hó)'
+              'New to OurTablo? Start your 1-restaurant plan (40,000 Ft/mo)',
+              'Új vagy a OurTablonál? Indítsd el 1 üzletes csomagodat (40 000 Ft/hó)'
             )}
             <ArrowRight3 size={14} variant="Bulk" color="#EA580C" />
           </Link>

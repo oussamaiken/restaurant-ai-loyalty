@@ -24,7 +24,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { createClient } from '@/lib/supabase/client';
@@ -248,7 +248,7 @@ export function AdminDashboardClient({
       <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
         <div className="bg-[#18181B] text-white">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 py-4">
-            <VisitLoopLogo tone="on-dark" subtitle="Owner Setup" />
+            <OurTabloLogo tone="on-dark" subtitle="Owner Setup" />
             <div className="flex items-center gap-2.5">
               <LanguageToggle />
               <button
@@ -396,7 +396,7 @@ export function AdminDashboardClient({
       <header className="print:hidden sticky top-0 z-30 bg-[#18181B] text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 py-3.5 border-b border-white/10">
           <div className="flex items-center gap-3.5 min-w-0">
-            <VisitLoopLogo tone="on-dark" />
+            <OurTabloLogo tone="on-dark" />
 
             <span className="hidden sm:block h-7 w-px bg-white/15" aria-hidden="true" />
 

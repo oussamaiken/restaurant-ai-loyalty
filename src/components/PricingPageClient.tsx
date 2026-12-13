@@ -10,7 +10,7 @@ import {
   ShieldTick,
   TickCircle,
 } from 'iconsax-reactjs';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
@@ -79,7 +79,7 @@ export function PricingPageClient({
       <header className="bg-[#EA580C] text-white border-b border-white/15">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
           <Link href="/" className="transition hover:opacity-95">
-            <VisitLoopLogo tone="on-orange" />
+            <OurTabloLogo tone="on-orange" />
           </Link>
           <div className="flex items-center gap-3 sm:gap-4 text-xs font-extrabold">
             <LanguageToggle />
@@ -136,8 +136,8 @@ export function PricingPageClient({
           </h1>
           <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
             {tr(
-              'Launch 1 complete VisitLoop loyalty, VIP pass & QR growth engine for your business with predictable flat pricing. Checkout takes 60 seconds and opens your guided setup wizard immediately.',
-              'Indíts el 1 komplett VisitLoop hűség-, VIP bérlet- és QR-növekedési rendszert kiszámítható fix áron. A fizetés 60 másodperc, és azonnal megnyitja az irányított beállító varázslót.'
+              'Launch 1 complete OurTablo loyalty, VIP pass & QR growth engine for your business with predictable flat pricing. Checkout takes 60 seconds and opens your guided setup wizard immediately.',
+              'Indíts el 1 komplett OurTablo hűség-, VIP bérlet- és QR-növekedési rendszert kiszámítható fix áron. A fizetés 60 másodperc, és azonnal megnyitja az irányított beállító varázslót.'
             )}
           </p>
 
@@ -265,7 +265,7 @@ export function PricingPageClient({
       <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" />
       <footer className="bg-[#18181B] text-stone-400">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <VisitLoopLogo tone="on-dark" />
+          <OurTabloLogo tone="on-dark" />
           <div className="flex items-center gap-6 font-semibold">
             <Link href="/" className="hover:text-white transition">
               {tr('Home', 'Főoldal')}
@@ -278,7 +278,7 @@ export function PricingPageClient({
             </Link>
           </div>
           <p className="text-[11px] text-stone-500">
-            {tr('VisitLoop · Local Business Loyalty SaaS', 'VisitLoop · Helyi vendéglátói hűségprogram SaaS')}
+            {tr('OurTablo · Local Business Loyalty SaaS', 'OurTablo · Helyi vendéglátói hűségprogram SaaS')}
           </p>
         </div>
       </footer>

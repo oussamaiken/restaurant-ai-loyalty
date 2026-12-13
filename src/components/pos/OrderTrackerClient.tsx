@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
 import { KITCHEN_STAGE_META } from '@/lib/pos';
@@ -391,7 +391,7 @@ export function OrderTrackerClient({ initialOrder }: { initialOrder: TrackedOrde
 
         <footer className="flex items-center justify-center pt-2">
           <Link href="/" className="opacity-70 transition hover:opacity-100">
-            <VisitLoopLogo tone="on-light" />
+            <OurTabloLogo tone="on-light" />
           </Link>
         </footer>
       </main>

@@ -7,7 +7,7 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
 import type { Booking, PaymentTiming, Restaurant, VenueTable } from '@/types/database';
@@ -147,7 +147,7 @@ export function StaffPosClient({
         <div className="mx-auto max-w-md">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
             <Link href="/" className="inline-flex items-center gap-2">
-              <VisitLoopLogo tone="on-light" />
+              <OurTabloLogo tone="on-light" />
             </Link>
             <div className="flex items-center gap-2">
               <BrushBadge

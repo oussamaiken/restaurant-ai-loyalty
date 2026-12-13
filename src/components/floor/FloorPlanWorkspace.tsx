@@ -437,7 +437,7 @@ export function FloorPlanWorkspace({
   function handleCanvasDrop(e: React.DragEvent<HTMLDivElement>) {
     if (!designMode || mode !== 'admin') return;
     e.preventDefault();
-    const shape = e.dataTransfer.getData('application/x-visitloop-shape') as TableShape;
+    const shape = e.dataTransfer.getData('application/x-ourtablo-shape') as TableShape;
     if (!shape || !TABLE_SHAPE_META[shape]) return;
 
     const canvas = canvasRef.current;
@@ -1110,7 +1110,7 @@ export function FloorPlanWorkspace({
                     type="button"
                     draggable
                     onDragStart={(e) =>
-                      e.dataTransfer.setData('application/x-visitloop-shape', shape)
+                      e.dataTransfer.setData('application/x-ourtablo-shape', shape)
                     }
                     onClick={() => handleAddShape(shape)}
                     className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-2.5 text-left hover:border-[#EA580C] hover:bg-white transition cursor-grab active:cursor-grabbing"
@@ -1183,7 +1183,7 @@ export function FloorPlanWorkspace({
                 </h4>
                 <p className="mt-1 max-w-sm text-xs text-stone-500">
                   {mode === 'admin'
-                    ? 'Load one of VisitLoop’s 4 ready-to-use templates or enter Design Mode to drag tables here.'
+                    ? 'Load one of OurTablo’s 4 ready-to-use templates or enter Design Mode to drag tables here.'
                     : 'Ask the owner to set up the floor plan inside the Owner Dashboard.'}
                 </p>
                 {mode === 'admin' && (

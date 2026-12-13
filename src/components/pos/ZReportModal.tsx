@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
+import { OurTabloLogo } from '@/components/Logo';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { useLanguage } from '@/lib/i18n';
 import type { DailyZReport } from '@/types/database';
@@ -599,6 +600,9 @@ export function ZReportModal({
               )}
             </>
           )}
+          <div className="mt-4 flex items-center justify-center border-t border-stone-100 pt-3">
+            <OurTabloLogo tone="on-light" subtitle="Cash & Invoice Audit" />
+          </div>
         </div>
       </div>
     </div>

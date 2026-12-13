@@ -12,7 +12,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
 
@@ -69,7 +69,7 @@ export function StaffNavBar({
         {/* Left Brand + Venue */}
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/" className="shrink-0">
-            <VisitLoopLogo tone="on-dark" subtitle={subtitle} />
+            <OurTabloLogo tone="on-dark" subtitle={subtitle} />
           </Link>
           <span className="hidden h-7 w-px bg-white/15 md:block" aria-hidden="true" />
           <div className="hidden min-w-0 items-center gap-2.5 sm:flex">

@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Gift, Reserve, Shop } from 'iconsax-reactjs';
-import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { OurTabloMark } from '@/components/Logo';
 import { BrushBadge } from '@/components/BrushBadge';
 import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
@@ -104,7 +104,7 @@ export function OnboardingWizardClient({
     void Promise.resolve().then(() => {
       if (!active) return;
       try {
-        const savedCategory = window.localStorage.getItem('visitloop_selected_category');
+        const savedCategory = window.localStorage.getItem('ourtablo_selected_category');
         if (savedCategory && initialCategory === 'restaurant') {
           const nextCat = normalizeBusinessCategory(savedCategory);
           const preset = getIndustryPreset(nextCat);
@@ -129,7 +129,7 @@ export function OnboardingWizardClient({
     setPrizes(preset.wheelPrizes);
     setMenuItems(preset.catalogItems);
     try {
-      window.localStorage.setItem('visitloop_selected_category', nextCategory);
+      window.localStorage.setItem('ourtablo_selected_category', nextCategory);
     } catch {
       // Ignore storage errors
     }
@@ -328,10 +328,10 @@ export function OnboardingWizardClient({
       <header className="bg-[#18181B] text-white border-b border-white/10">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <VisitLoopMark className="h-8 w-8" />
+            <OurTabloMark className="h-8 w-8" />
             <div>
               <p className="text-sm font-black tracking-tight">
-                {tr('VisitLoop Setup', 'VisitLoop beállítás')}
+                {tr('OurTablo Setup', 'OurTablo beállítás')}
               </p>
               <p className="text-[11px] text-stone-400">
                 {tr('1 / 1 Business Slot Ready', '1 / 1 üzleti hely készen áll')} · {userEmail}
@@ -352,8 +352,8 @@ export function OnboardingWizardClient({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-xs font-bold text-emerald-900 flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             {tr(
-              'Payment confirmed via Stripe! Complete the 3 quick steps below to launch your VisitLoop dashboard.',
-              'A Stripe-fizetés megerősítve! Teljesítsd az alábbi 3 gyors lépést a VisitLoop vezérlőpult elindításához.'
+              'Payment confirmed via Stripe! Complete the 3 quick steps below to launch your OurTablo dashboard.',
+              'A Stripe-fizetés megerősítve! Teljesítsd az alábbi 3 gyors lépést a OurTablo vezérlőpult elindításához.'
             )}
           </div>
         )}
@@ -429,8 +429,8 @@ export function OnboardingWizardClient({
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
                     {tr(
-                      'Your account includes 1 dedicated VisitLoop hub for your counter, chair, or table QR codes.',
-                      'A fiókod 1 dedikált VisitLoop központot tartalmaz a pultos, székes vagy asztali QR-kódjaidhoz.'
+                      'Your account includes 1 dedicated OurTablo hub for your counter, chair, or table QR codes.',
+                      'A fiókod 1 dedikált OurTablo központot tartalmaz a pultos, székes vagy asztali QR-kódjaidhoz.'
                     )}
                   </p>
                 </div>
@@ -481,7 +481,7 @@ export function OnboardingWizardClient({
 
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
-                      {tr('Public VisitLoop URL Slug *', 'Nyilvános VisitLoop URL-azonosító *')}
+                      {tr('Public OurTablo URL Slug *', 'Nyilvános OurTablo URL-azonosító *')}
                     </label>
                     <input
                       type="text"

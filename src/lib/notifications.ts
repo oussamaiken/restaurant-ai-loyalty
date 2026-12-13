@@ -258,7 +258,7 @@ export async function sendPromoReminderNotifications({
   passUrl: string;
 }): Promise<NotificationResult> {
   const firstName = customer.full_name.split(' ')[0] || customer.full_name;
-  const textBody = `Hey ${firstName}! Don't forget—your VisitLoop welcome gift at ${restaurant.name} (Code: ${reward.code}) is still waiting for you. Use it within the next 7 days! Pass: ${passUrl}`;
+  const textBody = `Hey ${firstName}! Don't forget—your OurTablo welcome gift at ${restaurant.name} (Code: ${reward.code}) is still waiting for you. Use it within the next 7 days! Pass: ${passUrl}`;
 
   const [sms, email] = await Promise.all([
     sendSmsOrWhatsapp(customer.phone, textBody, restaurant.twilio_sender_number),

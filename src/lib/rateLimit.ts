@@ -14,12 +14,12 @@ interface RateLimitEntry {
 }
 
 const globalForRateLimit = globalThis as unknown as {
-  __visitloopRateLimitStore?: Map<string, RateLimitEntry>;
+  __ourtabloRateLimitStore?: Map<string, RateLimitEntry>;
 };
 
 const store: Map<string, RateLimitEntry> =
-  globalForRateLimit.__visitloopRateLimitStore ??
-  (globalForRateLimit.__visitloopRateLimitStore = new Map<string, RateLimitEntry>());
+  globalForRateLimit.__ourtabloRateLimitStore ??
+  (globalForRateLimit.__ourtabloRateLimitStore = new Map<string, RateLimitEntry>());
 
 function pruneExpiredEntries(now: number) {
   if (store.size < 500) return;

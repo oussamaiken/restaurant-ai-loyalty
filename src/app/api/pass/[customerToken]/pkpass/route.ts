@@ -54,9 +54,9 @@ export async function GET(
 
   const passJson = {
     formatVersion: 1,
-    passTypeIdentifier: env.appleWalletPassTypeId() || 'pass.com.visitloop.loyalty',
+    passTypeIdentifier: env.appleWalletPassTypeId() || 'pass.com.ourtablo.loyalty',
     serialNumber: serial,
-    teamIdentifier: env.appleWalletTeamId() || 'VISITLOOP0',
+    teamIdentifier: env.appleWalletTeamId() || 'OURTABLO0',
     organizationName: restaurant.name,
     description: `${restaurant.name} VIP Stamp Card`,
     backgroundColor: 'rgb(24, 24, 27)',

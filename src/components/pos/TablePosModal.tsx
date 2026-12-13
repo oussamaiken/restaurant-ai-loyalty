@@ -15,7 +15,6 @@ import {
   Plus,
   Printer,
   QrCode,
-  Receipt,
   Search,
   Sparkles,
   Split,
@@ -26,6 +25,7 @@ import {
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
 import { DishThumbnail } from '@/components/DishThumbnail';
+import { OurTabloMark } from '@/components/Logo';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
@@ -905,6 +905,10 @@ export function TablePosModal({
           <p className="mt-2 text-center text-[9px] text-stone-500">
             Thank you for dining with {restaurant.name}!
           </p>
+          <div className="mt-1.5 flex items-center justify-center gap-1 border-t border-dashed border-stone-300 pt-1.5 text-[9px] font-bold uppercase tracking-widest text-stone-500">
+            <OurTabloMark className="h-3.5 w-3.5" />
+            <span>Powered by OURTABLO</span>
+          </div>
         </div>
       )}
 
@@ -914,8 +918,8 @@ export function TablePosModal({
           {/* Top Bar */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#18181B] text-[#F59E0B] shadow-sm">
-                <Receipt className="h-5 w-5" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-xs ring-1 ring-stone-200">
+                <OurTabloMark className="h-8 w-8" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">

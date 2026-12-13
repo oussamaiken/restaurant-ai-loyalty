@@ -6,9 +6,12 @@ import { LANG_COOKIE_NAME, normalizeLang } from '@/lib/language';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'VisitLoop — AI Dining Loyalty, Table Reservations & Floor Plans for Restaurants & Cafés',
+  title: 'OurTablo — AI Dining Loyalty, Table Reservations & Floor Plans for Restaurants & Cafés',
   description:
     'Turn every dining table into a 24/7 reservation, interactive floor plan, QR digital menu, Spin-the-Wheel welcome gift, and 5-star review engine for restaurants and cafés.',
+  icons: {
+    icon: '/icon.svg',
+  },
 };
 
 export const viewport: Viewport = {

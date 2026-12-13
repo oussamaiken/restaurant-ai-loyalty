@@ -28,11 +28,11 @@ export async function generateMetadata({
     .maybeSingle<{ name: string }>();
 
   if (!restaurant) {
-    return { title: 'Reservation Not Found | VisitLoop' };
+    return { title: 'Reservation Not Found | OurTablo' };
   }
 
   return {
-    title: `Book a Visit at ${restaurant.name} | VisitLoop`,
+    title: `Book a Visit at ${restaurant.name} | OurTablo`,
     description: `Reserve your table or appointment directly with ${restaurant.name} and receive an instant VL confirmation code.`,
   };
 }

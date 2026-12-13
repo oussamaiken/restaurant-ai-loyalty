@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { env } from '@/lib/env';
 import type { Restaurant, Subscription } from '@/types/database';
 
-export const ACTIVE_BRANCH_COOKIE = 'visitloop_active_branch_id';
+export const ACTIVE_BRANCH_COOKIE = 'ourtablo_active_branch_id';
 
 export interface AuthenticatedOwnerContext {
   userId: string;

@@ -12,7 +12,7 @@ import {
   TicketDiscount,
   TrendUp,
 } from 'iconsax-reactjs';
-import { VisitLoopLogo } from '@/components/VisitLoopLogo';
+import { OurTabloLogo } from '@/components/Logo';
 import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { BrushButton } from '@/components/BrushButton';
@@ -205,7 +205,7 @@ export function SalesLandingClient({
         <header className="sticky top-0 z-40 bg-[#EA580C]/95 backdrop-blur-md border-b border-white/15">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
             <Link href="/" className="group transition hover:opacity-95">
-              <VisitLoopLogo
+              <OurTabloLogo
                 tone="on-orange"
                 subtitle={tr('Local Business Growth Loop', 'Helyi vállalkozások növekedési köre')}
               />
@@ -339,8 +339,8 @@ export function SalesLandingClient({
 
               <p className="text-base sm:text-lg font-medium text-orange-50/95 leading-relaxed max-w-xl">
                 {tr(
-                  'Fill more dining rooms and morning terraces. VisitLoop combines ',
-                  'Töltsd meg az éttermet és a reggeli teraszt. A VisitLoop egyesíti a '
+                  'Fill more dining rooms and morning terraces. OurTablo combines ',
+                  'Töltsd meg az éttermet és a reggeli teraszt. A OurTablo egyesíti a '
                 )}
                 <strong>{tr('24/7 Table Reservations', '0–24 asztalfoglalást')}</strong>
                 {tr(', an ', ', az ')}
@@ -994,7 +994,7 @@ export function SalesLandingClient({
       {/* Footer */}
       <footer className="bg-[#18181B] text-stone-400">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <VisitLoopLogo tone="on-dark" />
+          <OurTabloLogo tone="on-dark" />
           <div className="flex flex-wrap items-center gap-6 font-semibold">
             <Link href="/pricing" className="hover:text-white transition">
               {tr('Pricing', 'Árazás')}

@@ -1630,13 +1630,13 @@ export function StaffPayrollManager({
                   <input
                     type="text"
                     required
-                    list="visitloop-staff-roles"
+                    list="ourtablo-staff-roles"
                     value={wRole}
                     onChange={(e) => setWRole(e.target.value)}
                     placeholder={tr('Select or type role...', 'Válassz vagy írj be munkakört...')}
                     className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-[#EA580C]"
                   />
-                  <datalist id="visitloop-staff-roles">
+                  <datalist id="ourtablo-staff-roles">
                     {ROLE_OPTIONS.map((r) => (
                       <option key={r} value={r} />
                     ))}
@@ -2193,13 +2193,13 @@ export function StaffPayrollManager({
                 </label>
                 <input
                   type="text"
-                  list="visitloop-stations"
+                  list="ourtablo-stations"
                   value={scStation}
                   onChange={(e) => setScStation(e.target.value)}
                   placeholder={tr('Main Dining, Kitchen, Barista...', 'Főtér, Konyha, Barista...')}
                   className="w-full rounded-xl border border-stone-200 px-3 py-2 text-xs outline-none focus:border-[#EA580C]"
                 />
-                <datalist id="visitloop-stations">
+                <datalist id="ourtablo-stations">
                   {STATION_OPTIONS.map((st) => (
                     <option key={st} value={st} />
                   ))}

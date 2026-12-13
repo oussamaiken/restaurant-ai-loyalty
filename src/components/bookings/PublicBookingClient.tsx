@@ -25,7 +25,7 @@ import { BrushBadge } from '@/components/BrushBadge';
 import { BrushDivider } from '@/components/BrushDivider';
 import { DoubleUnderline, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
-import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { OurTabloMark } from '@/components/Logo';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useLanguage } from '@/lib/i18n';
 import {
@@ -999,9 +999,9 @@ export function PublicBookingClient({
 
         {/* Footer Attribution */}
         <div className="mt-8 flex items-center justify-center gap-2 text-xs text-stone-500">
-          <VisitLoopMark className="h-5 w-5" />
+          <OurTabloMark className="h-5 w-5" />
           <span>
-            Powered by <strong className="text-[#18181B]">VisitLoop</strong>
+            Powered by <strong className="text-[#18181B]">OurTablo</strong>
           </span>
         </div>
       </main>

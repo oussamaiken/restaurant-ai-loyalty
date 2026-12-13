@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, Loader2 } from 'lucide-react';
 import { ArrowRight3, ShieldTick, TickCircle } from 'iconsax-reactjs';
-import { VisitLoopMark } from '@/components/VisitLoopLogo';
+import { OurTabloMark } from '@/components/Logo';
 import { BrushButton } from '@/components/BrushButton';
 import { IndustryCategoryPicker } from '@/components/IndustryCategoryPicker';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
@@ -42,7 +42,7 @@ export function BillingCheckoutModal({
 
     try {
       try {
-        window.localStorage.setItem('visitloop_selected_category', businessCategory);
+        window.localStorage.setItem('ourtablo_selected_category', businessCategory);
       } catch {
         // Ignore storage errors
       }
@@ -108,8 +108,8 @@ export function BillingCheckoutModal({
             <div className="bg-[#EA580C] px-6 py-5 text-white flex items-start justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                  <VisitLoopMark className="h-4 w-4" />
-                  {tr('VisitLoop · 1 Business Location', 'VisitLoop · 1 üzlethelyiség')}
+                  <OurTabloMark className="h-4 w-4" />
+                  {tr('OurTablo · 1 Business Location', 'OurTablo · 1 üzlethelyiség')}
                 </div>
                 <h3 className="mt-2 text-xl font-black tracking-tight">
                   {tr('Launch Your Business', 'Indítsd el a vállalkozásod')}

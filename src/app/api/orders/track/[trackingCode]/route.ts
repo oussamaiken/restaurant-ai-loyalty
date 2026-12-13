@@ -61,7 +61,7 @@ export async function GET(
 
   return NextResponse.json({
     tracking_code: order.tracking_code,
-    restaurant_name: rest?.name || 'VisitLoop Venue',
+    restaurant_name: rest?.name || 'OurTablo Venue',
     restaurant_slug: rest?.slug || '',
     google_review_url: rest?.google_review_url || '',
     logo_url: rest?.logo_url || '',

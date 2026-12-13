@@ -30,12 +30,12 @@ function escapeHtml(text: string): string {
 
 function sanitizeFromAddress(businessName: string): string {
   const raw = env.resendFromEmail();
-  const safeName = businessName.replace(/[<>"]/g, '').trim() || 'VisitLoop';
+  const safeName = businessName.replace(/[<>"]/g, '').trim() || 'OurTablo';
   // If RESEND_FROM_EMAIL already includes display name syntax ("Name <email>"), keep as-is
   if (raw.includes('<') && raw.includes('>')) {
     return raw;
   }
-  return `${safeName} via VisitLoop <${raw}>`;
+  return `${safeName} via OurTablo <${raw}>`;
 }
 
 export async function sendTransactionalEmail({
@@ -91,7 +91,7 @@ export async function sendTransactionalEmail({
   }
 }
 
-function renderVisitLoopEmailShell({
+function renderOurTabloEmailShell({
   restaurantName,
   eyebrow,
   headline,
@@ -154,7 +154,7 @@ function renderVisitLoopEmailShell({
       </tr>
       <tr>
         <td style="padding:16px 28px;background-color:#FAF8F5;border-top:1px solid #E7E5E4;font-size:11px;color:#78716C;text-align:center;">
-          Powered by <strong style="color:#18181B;">VisitLoop</strong> · Direct Guest Reservations &amp; VIP Loyalty
+          Powered by <strong style="color:#18181B;">OurTablo</strong> · Direct Guest Reservations &amp; VIP Loyalty
         </td>
       </tr>
     </table>
@@ -204,7 +204,7 @@ export async function sendBookingConfirmationEmail({
     </div>
   `;
 
-  const html = renderVisitLoopEmailShell({
+  const html = renderOurTabloEmailShell({
     restaurantName: restaurant.name,
     eyebrow: 'Booking Confirmed',
     headline: `See you ${shortDate} at ${booking.time_slot}!`,
@@ -264,7 +264,7 @@ export async function sendSlotOpenedAlertEmail({
     </p>
   `;
 
-  const html = renderVisitLoopEmailShell({
+  const html = renderOurTabloEmailShell({
     restaurantName: restaurant.name,
     eyebrow,
     headline,
@@ -311,7 +311,7 @@ export async function sendPreVisitReminderEmail({
     </div>
   `;
 
-  const html = renderVisitLoopEmailShell({
+  const html = renderOurTabloEmailShell({
     restaurantName: restaurant.name,
     eyebrow: '2-Hour Reminder',
     headline: `See you soon at ${booking.time_slot}!`,
@@ -353,7 +353,7 @@ export async function sendPostVisitThankYouEmail({
     </p>
   `;
 
-  const html = renderVisitLoopEmailShell({
+  const html = renderOurTabloEmailShell({
     restaurantName: restaurant.name,
     eyebrow: 'Thank You For Visiting',
     headline: 'Claim a VIP reward for next time!',
