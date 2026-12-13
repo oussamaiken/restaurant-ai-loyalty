@@ -751,6 +751,7 @@ export async function PATCH(request: NextRequest) {
         .from('customers')
         .select('*')
         .eq('id', existing.customer_id)
+        .eq('restaurant_id', restaurant.id)
         .maybeSingle<Customer>();
       custRow = data ?? null;
     } else if (input.guestPhone?.trim() || existing.guest_phone?.trim()) {
@@ -824,6 +825,7 @@ export async function PATCH(request: NextRequest) {
       .from('customers')
       .update({ free_dishes_available: nextFree })
       .eq('id', custRow.id)
+      .eq('restaurant_id', restaurant.id)
       .select('*')
       .single<Customer>();
 
@@ -939,7 +941,8 @@ export async function PATCH(request: NextRequest) {
               visit_stamps: visitStampsAfter,
               free_dishes_available: freeDishesAfter,
             })
-            .eq('id', targetCustomerId);
+            .eq('id', targetCustomerId)
+            .eq('restaurant_id', restaurant.id);
         } else {
           visitStampsAfter = currStamps;
           freeDishesAfter = currFree;

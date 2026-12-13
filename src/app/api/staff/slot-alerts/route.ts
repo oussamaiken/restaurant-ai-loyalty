@@ -83,6 +83,7 @@ export async function PATCH(request: NextRequest) {
       .from('slot_alerts')
       .update({ status: 'cancelled' })
       .eq('id', existing.id)
+      .eq('restaurant_id', auth.restaurant.id)
       .select('*')
       .single<SlotAlert>();
 
@@ -114,6 +115,7 @@ export async function PATCH(request: NextRequest) {
       notified_at: new Date().toISOString(),
     })
     .eq('id', existing.id)
+    .eq('restaurant_id', auth.restaurant.id)
     .select('*')
     .single<SlotAlert>();
 

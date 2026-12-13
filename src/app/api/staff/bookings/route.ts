@@ -199,7 +199,8 @@ export async function PATCH(request: NextRequest) {
       await auth.supabase
         .from('bookings')
         .update({ thank_you_sent: true })
-        .eq('id', booking.id);
+        .eq('id', booking.id)
+        .eq('restaurant_id', auth.restaurant.id);
     }
   }
 

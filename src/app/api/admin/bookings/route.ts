@@ -216,7 +216,8 @@ export async function PATCH(request: NextRequest) {
       await admin
         .from('bookings')
         .update({ thank_you_sent: true })
-        .eq('id', booking.id);
+        .eq('id', booking.id)
+        .eq('restaurant_id', ctx.restaurant.id);
     }
   }
 
