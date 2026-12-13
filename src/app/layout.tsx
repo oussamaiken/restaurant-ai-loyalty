@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { PageTransition } from '@/components/PageTransition';
+import { PwaRegister } from '@/components/PwaRegister';
 import { LanguageProvider } from '@/lib/i18n';
 import { LANG_COOKIE_NAME, normalizeLang } from '@/lib/language';
 import './globals.css';
@@ -9,8 +10,15 @@ export const metadata: Metadata = {
   title: 'OurTablo — AI Dining Loyalty, Table Reservations & Floor Plans for Restaurants & Cafés',
   description:
     'Turn every dining table into a 24/7 reservation, interactive floor plan, QR digital menu, Spin-the-Wheel welcome gift, and 5-star review engine for restaurants and cafés.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'OurTablo',
+    statusBarStyle: 'default',
+  },
   icons: {
     icon: '/icon.svg',
+    apple: '/icon.svg',
   },
 };
 
@@ -18,6 +26,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  themeColor: '#F25C05',
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
@@ -38,6 +47,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className="min-h-full bg-[#FAF8F5] text-stone-900 font-sans antialiased">
         <LanguageProvider initialLang={initialLang} hasExplicitCookie={Boolean(savedLang)}>
+          <PwaRegister />
           <PageTransition>{children}</PageTransition>
         </LanguageProvider>
       </body>
