@@ -7,6 +7,7 @@ import {
   Banknote,
   Check,
   ChefHat,
+  ClipboardList,
   CreditCard,
   Delete,
   ExternalLink,
@@ -15,6 +16,7 @@ import {
   Plus,
   Printer,
   QrCode,
+  RefreshCw,
   Search,
   Sparkles,
   Split,
@@ -96,12 +98,23 @@ export function TablePosModal({
   onTableStatusChanged,
   onClose,
 }: TablePosModalProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const effectivePaymentTiming: PaymentTiming =
     paymentTiming ?? restaurant.payment_timing ?? 'pay_after';
   const isPayBefore = effectivePaymentTiming === 'pay_before';
-  const currency = restaurant.currency || 'USD';
+  const [resolvedCurrency, setResolvedCurrency] = useState<string>(
+    (restaurant.currency || 'USD').trim().toUpperCase()
+  );
+  const currency = resolvedCurrency || 'USD';
   const currencySymbol = getCurrencySymbol(currency);
+  const isZeroDecimalCurrency = currency === 'HUF' || currency === 'JPY';
+  const quickCashBills = currency === 'HUF' ? [2000, 5000, 10000] : [20, 50, 100];
+
+  useEffect(() => {
+    if (restaurant.currency && restaurant.currency.trim()) {
+      setResolvedCurrency(restaurant.currency.trim().toUpperCase());
+    }
+  }, [restaurant.currency]);
 
   const [order, setOrder] = useState<TableOrderWithItems | null>(initialOrder);
   const [guestName, setGuestName] = useState(initialOrder?.guest_name ?? '');
@@ -146,6 +159,97 @@ export function TablePosModal({
     freeDishUnlocked?: boolean;
   } | null>(null);
   const [isCompletedPaid, setIsCompletedPaid] = useState(initialOrder?.status === 'paid');
+
+  // Today's Orders slide-over drawer states
+  const [showOrdersDrawer, setShowOrdersDrawer] = useState(false);
+  const [ordersDrawerTab, setOrdersDrawerTab] = useState<'active' | 'completed'>('active');
+  const [todayOrders, setTodayOrders] = useState<TableOrderWithItems[]>(
+    initialOrder ? [initialOrder] : []
+  );
+  const [loadingOrders, setLoadingOrders] = useState(false);
+
+  async function fetchTodayOrders() {
+    setLoadingOrders(true);
+    try {
+      const res = await fetch(
+        `/api/staff/orders?restaurantSlug=${encodeURIComponent(restaurant.slug)}`,
+        { cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const json = (await res.json().catch(() => ({}))) as {
+        orders?: TableOrderWithItems[];
+        currency?: string;
+      };
+      if (Array.isArray(json.orders)) {
+        setTodayOrders(json.orders);
+      }
+      if (json.currency && json.currency.trim()) {
+        setResolvedCurrency(json.currency.trim().toUpperCase());
+      }
+    } catch {
+      // Ignore background refresh error
+    } finally {
+      setLoadingOrders(false);
+    }
+  }
+
+  useEffect(() => {
+    void fetchTodayOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant.slug]);
+
+  useEffect(() => {
+    if (showOrdersDrawer) {
+      void fetchTodayOrders();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showOrdersDrawer]);
+
+  const activeOrdersList = useMemo(
+    () => todayOrders.filter((o) => o.status === 'open'),
+    [todayOrders]
+  );
+  const completedOrdersList = useMemo(
+    () => todayOrders.filter((o) => o.status === 'paid'),
+    [todayOrders]
+  );
+
+  useEffect(() => {
+    if (!order || order.id.startsWith('optimistic-')) return;
+    setTodayOrders((prev) => {
+      const exists = prev.some((o) => o.id === order.id);
+      if (exists) {
+        return prev.map((o) => (o.id === order.id ? order : o));
+      }
+      return [order, ...prev];
+    });
+  }, [order]);
+
+  function handleSelectOrderFromDrawer(target: TableOrderWithItems, reprintAfter = false) {
+    serverOrderRef.current = target;
+    tempToRealItemIdRef.current.clear();
+    setOrder(target);
+    setGuestName(target.guest_name ?? '');
+    setGuestPhone(target.guest_phone ?? '');
+    setAllergyNotes(target.allergy_notes ?? '');
+    setIncludeServiceCharge(Number(target.service_charge) > 0);
+    setIsCompletedPaid(target.status === 'paid');
+    setSettledLoyaltyAwarded(null);
+    setShowCheckoutDrawer(false);
+    setShowQrSheet(false);
+    setShowOrdersDrawer(false);
+    setErrorMessage('');
+    onOrderChanged(target);
+    if (reprintAfter) {
+      window.setTimeout(() => {
+        try {
+          window.print();
+        } catch {
+          // Print cancelled
+        }
+      }, 150);
+    }
+  }
 
   const resolvedOrigin = useMemo(() => {
     if (appUrl && appUrl.trim()) return appUrl.replace(/\/$/, '');
@@ -924,9 +1028,15 @@ export function TablePosModal({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-black tracking-tight text-[#18181B]">
-                    {orderType === 'dine_in' && table
-                      ? `Table ${table.label} • ${table.zone}`
-                      : t('pos.counterTakeaway')}
+                    {order
+                      ? order.order_type === 'dine_in'
+                        ? `Table ${order.table_label || table?.label || 'Dine-In'}${table && order.table_id === table.id ? ` • ${table.zone}` : ''}`
+                        : order.table_label && order.table_label !== 'Takeaway'
+                          ? `${t('pos.counterTakeaway')} • ${order.table_label}`
+                          : t('pos.counterTakeaway')
+                      : orderType === 'dine_in' && table
+                        ? `Table ${table.label} • ${table.zone}`
+                        : t('pos.counterTakeaway')}
                   </h2>
                   {order ? (
                     <span className="rounded-lg bg-[#18181B] px-2.5 py-0.5 font-mono text-xs font-bold text-[#F59E0B]">
@@ -994,6 +1104,22 @@ export function TablePosModal({
                   </button>
                 </ActionTooltip>
               )}
+              <ActionTooltip
+                text="View active and completed orders for today, open any ticket, or reprint a receipt."
+                placement="bottom"
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowOrdersDrawer(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-black text-[#18181B] transition hover:border-[#EA580C]/60 hover:bg-orange-50/60"
+                >
+                  <ClipboardList className="h-4 w-4 text-[#EA580C]" />
+                  <span>{lang === 'hu' ? 'Rendelések' : 'Orders'}</span>
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#EA580C] px-1.5 text-[10px] font-black text-white">
+                    {activeOrdersList.length}
+                  </span>
+                </button>
+              </ActionTooltip>
               <ActionTooltip
                 text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
                 placement="bottom"
@@ -1441,7 +1567,7 @@ export function TablePosModal({
                         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-4 py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#DC4A05] disabled:opacity-45"
                       >
                         <CreditCard className="h-4 w-4 text-[#FDE68A]" />
-                        {t('pos.payAndSendKitchen')} ({formatPrice(orderTotal, currency)})
+                        {t('pos.payAndSendKitchen')} ({formatPrice(remainingBalanceDue, currency)})
                       </button>
                     </ActionTooltip>
 
@@ -1536,7 +1662,7 @@ export function TablePosModal({
                           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-4 py-4 text-base font-black text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-45"
                         >
                           <CreditCard className="h-5 w-5 text-[#F59E0B]" />
-                          {t('pos.payAndCheckout')} ({formatPrice(orderTotal, currency)})
+                          {t('pos.payAndCheckout')} ({formatPrice(remainingBalanceDue, currency)})
                         </button>
                       </ActionTooltip>
                       {order && (
@@ -1641,54 +1767,57 @@ export function TablePosModal({
                           type="button"
                           disabled={unavailable || isCompletedPaid}
                           onClick={() => handleAddMenuItem(item)}
-                          className={`group relative flex min-h-[126px] flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
+                          className={`group relative flex min-h-[214px] flex-col overflow-hidden rounded-2xl border text-left transition active:scale-[0.98] ${
                             unavailable
-                              ? 'cursor-not-allowed border-stone-200 bg-stone-100/70 opacity-55'
+                              ? 'cursor-not-allowed border-stone-200 bg-stone-100/70 opacity-60'
                               : onCheckQty > 0
-                                ? 'border-[#EA580C] bg-white shadow-md ring-2 ring-[#EA580C]/20'
-                                : 'border-stone-200 bg-white hover:border-[#EA580C]/60 hover:shadow-sm'
+                                ? 'border-[#EA580C] bg-white shadow-md ring-2 ring-[#EA580C]/25'
+                                : 'border-stone-200 bg-white hover:border-[#EA580C]/60 hover:shadow-md'
                           }`}
                         >
-                          {onCheckQty > 0 && (
-                            <span className="absolute -right-2 -top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#EA580C] px-2 text-xs font-black text-white shadow">
-                              ×{onCheckQty}
-                            </span>
-                          )}
-
-                          <div className="flex items-start gap-3">
+                          {/* Top Photo Area */}
+                          <div className="relative h-28 w-full shrink-0 overflow-hidden bg-stone-100 sm:h-32">
                             <DishThumbnail
                               name={item.name}
                               imageUrl={item.image_url}
-                              sizeClass="h-16 w-16"
-                              roundedClass="rounded-xl"
+                              sizeClass="h-full w-full transition duration-300 group-hover:scale-105"
+                              roundedClass="rounded-none border-0"
                             />
-                            <div className="min-w-0 flex-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                                {item.category || 'Dish'}
-                              </span>
-                              <p className="line-clamp-2 text-sm font-black leading-snug text-[#18181B]">
-                                {item.name}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="mt-3 flex items-center justify-between gap-2">
-                            <span className="rounded-lg bg-[#FAF8F5] px-2.5 py-1 text-xs font-black text-[#EA580C] border border-stone-200">
-                              {formatPrice(Number(item.price), currency)}
+                            <span className="absolute left-2 top-2 max-w-[70%] truncate rounded-lg bg-white/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#18181B] shadow-xs backdrop-blur-xs">
+                              {item.category || 'Dish'}
                             </span>
-                            {unavailable ? (
-                              <span className="text-[10px] font-bold uppercase text-red-600">
-                                86&apos;d / Out
-                              </span>
-                            ) : item.dietary_tags && item.dietary_tags.length > 0 ? (
-                              <span className="truncate rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                {item.dietary_tags[0]}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-stone-400 group-hover:text-[#EA580C]">
-                                + Tap to add
+                            {onCheckQty > 0 && (
+                              <span className="absolute right-2 top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#EA580C] px-2 text-xs font-black text-white shadow-md">
+                                ×{onCheckQty}
                               </span>
                             )}
+                            {unavailable && (
+                              <span className="absolute inset-0 flex items-center justify-center bg-stone-950/45 text-xs font-black uppercase tracking-wider text-white">
+                                86&apos;d / Out
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Card Body */}
+                          <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                            <p className="line-clamp-2 text-sm font-black leading-snug text-[#18181B]">
+                              {item.name}
+                            </p>
+
+                            <div className="flex items-center justify-between gap-1.5 pt-1">
+                              <span className="rounded-lg border border-orange-200/80 bg-[#FAF8F5] px-2.5 py-1 text-sm font-black text-[#EA580C]">
+                                {formatPrice(Number(item.price), currency)}
+                              </span>
+                              {item.dietary_tags && item.dietary_tags.length > 0 ? (
+                                <span className="truncate rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  {item.dietary_tags[0]}
+                                </span>
+                              ) : !unavailable ? (
+                                <span className="text-[11px] font-bold text-stone-400 transition group-hover:text-[#EA580C]">
+                                  + {lang === 'hu' ? 'Hozzáad' : 'Add'}
+                                </span>
+                              ) : null}
+                            </div>
                           </div>
                         </button>
                       );
@@ -1699,6 +1828,224 @@ export function TablePosModal({
             </div>
           </div>
         </div>
+
+        {/* TODAY'S ORDERS SLIDE-OVER DRAWER */}
+        {showOrdersDrawer && (
+          <div
+            className="fixed inset-0 z-[70] flex justify-end bg-stone-950/60 backdrop-blur-xs"
+            onClick={() => setShowOrdersDrawer(false)}
+          >
+            <div
+              className="flex h-full w-full max-w-md flex-col border-l border-stone-200 bg-[#FAF8F5] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between border-b border-stone-200 bg-white px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#EA580C]">
+                    <ClipboardList className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-[#18181B]">
+                      {lang === 'hu' ? 'Mai rendelések' : "Today's Orders"}
+                    </h3>
+                    <p className="text-[11px] font-medium text-stone-500">
+                      {activeOrdersList.length} {lang === 'hu' ? 'aktív' : 'active'} •{' '}
+                      {completedOrdersList.length} {lang === 'hu' ? 'lezárt' : 'completed'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void fetchTodayOrders()}
+                    disabled={loadingOrders}
+                    className="rounded-xl border border-stone-200 bg-white p-2 text-stone-600 transition hover:bg-stone-100 disabled:opacity-50"
+                    aria-label="Refresh orders"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${loadingOrders ? 'animate-spin' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowOrdersDrawer(false)}
+                    className="rounded-xl border border-stone-200 bg-white p-2 text-stone-600 transition hover:bg-stone-100"
+                    aria-label="Close orders drawer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Active / Completed Tabs */}
+              <div className="grid grid-cols-2 gap-2 border-b border-stone-200 bg-white px-5 py-3">
+                <button
+                  type="button"
+                  onClick={() => setOrdersDrawerTab('active')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-black transition ${
+                    ordersDrawerTab === 'active'
+                      ? 'bg-[#EA580C] text-white shadow-xs'
+                      : 'border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100'
+                  }`}
+                >
+                  <span>{lang === 'hu' ? 'Aktív' : 'Active'}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                      ordersDrawerTab === 'active'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {activeOrdersList.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrdersDrawerTab('completed')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-black transition ${
+                    ordersDrawerTab === 'completed'
+                      ? 'bg-[#18181B] text-white shadow-xs'
+                      : 'border border-stone-200 bg-[#FAF8F5] text-stone-700 hover:bg-stone-100'
+                  }`}
+                >
+                  <span>{lang === 'hu' ? 'Lezárt / Fizetett' : 'Completed / Paid'}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                      ordersDrawerTab === 'completed'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {completedOrdersList.length}
+                  </span>
+                </button>
+              </div>
+
+              {/* Orders List */}
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-4">
+                {(() => {
+                  const list =
+                    ordersDrawerTab === 'active' ? activeOrdersList : completedOrdersList;
+                  if (loadingOrders && list.length === 0) {
+                    return (
+                      <div className="flex h-40 items-center justify-center text-xs font-semibold text-stone-500">
+                        {lang === 'hu' ? 'Rendelések betöltése...' : 'Loading orders...'}
+                      </div>
+                    );
+                  }
+                  if (list.length === 0) {
+                    return (
+                      <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center">
+                        <ClipboardList className="mb-2 h-7 w-7 text-stone-300" />
+                        <p className="text-sm font-bold text-[#18181B]">
+                          {ordersDrawerTab === 'active'
+                            ? lang === 'hu'
+                              ? 'Nincs aktív rendelés'
+                              : 'No active orders right now'
+                            : lang === 'hu'
+                              ? 'Nincs lezárt rendelés ma'
+                              : 'No completed orders yet today'}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  return list.map((ord) => {
+                    const isCurrent = order?.id === ord.id;
+                    const itemCount = ord.items.reduce((sum, it) => sum + it.quantity, 0);
+                    const ordStage = KITCHEN_STAGE_META[ord.kitchen_stage];
+                    const typeBadge =
+                      ord.order_type === 'dine_in'
+                        ? `Table ${ord.table_label || 'Dine-In'}`
+                        : ord.table_label && ord.table_label.toLowerCase().includes('delivery')
+                          ? ord.table_label
+                          : t('pos.counterTakeaway');
+
+                    return (
+                      <div
+                        key={ord.id}
+                        className={`rounded-2xl border bg-white p-3.5 transition ${
+                          isCurrent
+                            ? 'border-[#EA580C] ring-2 ring-[#EA580C]/20'
+                            : 'border-stone-200 hover:border-[#EA580C]/50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-md bg-[#18181B] px-2 py-0.5 font-mono text-[11px] font-bold text-[#F59E0B]">
+                                {ord.tracking_code}
+                              </span>
+                              <span className="rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-extrabold text-[#EA580C]">
+                                {typeBadge}
+                              </span>
+                              {ordStage && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${ordStage.badgeClass}`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${ordStage.dotClass}`}
+                                  />
+                                  {ordStage.label}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1.5 text-xs font-semibold text-stone-600">
+                              {ord.guest_name ? `${ord.guest_name} • ` : ''}
+                              {itemCount} {itemCount === 1 ? 'item' : 'items'} •{' '}
+                              {formatElapsedBadge(ord.opened_at)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-black text-[#18181B]">
+                              {formatPrice(Number(ord.total || 0), currency)}
+                            </p>
+                            {ord.status === 'paid' && ord.payment_method && (
+                              <span className="text-[10px] font-bold uppercase text-emerald-700">
+                                {ord.payment_method}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectOrderFromDrawer(ord, false)}
+                            className={`flex-1 rounded-xl px-3 py-2 text-xs font-black transition ${
+                              isCurrent
+                                ? 'bg-stone-100 text-stone-700'
+                                : 'bg-[#EA580C] text-white hover:bg-[#DC4A05]'
+                            }`}
+                          >
+                            {isCurrent
+                              ? lang === 'hu'
+                                ? 'Aktuális nyugta'
+                                : 'Currently Open'
+                              : ord.status === 'paid'
+                                ? lang === 'hu'
+                                  ? 'Megnyitás'
+                                  : 'Open Order'
+                                : lang === 'hu'
+                                  ? 'Szerkesztés'
+                                  : 'Open / Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectOrderFromDrawer(ord, true)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-100"
+                          >
+                            <Printer className="h-3.5 w-3.5 text-[#EA580C]" />
+                            {lang === 'hu' ? 'Újranyomtatás' : 'Reprint'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ORDER QR BUZZER MODAL */}
         {showQrSheet && order && (
@@ -1834,8 +2181,9 @@ export function TablePosModal({
                         Cash Tendered ({currencySymbol})
                       </p>
                       <p className="font-mono text-2xl font-black text-[#18181B]">
-                        {currencySymbol}
-                        {cashTenderedStr || formatOrderNumber(remainingBalanceDue)}
+                        {cashTenderedStr
+                          ? formatPrice(cashTendered, currency)
+                          : formatPrice(remainingBalanceDue, currency)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -1854,20 +2202,25 @@ export function TablePosModal({
                   <div className="grid grid-cols-4 gap-2">
                     <button
                       type="button"
-                      onClick={() => setCashTenderedStr(formatOrderNumber(remainingBalanceDue))}
+                      onClick={() =>
+                        setCashTenderedStr(
+                          isZeroDecimalCurrency
+                            ? String(Math.round(remainingBalanceDue))
+                            : formatOrderNumber(remainingBalanceDue)
+                        )
+                      }
                       className="rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
                     >
                       Exact
                     </button>
-                    {[20, 50, 100].map((bill) => (
+                    {quickCashBills.map((bill) => (
                       <button
                         key={bill}
                         type="button"
                         onClick={() => setCashTenderedStr(String(bill))}
                         className="rounded-xl border border-stone-200 bg-stone-50 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100"
                       >
-                        {currencySymbol}
-                        {bill}
+                        {formatPrice(bill, currency)}
                       </button>
                     ))}
                   </div>

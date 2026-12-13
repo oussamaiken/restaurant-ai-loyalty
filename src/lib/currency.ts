@@ -30,8 +30,8 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
   { code: 'ZAR', label: 'South African Rand (ZAR)', symbol: 'ZAR', position: 'suffix' },
 ];
 
-function addThousandsCommas(intPart: string): string {
-  return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function addThousandsSeparator(intPart: string, separator = ','): string {
+  return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 
 /**
@@ -40,22 +40,26 @@ function addThousandsCommas(intPart: string): string {
 export function formatPrice(amount: number | string, currencyCode = 'USD'): string {
   const num = Number(amount);
   const safeNum = Number.isFinite(num) ? Math.max(0, num) : 0;
-  const code = /^[A-Z]{3}$/.test(currencyCode) ? currencyCode : 'USD';
+  const normalized = (currencyCode || 'USD').trim().toUpperCase();
+  const code = /^[A-Z]{3}$/.test(normalized) ? normalized : 'USD';
 
   const option = SUPPORTED_CURRENCIES.find((c) => c.code === code);
   const symbol = option?.symbol || code;
   const position = option?.position || 'suffix';
 
-  const isZeroDecimal = code === 'JPY' || (code === 'HUF' && Number.isInteger(safeNum));
+  const isZeroDecimal = code === 'JPY' || code === 'HUF';
+  const thousandsSep = code === 'HUF' ? ' ' : ',';
   const fixed = isZeroDecimal ? Math.round(safeNum).toString() : safeNum.toFixed(2);
   const [intPart, decPart] = fixed.split('.');
-  const formattedNumber = decPart !== undefined
-    ? `${addThousandsCommas(intPart)}.${decPart}`
-    : addThousandsCommas(intPart);
+  const formattedNumber =
+    decPart !== undefined
+      ? `${addThousandsSeparator(intPart, thousandsSep)}.${decPart}`
+      : addThousandsSeparator(intPart, thousandsSep);
 
   return position === 'prefix' ? `${symbol}${formattedNumber}` : `${formattedNumber} ${symbol}`;
 }
 
 export function getCurrencySymbol(currencyCode = 'USD'): string {
-  return SUPPORTED_CURRENCIES.find((c) => c.code === currencyCode)?.symbol || currencyCode;
+  const normalized = (currencyCode || 'USD').trim().toUpperCase();
+  return SUPPORTED_CURRENCIES.find((c) => c.code === normalized)?.symbol || normalized;
 }

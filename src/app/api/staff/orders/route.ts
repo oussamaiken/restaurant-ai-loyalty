@@ -295,6 +295,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ...result,
+    currency: auth.restaurant.currency || 'USD',
     paymentTiming: auth.restaurant.payment_timing === 'pay_before' ? 'pay_before' : 'pay_after',
     ...(menuItems ? { menuItems } : {}),
     ...(todaySummary ? { todaySummary } : {}),
