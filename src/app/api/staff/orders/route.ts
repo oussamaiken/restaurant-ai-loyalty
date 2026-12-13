@@ -315,8 +315,6 @@ const posPostSchema = z.object({
   addItem: z
     .object({
       menuItemId: z.string().uuid().nullable().optional(),
-      name: z.string().trim().min(1).max(140),
-      unitPrice: z.coerce.number().min(0).max(99999),
       quantity: z.coerce.number().int().min(1).max(99).default(1),
       notes: z.string().trim().max(240).nullable().optional().default(''),
     })
@@ -537,6 +535,20 @@ export async function POST(request: NextRequest) {
       }
     }
   } else {
+    const { data: existingOrder } = await admin
+      .from('table_orders')
+      .select('id, status')
+      .eq('id', orderId)
+      .eq('restaurant_id', restaurant.id)
+      .maybeSingle<{ id: string; status: string }>();
+
+    if (!existingOrder || existingOrder.status !== 'open') {
+      return NextResponse.json(
+        { error: 'Open order not found for this restaurant' },
+        { status: 400 }
+      );
+    }
+
     // Update guest/allergy metadata if supplied
     const metaUpdates: Database['public']['Tables']['table_orders']['Update'] = {};
     if (input.guestName !== undefined) metaUpdates.guest_name = input.guestName ?? '';
@@ -553,17 +565,40 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Add menu item (merge quantity if identical un-noted item already exists in 'new' state)
+  // Add menu item strictly using authoritative price & name from public.menu_items
   if (input.addItem) {
+    if (!input.addItem.menuItemId) {
+      return NextResponse.json(
+        { error: 'A valid menuItemId is required to add an item' },
+        { status: 400 }
+      );
+    }
+
+    const { data: menuItemRow } = await admin
+      .from('menu_items')
+      .select('id, name, price, is_available')
+      .eq('id', input.addItem.menuItemId)
+      .eq('restaurant_id', restaurant.id)
+      .maybeSingle<Pick<MenuItem, 'id' | 'name' | 'price' | 'is_available'>>();
+
+    if (!menuItemRow || !menuItemRow.is_available) {
+      return NextResponse.json(
+        { error: 'Menu item not found or currently unavailable' },
+        { status: 400 }
+      );
+    }
+
+    const authoritativeUnitPrice = round2(Math.max(0, Number(menuItemRow.price)));
+    const authoritativeName = menuItemRow.name;
     const cleanNotes = input.addItem.notes?.trim() || '';
     let merged = false;
 
-    if (!cleanNotes && input.addItem.menuItemId) {
+    if (!cleanNotes) {
       const { data: existingLine } = await admin
         .from('table_order_items')
         .select('id, quantity')
         .eq('order_id', orderId)
-        .eq('menu_item_id', input.addItem.menuItemId)
+        .eq('menu_item_id', menuItemRow.id)
         .eq('notes', '')
         .eq('kitchen_status', 'new')
         .limit(1)
@@ -573,7 +608,8 @@ export async function POST(request: NextRequest) {
         await admin
           .from('table_order_items')
           .update({ quantity: existingLine.quantity + input.addItem.quantity })
-          .eq('id', existingLine.id);
+          .eq('id', existingLine.id)
+          .eq('order_id', orderId);
         merged = true;
       }
     }
@@ -581,9 +617,9 @@ export async function POST(request: NextRequest) {
     if (!merged) {
       await admin.from('table_order_items').insert({
         order_id: orderId,
-        menu_item_id: input.addItem.menuItemId ?? null,
-        name: input.addItem.name,
-        unit_price: input.addItem.unitPrice,
+        menu_item_id: menuItemRow.id,
+        name: authoritativeName,
+        unit_price: authoritativeUnitPrice,
         quantity: input.addItem.quantity,
         notes: cleanNotes,
         kitchen_status: 'new',
@@ -745,6 +781,13 @@ export async function PATCH(request: NextRequest) {
 
   // 1b. Redeem Free Dish Stamp Card Reward
   if (input.action === 'redeem_free_dish') {
+    if (existing.status !== 'open') {
+      return NextResponse.json(
+        { error: 'Order is already paid or voided' },
+        { status: 400 }
+      );
+    }
+
     let custRow: Customer | null = null;
     if (existing.customer_id) {
       const { data } = await admin
@@ -846,10 +889,40 @@ export async function PATCH(request: NextRequest) {
     });
   }
 
-  // 2. Settle & close bill -> honor restaurant payment_timing ('pay_before' vs 'pay_after')
+  // 2. Settle & close bill -> recompute authoritative totals from DB items & honor payment_timing
   if (input.action === 'settle_payment') {
-    const total = Number(existing.total || 0);
-    const depositCredited = Number(existing.deposit_credited ?? 0);
+    if (existing.status !== 'open') {
+      return NextResponse.json(
+        { error: 'Order is already paid or voided' },
+        { status: 400 }
+      );
+    }
+
+    const authoritativeOrder = await recalculateAndFetchOrder(
+      admin,
+      existing.id,
+      existing.order_type === 'takeaway' || Number(existing.service_charge) <= 0 ? 0 : 0.1,
+      {
+        dineInPercent: restaurant.vat_dine_in_percent,
+        takeawayPercent: restaurant.vat_takeaway_percent,
+      }
+    );
+
+    const total = Number(authoritativeOrder?.total ?? existing.total ?? 0);
+    let depositCredited = 0;
+    if (existing.booking_id) {
+      const { data: linkedBk } = await admin
+        .from('bookings')
+        .select('deposit_amount, deposit_status')
+        .eq('id', existing.booking_id)
+        .eq('restaurant_id', restaurant.id)
+        .maybeSingle<{ deposit_amount?: number; deposit_status?: string }>();
+      if (linkedBk?.deposit_status === 'paid') {
+        depositCredited = round2(Math.max(0, Number(linkedBk.deposit_amount ?? 0)));
+      }
+    } else {
+      depositCredited = round2(Math.max(0, Number(existing.deposit_credited ?? 0)));
+    }
     const balanceDue = Math.max(0, round2(total - depositCredited));
     const paymentMethod = input.paymentMethod ?? 'card';
     const tendered =
