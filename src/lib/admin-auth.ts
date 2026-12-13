@@ -57,12 +57,6 @@ export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwner
     return a.created_at.localeCompare(b.created_at);
   });
 
-  const matchedBranch = requestedBranchId
-    ? ownedRestaurants.find((r) => r.id === requestedBranchId) ?? null
-    : null;
-  const restaurant = matchedBranch ?? ownedRestaurants[0] ?? null;
-  const restaurantCount = ownedRestaurants.length;
-
   // Handle pre-migration state cleanly if subscriptions table isn't created yet
   const subscriptionTableMissing =
     subscriptionRes.error?.code === '42P01' || subscriptionRes.error?.code === 'PGRST205';
@@ -75,6 +69,22 @@ export async function getAuthenticatedOwnerContext(): Promise<AuthenticatedOwner
   const isSuperAdmin = Boolean(
     appMetaSuperAdmin || envSuperAdmin || subscription?.is_super_admin
   );
+
+  let matchedBranch = requestedBranchId
+    ? ownedRestaurants.find((r) => r.id === requestedBranchId) ?? null
+    : null;
+  if (!matchedBranch && isSuperAdmin && requestedBranchId) {
+    const { data: superTarget } = await admin
+      .from('restaurants')
+      .select('*')
+      .eq('id', requestedBranchId)
+      .maybeSingle<Restaurant>();
+    if (superTarget) {
+      matchedBranch = superTarget;
+    }
+  }
+  const restaurant = matchedBranch ?? ownedRestaurants[0] ?? null;
+  const restaurantCount = ownedRestaurants.length;
 
   const hasPaidSubscription =
     subscription?.status === 'active' || subscription?.status === 'trialing';

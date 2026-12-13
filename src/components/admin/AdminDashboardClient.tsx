@@ -717,25 +717,33 @@ export function AdminDashboardClient({
 
           <div className="flex items-center gap-2.5 shrink-0">
             {isSuperAdmin && (
-              <select
-                aria-label="Super-Admin Plan Switcher"
-                value={currentPlan}
-                disabled={switchingPlan}
-                onChange={(e) =>
-                  void handleSuperAdminPlanChange(e.target.value as SubscriptionPlan)
-                }
-                className="rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200 outline-none hover:bg-white/15"
-              >
-                <option value="starter" className="text-stone-900">
-                  Plan: Starter (12 900 Ft)
-                </option>
-                <option value="professional" className="text-stone-900">
-                  Plan: Pro (24 900 Ft)
-                </option>
-                <option value="ultimate" className="text-stone-900">
-                  Plan: Ultimate (49 900 Ft)
-                </option>
-              </select>
+              <>
+                <Link
+                  href="/super-admin"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap"
+                >
+                  <span>Boss Panel</span>
+                </Link>
+                <select
+                  aria-label="Super-Admin Plan Switcher"
+                  value={currentPlan}
+                  disabled={switchingPlan}
+                  onChange={(e) =>
+                    void handleSuperAdminPlanChange(e.target.value as SubscriptionPlan)
+                  }
+                  className="rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200 outline-none hover:bg-white/15"
+                >
+                  <option value="starter" className="text-stone-900">
+                    Plan: Starter (12 900 Ft)
+                  </option>
+                  <option value="professional" className="text-stone-900">
+                    Plan: Pro (24 900 Ft)
+                  </option>
+                  <option value="ultimate" className="text-stone-900">
+                    Plan: Ultimate (49 900 Ft)
+                  </option>
+                </select>
+              </>
             )}
             <LanguageToggle />
             <button
