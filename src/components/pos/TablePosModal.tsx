@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   AlertTriangle,
@@ -76,6 +76,10 @@ interface TablePosModalProps {
 const MENU_CATEGORIES = ['All', 'Starters', 'Mains', 'Drinks', 'Desserts'] as const;
 const QUICK_ALLERGIES = ['Nut-Free', 'Gluten-Free', 'Dairy-Free', 'Shellfish-Free', 'Vegan'];
 
+function roundMoney(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 function formatOrderNumber(value: number): string {
   return value.toFixed(2);
 }
@@ -118,6 +122,12 @@ export function TablePosModal({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [toastMessage, setToastMessage] = useState('');
+
+  // Optimistic UI & serialized mutation queue refs so rapid taps never drop counts
+  const serverOrderRef = useRef<TableOrderWithItems | null>(initialOrder);
+  const mutationQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingMutationsRef = useRef<number>(0);
+  const tempToRealItemIdRef = useRef<Map<string, string>>(new Map());
 
   // QR overlay & Checkout drawer states
   const [showQrSheet, setShowQrSheet] = useState(false);
@@ -229,102 +239,289 @@ export function TablePosModal({
     return null;
   }, [lastAddedMenuItem, menuItems, order]);
 
+  function buildOptimisticOrder(
+    base: TableOrderWithItems | null,
+    nextItems: TableOrderItem[],
+    serviceEnabled: boolean
+  ): TableOrderWithItems {
+    const effectiveOrderType: OrderType = base ? base.order_type : orderType;
+    const subtotal = roundMoney(
+      nextItems.reduce((sum, it) => sum + Number(it.unit_price) * it.quantity, 0)
+    );
+    const serviceCharge =
+      effectiveOrderType !== 'takeaway' && serviceEnabled ? roundMoney(subtotal * 0.1) : 0;
+    const total = roundMoney(subtotal + serviceCharge);
+
+    if (base) {
+      return {
+        ...base,
+        subtotal,
+        service_charge: serviceCharge,
+        total,
+        items: nextItems,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    return {
+      id: `optimistic-${Date.now()}`,
+      restaurant_id: restaurant.id,
+      table_id: table?.id ?? null,
+      table_label: table?.label ?? (orderType === 'takeaway' ? 'Takeaway' : 'Table'),
+      tracking_code: '...',
+      order_type: effectiveOrderType,
+      guest_name: guestName.trim(),
+      guest_phone: guestPhone.trim(),
+      customer_id: null,
+      allergy_notes: allergyNotes.trim(),
+      status: 'open',
+      kitchen_stage: 'received',
+      subtotal,
+      service_charge: serviceCharge,
+      total,
+      payment_method: null,
+      amount_tendered: null,
+      change_due: null,
+      deposit_credited: 0,
+      opened_at: nowIso,
+      ready_at: null,
+      closed_at: null,
+      items: nextItems,
+    };
+  }
+
+  async function executeOrderPost(
+    payload: Record<string, unknown>,
+    explicitOrderId?: string | null
+  ): Promise<TableOrderWithItems> {
+    const activeServerOrder = serverOrderRef.current;
+    const resolvedOrderId =
+      explicitOrderId !== undefined ? explicitOrderId : activeServerOrder?.id;
+
+    const res = await fetch('/api/staff/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        restaurantSlug: restaurant.slug,
+        orderId: resolvedOrderId || undefined,
+        tableId: (activeServerOrder ? activeServerOrder.table_id : table?.id) || undefined,
+        bookingId:
+          (activeServerOrder ? activeServerOrder.booking_id : table?.booking_id) || undefined,
+        tableLabel: (activeServerOrder ? activeServerOrder.table_label : table?.label) || undefined,
+        orderType: activeServerOrder ? activeServerOrder.order_type : orderType,
+        guestName: guestName.trim() || undefined,
+        guestPhone: guestPhone.trim() || undefined,
+        allergyNotes: allergyNotes.trim() || '',
+        includeServiceCharge,
+        ...payload,
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      order?: TableOrderWithItems;
+      vipCustomer?: VipCustomerSummary | null;
+    };
+    if (!res.ok || !json.order) {
+      throw new Error(json.error || 'Could not update order.');
+    }
+
+    serverOrderRef.current = json.order;
+
+    if (json.vipCustomer) {
+      setVipCustomer(json.vipCustomer);
+      if (!guestName.trim() && json.vipCustomer.name) {
+        setGuestName(json.vipCustomer.name);
+      }
+    }
+
+    if (table && table.status === 'available' && onTableStatusChanged) {
+      onTableStatusChanged(table.id, 'occupied');
+    }
+
+    return json.order;
+  }
+
+  function enqueueSerializedMutation(
+    task: () => Promise<TableOrderWithItems | null>
+  ): Promise<TableOrderWithItems | null> {
+    pendingMutationsRef.current += 1;
+
+    const nextStep = mutationQueueRef.current.then(async () => {
+      try {
+        const resultOrder = await task();
+        return resultOrder;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unexpected POS error';
+        setErrorMessage(msg);
+        setOrder(serverOrderRef.current);
+        onOrderChanged(serverOrderRef.current);
+        return null;
+      } finally {
+        pendingMutationsRef.current = Math.max(0, pendingMutationsRef.current - 1);
+        if (pendingMutationsRef.current === 0 && serverOrderRef.current) {
+          setOrder(serverOrderRef.current);
+          onOrderChanged(serverOrderRef.current);
+        }
+      }
+    });
+
+    mutationQueueRef.current = nextStep.then(() => undefined);
+    return nextStep;
+  }
+
   async function postOrderMutation(payload: Record<string, unknown>, actionKey: string) {
     setBusyAction(actionKey);
     setErrorMessage('');
     try {
-      const res = await fetch('/api/staff/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          restaurantSlug: restaurant.slug,
-          orderId: order?.id || undefined,
-          tableId: (order ? order.table_id : table?.id) || undefined,
-          bookingId: (order ? order.booking_id : table?.booking_id) || undefined,
-          tableLabel: (order ? order.table_label : table?.label) || undefined,
-          orderType: order ? order.order_type : orderType,
-          guestName: guestName.trim() || undefined,
-          guestPhone: guestPhone.trim() || undefined,
-          allergyNotes: allergyNotes.trim() || '',
-          includeServiceCharge,
-          ...payload,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        order?: TableOrderWithItems;
-        vipCustomer?: VipCustomerSummary | null;
-      };
-      if (!res.ok || !json.order) {
-        throw new Error(json.error || 'Could not update order.');
-      }
-
-      setOrder(json.order);
-      onOrderChanged(json.order);
-
-      if (json.vipCustomer) {
-        setVipCustomer(json.vipCustomer);
-        if (!guestName.trim() && json.vipCustomer.name) {
-          setGuestName(json.vipCustomer.name);
-        }
-      }
-
-      if (table && table.status === 'available' && onTableStatusChanged) {
-        onTableStatusChanged(table.id, 'occupied');
-      }
-
-      return json.order;
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unexpected POS error');
-      return null;
+      return await enqueueSerializedMutation(async () => executeOrderPost(payload));
     } finally {
       setBusyAction(null);
     }
   }
 
-  async function handleAddMenuItem(item: MenuItem) {
+  function handleAddMenuItem(item: MenuItem) {
     if (!item.is_available || isCompletedPaid) return;
+    setErrorMessage('');
     setLastAddedMenuItem(item);
-    await postOrderMutation(
-      {
+
+    let createdTempId: string | null = null;
+    setOrder((prev) => {
+      const base = prev ?? null;
+      const prevItems = base?.items ?? [];
+      const existingIdx = prevItems.findIndex(
+        (it) =>
+          it.menu_item_id === item.id &&
+          !(it.notes || '').trim() &&
+          it.kitchen_status === 'new'
+      );
+
+      let nextItems: TableOrderItem[];
+      if (existingIdx >= 0) {
+        nextItems = prevItems.map((it, idx) =>
+          idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
+        );
+      } else {
+        createdTempId = `temp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const newLine: TableOrderItem = {
+          id: createdTempId,
+          order_id: base?.id ?? 'optimistic-order',
+          menu_item_id: item.id,
+          name: item.name,
+          unit_price: Number(item.price),
+          quantity: 1,
+          notes: '',
+          kitchen_status: 'new',
+          created_at: new Date().toISOString(),
+        };
+        nextItems = [...prevItems, newLine];
+      }
+
+      return buildOptimisticOrder(base, nextItems, includeServiceCharge);
+    });
+
+    if (table && table.status === 'available' && onTableStatusChanged) {
+      onTableStatusChanged(table.id, 'occupied');
+    }
+
+    void enqueueSerializedMutation(async () => {
+      const updated = await executeOrderPost({
         addItem: {
           menuItemId: item.id,
           name: item.name,
           unitPrice: Number(item.price),
           quantity: 1,
         },
-      },
-      `add-${item.id}`
-    );
+      });
+      if (createdTempId) {
+        const matchedReal = updated.items.find(
+          (it) =>
+            it.menu_item_id === item.id &&
+            !(it.notes || '').trim() &&
+            it.kitchen_status === 'new'
+        );
+        if (matchedReal) {
+          tempToRealItemIdRef.current.set(createdTempId, matchedReal.id);
+        }
+      }
+      return updated;
+    });
   }
 
-  async function handleUpdateItemQuantity(item: TableOrderItem, nextQty: number) {
+  function handleUpdateItemQuantity(item: TableOrderItem, deltaOrRemove: number | 'remove') {
     if (!order || isCompletedPaid) return;
-    await postOrderMutation(
-      {
-        updateItem: {
-          itemId: item.id,
-          quantity: Math.max(0, nextQty),
+    setErrorMessage('');
+
+    setOrder((prev) => {
+      if (!prev) return prev;
+      const nextItems = prev.items
+        .map((it) => {
+          if (it.id !== item.id) return it;
+          if (deltaOrRemove === 'remove') return { ...it, quantity: 0 };
+          return { ...it, quantity: Math.max(0, it.quantity + deltaOrRemove) };
+        })
+        .filter((it) => it.quantity > 0);
+
+      return buildOptimisticOrder(prev, nextItems, includeServiceCharge);
+    });
+
+    void enqueueSerializedMutation(async () => {
+      const activeServerOrder = serverOrderRef.current;
+      if (!activeServerOrder) return null;
+
+      const resolvedId = tempToRealItemIdRef.current.get(item.id) ?? item.id;
+      const serverLine =
+        activeServerOrder.items.find((it) => it.id === resolvedId) ??
+        (item.menu_item_id
+          ? activeServerOrder.items.find(
+              (it) =>
+                it.menu_item_id === item.menu_item_id &&
+                (it.notes || '') === (item.notes || '') &&
+                it.kitchen_status === item.kitchen_status
+            )
+          : undefined);
+
+      if (!serverLine) return activeServerOrder;
+
+      const targetQty =
+        deltaOrRemove === 'remove' ? 0 : Math.max(0, serverLine.quantity + deltaOrRemove);
+
+      return executeOrderPost(
+        {
+          updateItem: {
+            itemId: serverLine.id,
+            quantity: targetQty,
+          },
         },
-      },
-      `qty-${item.id}`
-    );
+        activeServerOrder.id
+      );
+    });
   }
 
   async function handleSaveItemNote(item: TableOrderItem) {
     if (!order || isCompletedPaid) return;
-    const saved = await postOrderMutation(
-      {
-        updateItem: {
-          itemId: item.id,
-          notes: itemNoteDraft.trim(),
-        },
-      },
-      `note-${item.id}`
-    );
-    if (saved) {
-      setEditingNoteItemId(null);
-      setItemNoteDraft('');
+    setBusyAction(`note-${item.id}`);
+    setErrorMessage('');
+    try {
+      const saved = await enqueueSerializedMutation(async () => {
+        const activeServerOrder = serverOrderRef.current;
+        if (!activeServerOrder) return null;
+        const resolvedId = tempToRealItemIdRef.current.get(item.id) ?? item.id;
+        return executeOrderPost(
+          {
+            updateItem: {
+              itemId: resolvedId,
+              notes: itemNoteDraft.trim(),
+            },
+          },
+          activeServerOrder.id
+        );
+      });
+      if (saved) {
+        setEditingNoteItemId(null);
+        setItemNoteDraft('');
+      }
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -350,14 +547,20 @@ export function TablePosModal({
     setBusyAction('send-kitchen');
     setErrorMessage('');
     try {
+      await mutationQueueRef.current;
+      const syncedOrder = serverOrderRef.current ?? order;
+      if (!syncedOrder || syncedOrder.id.startsWith('optimistic-')) {
+        throw new Error('Could not sync check before sending to kitchen.');
+      }
       const res = await fetch('/api/staff/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          orderId: order.id,
+          orderId: syncedOrder.id,
           action: 'send_to_kitchen',
-          kitchenStage: order.kitchen_stage === 'received' ? 'preparing' : order.kitchen_stage,
+          kitchenStage:
+            syncedOrder.kitchen_stage === 'received' ? 'preparing' : syncedOrder.kitchen_stage,
           guestName: guestName.trim() || '',
           guestPhone: guestPhone.trim() || '',
           allergyNotes: allergyNotes.trim() || '',
@@ -370,6 +573,7 @@ export function TablePosModal({
       if (!res.ok || !json.order) {
         throw new Error(json.error || 'Could not send ticket to kitchen.');
       }
+      serverOrderRef.current = json.order;
       setOrder(json.order);
       onOrderChanged(json.order);
       setToastMessage(`Ticket ${json.order.tracking_code} sent to kitchen!`);
@@ -385,12 +589,14 @@ export function TablePosModal({
     setBusyAction('redeem-free-dish');
     setErrorMessage('');
     try {
+      await mutationQueueRef.current;
+      const syncedOrder = serverOrderRef.current ?? order;
       const res = await fetch('/api/staff/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          orderId: order.id,
+          orderId: syncedOrder.id,
           action: 'redeem_free_dish',
           guestPhone: guestPhone.trim() || undefined,
         }),
@@ -404,6 +610,7 @@ export function TablePosModal({
       if (!res.ok || !json.order) {
         throw new Error(json.error || 'Could not redeem Free Dish reward.');
       }
+      serverOrderRef.current = json.order;
       setOrder(json.order);
       onOrderChanged(json.order);
       if (json.vipCustomer) {
@@ -424,22 +631,28 @@ export function TablePosModal({
     setBusyAction('settle-payment');
     setErrorMessage('');
 
-    const total = Number(order.total || 0);
-    const depositCreditedAmt = Number(order.deposit_credited ?? 0);
-    const remainingDue = Math.max(0, Number((total - depositCreditedAmt).toFixed(2)));
-    const parsedCash = Number.parseFloat(cashTenderedStr);
-    const tendered =
-      paymentMethod === 'cash' && Number.isFinite(parsedCash) && parsedCash > 0
-        ? parsedCash
-        : remainingDue;
-
     try {
+      await mutationQueueRef.current;
+      const syncedOrder = serverOrderRef.current ?? order;
+      if (!syncedOrder || syncedOrder.id.startsWith('optimistic-')) {
+        throw new Error('Could not sync check before checkout.');
+      }
+
+      const total = Number(syncedOrder.total || 0);
+      const depositCreditedAmt = Number(syncedOrder.deposit_credited ?? 0);
+      const remainingDue = Math.max(0, Number((total - depositCreditedAmt).toFixed(2)));
+      const parsedCash = Number.parseFloat(cashTenderedStr);
+      const tendered =
+        paymentMethod === 'cash' && Number.isFinite(parsedCash) && parsedCash > 0
+          ? parsedCash
+          : remainingDue;
+
       const res = await fetch('/api/staff/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          orderId: order.id,
+          orderId: syncedOrder.id,
           action: 'settle_payment',
           paymentMethod,
           amountTendered: tendered,
@@ -466,6 +679,7 @@ export function TablePosModal({
         throw new Error(json.error || 'Could not settle payment.');
       }
       const settledAsPayBefore = (json.paymentTiming ?? effectivePaymentTiming) === 'pay_before';
+      serverOrderRef.current = json.order;
       setOrder(json.order);
       setIsCompletedPaid(true);
       setSettledLoyaltyAwarded(json.loyaltyAwarded ?? null);
@@ -499,12 +713,19 @@ export function TablePosModal({
     setBusyAction('void');
     setErrorMessage('');
     try {
+      await mutationQueueRef.current;
+      const syncedOrder = serverOrderRef.current ?? order;
+      if (!syncedOrder || syncedOrder.id.startsWith('optimistic-')) {
+        onOrderChanged(null);
+        onClose();
+        return;
+      }
       const res = await fetch('/api/staff/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
-          orderId: order.id,
+          orderId: syncedOrder.id,
           action: 'void',
         }),
       });
@@ -1016,8 +1237,8 @@ export function TablePosModal({
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
-                                  disabled={busyAction !== null}
-                                  onClick={() => handleUpdateItemQuantity(item, item.quantity - 1)}
+                                  disabled={isCompletedPaid}
+                                  onClick={() => handleUpdateItemQuantity(item, -1)}
                                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-[#18181B] shadow-xs transition active:scale-95 hover:bg-stone-100"
                                   aria-label={`Decrease ${item.name}`}
                                 >
@@ -1028,8 +1249,8 @@ export function TablePosModal({
                                 </span>
                                 <button
                                   type="button"
-                                  disabled={busyAction !== null}
-                                  onClick={() => handleUpdateItemQuantity(item, item.quantity + 1)}
+                                  disabled={isCompletedPaid}
+                                  onClick={() => handleUpdateItemQuantity(item, 1)}
                                   className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-[#18181B] shadow-xs transition active:scale-95 hover:bg-stone-100"
                                   aria-label={`Increase ${item.name}`}
                                 >
@@ -1053,8 +1274,8 @@ export function TablePosModal({
                                 <ActionTooltip text="Removes this dish from the order check.">
                                   <button
                                     type="button"
-                                    disabled={busyAction !== null}
-                                    onClick={() => handleUpdateItemQuantity(item, 0)}
+                                    disabled={isCompletedPaid}
+                                    onClick={() => handleUpdateItemQuantity(item, 'remove')}
                                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 transition hover:bg-red-50"
                                     aria-label={`Remove ${item.name}`}
                                   >
@@ -1376,7 +1597,7 @@ export function TablePosModal({
                     {upsellSuggestion.matchedDish && (
                       <button
                         type="button"
-                        disabled={busyAction !== null}
+                        disabled={isCompletedPaid}
                         onClick={() => handleAddMenuItem(upsellSuggestion.matchedDish!)}
                         className="rounded-xl bg-[#EA580C] px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-[#DC4A05]"
                       >
@@ -1414,7 +1635,7 @@ export function TablePosModal({
                         <button
                           key={item.id}
                           type="button"
-                          disabled={unavailable || isCompletedPaid || busyAction !== null}
+                          disabled={unavailable || isCompletedPaid}
                           onClick={() => handleAddMenuItem(item)}
                           className={`group relative flex min-h-[126px] flex-col justify-between rounded-2xl border p-4 text-left transition active:scale-[0.98] ${
                             unavailable
