@@ -95,7 +95,7 @@ export function ZReportModal({
   onSaved,
 }: ZReportModalProps) {
   const { tr, lang } = useLanguage();
-  const currency = restaurant.currency || 'USD';
+  const currency = restaurant.currency || 'HUF';
   const currencySymbol = getCurrencySymbol(currency);
 
   const [reportDate, setReportDate] = useState(

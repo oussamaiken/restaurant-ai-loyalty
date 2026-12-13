@@ -105,9 +105,9 @@ export function TablePosModal({
     paymentTiming ?? restaurant.payment_timing ?? 'pay_after';
   const isPayBefore = effectivePaymentTiming === 'pay_before';
   const [resolvedCurrency, setResolvedCurrency] = useState<string>(
-    (restaurant.currency || 'USD').trim().toUpperCase()
+    (restaurant.currency || 'HUF').trim().toUpperCase()
   );
-  const currency = resolvedCurrency || 'USD';
+  const currency = resolvedCurrency || 'HUF';
   const currencySymbol = getCurrencySymbol(currency);
   const isZeroDecimalCurrency = currency === 'HUF' || currency === 'JPY';
   const quickCashBills = currency === 'HUF' ? [2000, 5000, 10000] : [20, 50, 100];

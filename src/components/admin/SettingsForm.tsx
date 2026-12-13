@@ -62,7 +62,7 @@ export function SettingsForm({
   const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant?.google_review_url || '');
   const [staffPin, setStaffPin] = useState(restaurant?.staff_pin || '1234');
   const [timezone, setTimezone] = useState(restaurant?.timezone || 'America/New_York');
-  const [currency, setCurrency] = useState(restaurant?.currency || 'USD');
+  const [currency, setCurrency] = useState(restaurant?.currency || 'HUF');
   const [logoUrl, setLogoUrl] = useState(restaurant?.logo_url || '');
   const [coverImageUrl, setCoverImageUrl] = useState(restaurant?.cover_image_url || '');
   const [instagramUrl, setInstagramUrl] = useState(restaurant?.instagram_url || '');

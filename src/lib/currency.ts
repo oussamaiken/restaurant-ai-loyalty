@@ -37,11 +37,11 @@ function addThousandsSeparator(intPart: string, separator = ','): string {
 /**
  * Deterministic, ICU-independent currency formatter so SSR and all browsers match identically.
  */
-export function formatPrice(amount: number | string, currencyCode = 'USD'): string {
+export function formatPrice(amount: number | string, currencyCode = 'HUF'): string {
   const num = Number(amount);
   const safeNum = Number.isFinite(num) ? Math.max(0, num) : 0;
-  const normalized = (currencyCode || 'USD').trim().toUpperCase();
-  const code = /^[A-Z]{3}$/.test(normalized) ? normalized : 'USD';
+  const normalized = (currencyCode || 'HUF').trim().toUpperCase();
+  const code = /^[A-Z]{3}$/.test(normalized) ? normalized : 'HUF';
 
   const option = SUPPORTED_CURRENCIES.find((c) => c.code === code);
   const symbol = option?.symbol || code;
@@ -59,7 +59,7 @@ export function formatPrice(amount: number | string, currencyCode = 'USD'): stri
   return position === 'prefix' ? `${symbol}${formattedNumber}` : `${formattedNumber} ${symbol}`;
 }
 
-export function getCurrencySymbol(currencyCode = 'USD'): string {
-  const normalized = (currencyCode || 'USD').trim().toUpperCase();
+export function getCurrencySymbol(currencyCode = 'HUF'): string {
+  const normalized = (currencyCode || 'HUF').trim().toUpperCase();
   return SUPPORTED_CURRENCIES.find((c) => c.code === normalized)?.symbol || normalized;
 }

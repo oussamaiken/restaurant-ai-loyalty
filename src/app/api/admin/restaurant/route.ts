@@ -22,7 +22,7 @@ const restaurantUpsertSchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code')
-    .default('USD'),
+    .default('HUF'),
   logo_url: z.string().trim().max(1000).optional().default(''),
   cover_image_url: z.string().trim().max(1000).optional().default(''),
   instagram_url: z.string().trim().max(500).optional().default(''),

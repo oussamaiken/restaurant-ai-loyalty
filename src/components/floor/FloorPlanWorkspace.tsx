@@ -818,9 +818,9 @@ export function FloorPlanWorkspace({
     >
       {/* Clean 2-Row Top Toolbar */}
       <div className="shrink-0 rounded-2xl border border-stone-200/80 bg-white px-4 py-2.5 shadow-xs space-y-2.5">
-        {/* Row 1: Primary Header Bar */}
+        {/* Row 1: Brand/Back + Dining Room Selector + Status Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Back to Admin + OurTablo Mark + 2D Floor / Timeline Toggle */}
+          {/* Left: Back Arrow + Clickable OurTablo Logo + Dining Room Selector */}
           <div className="flex flex-wrap items-center gap-2">
             {onBackToAdmin && (
               <button
@@ -833,43 +833,97 @@ export function FloorPlanWorkspace({
               </button>
             )}
 
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-stone-200 shadow-2xs">
-              <OurTabloMark className="h-6 w-6" />
-            </div>
-
-            <div
-              role="group"
-              aria-label="Floor and Reservations View Mode"
-              className="inline-flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5] p-0.5"
+            <Link
+              href="/admin"
+              title="OurTablo Home (/admin)"
+              aria-label="OurTablo home"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-stone-200 shadow-2xs transition hover:ring-[#EA580C]"
             >
-              <button
-                type="button"
-                onClick={() => setViewMode('2d')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
-                  viewMode === '2d'
-                    ? 'bg-[#18181B] text-white shadow-xs'
-                    : 'text-stone-600 hover:text-[#18181B]'
-                }`}
-              >
-                <Grid className="h-3.5 w-3.5 text-[#EA580C]" />
-                2D Floor
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('timeline')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
-                  viewMode === 'timeline'
-                    ? 'bg-[#EA580C] text-white shadow-xs'
-                    : 'text-stone-600 hover:text-[#18181B]'
-                }`}
-              >
-                <CalendarRange className="h-3.5 w-3.5" />
-                Timeline
-              </button>
+              <OurTabloMark className="h-6 w-6" />
+            </Link>
+
+            <span className="hidden h-5 w-px bg-stone-200 sm:block" aria-hidden="true" />
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {FLOOR_ZONES.map((zone) => {
+                const active = activeZone === zone;
+                const count = zoneCounts[zone] ?? 0;
+                return (
+                  <button
+                    key={zone}
+                    type="button"
+                    onClick={() => setActiveZone(zone)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                      active
+                        ? 'bg-[#18181B] text-white shadow-xs'
+                        : 'border border-stone-200 bg-[#FAF8F5] text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B]'
+                    }`}
+                  >
+                    <span>{translateZone(zone)}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+                        active ? 'bg-[#EA580C] text-white' : 'bg-stone-200 text-stone-700'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Right: + New Takeaway, Kitchen Display, Actions Dropdown, Language Toggle */}
+          {/* Right: Compact Status Pills */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            {(['available', 'occupied', 'reserved', 'cleaning'] as TableStatus[]).map((st) => {
+              const meta = TABLE_STATUS_META[st];
+              return (
+                <span
+                  key={st}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200/80 bg-[#FAF8F5] px-2.5 py-1 font-semibold text-stone-600 whitespace-nowrap"
+                >
+                  <span className={`h-2 w-2 rounded-full ${meta.dotClass} border border-black/15`} />
+                  <span>{statusLabels[st]}:</span>
+                  <strong className="text-[#18181B]">{statusCounts[st]}</strong>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Row 2: View Switcher + Primary & Secondary Action Buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
+          <div
+            role="group"
+            aria-label="Floor and Reservations View Mode"
+            className="inline-flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('2d')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
+                viewMode === '2d'
+                  ? 'bg-[#18181B] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              <Grid className="h-3.5 w-3.5 text-[#EA580C]" />
+              2D Floor
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('timeline')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
+                viewMode === 'timeline'
+                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  : 'text-stone-600 hover:text-[#18181B]'
+              }`}
+            >
+              <CalendarRange className="h-3.5 w-3.5" />
+              Timeline
+            </button>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             {designMode && mode === 'admin' && (
               <ActionTooltip
@@ -922,22 +976,51 @@ export function FloorPlanWorkspace({
                     {t('floor.kitchenDisplay')}
                   </Link>
                 </ActionTooltip>
+
+                <ActionTooltip
+                  text="Opens End-of-Day Z-Report, NTAK summary, and 1-click Auto-Reconcile."
+                  placement="bottom"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowZReportModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C]/60 hover:text-[#EA580C] transition whitespace-nowrap"
+                  >
+                    <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
+                    Z-Report
+                  </button>
+                </ActionTooltip>
               </>
             )}
 
-            {/* Secondary Tools Dropdown: Actions ▾ */}
+            {mode === 'admin' && (
+              <button
+                type="button"
+                onClick={() => setDesignMode((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
+                  designMode
+                    ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#EA580C]'
+                    : 'border-stone-200 bg-[#FAF8F5] text-[#18181B] hover:border-[#EA580C]/60'
+                }`}
+              >
+                <Pencil className="h-3.5 w-3.5 text-[#EA580C]" />
+                {designMode ? t('floor.exitDesignMode') : t('floor.editDesignFloor')}
+              </button>
+            )}
+
+            {/* More Tools Dropdown (Templates, Fullscreen, Settings) */}
             <div ref={actionsMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setActionsMenuOpen((prev) => !prev)}
                 aria-expanded={actionsMenuOpen}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
-                  actionsMenuOpen || designMode
+                  actionsMenuOpen
                     ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#EA580C]'
                     : 'border-stone-200 bg-[#FAF8F5] text-[#18181B] hover:border-[#EA580C]/50'
                 }`}
               >
-                <span>Actions</span>
+                <span>More</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${actionsMenuOpen ? 'rotate-180' : ''}`}
                 />
@@ -945,46 +1028,18 @@ export function FloorPlanWorkspace({
 
               {actionsMenuOpen && (
                 <div className="absolute right-0 z-[80] mt-1.5 w-60 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xl">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActionsMenuOpen(false);
-                      setShowZReportModal(true);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
-                  >
-                    <Receipt className="h-4 w-4 text-[#EA580C]" />
-                    <span>{t('floor.endOfDayZReport')}</span>
-                  </button>
-
                   {mode === 'admin' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActionsMenuOpen(false);
-                          setDesignMode((prev) => !prev);
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
-                      >
-                        <Pencil className="h-4 w-4 text-[#EA580C]" />
-                        <span>
-                          {designMode ? t('floor.exitDesignMode') : t('floor.editDesignFloor')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActionsMenuOpen(false);
-                          setShowTemplatePicker(true);
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
-                      >
-                        <LayoutTemplate className="h-4 w-4 text-[#EA580C]" />
-                        <span>{t('floor.loadDefaultTemplate')}</span>
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        setShowTemplatePicker(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
+                    >
+                      <LayoutTemplate className="h-4 w-4 text-[#EA580C]" />
+                      <span>{t('floor.loadDefaultTemplate')}</span>
+                    </button>
                   )}
 
                   {!onBackToAdmin && (
@@ -1009,58 +1064,20 @@ export function FloorPlanWorkspace({
                       )}
                     </button>
                   )}
+
+                  <Link
+                    href="/admin?tab=settings"
+                    onClick={() => setActionsMenuOpen(false)}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
+                  >
+                    <Sparkles className="h-4 w-4 text-[#EA580C]" />
+                    <span>{t('nav.settings')}</span>
+                  </Link>
                 </div>
               )}
             </div>
 
             {onBackToAdmin && <LanguageToggle />}
-          </div>
-        </div>
-
-        {/* Row 2: Clean Sub-Bar (Room Filter Pills + Compact Status Legend) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {FLOOR_ZONES.map((zone) => {
-              const active = activeZone === zone;
-              const count = zoneCounts[zone] ?? 0;
-              return (
-                <button
-                  key={zone}
-                  type="button"
-                  onClick={() => setActiveZone(zone)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                    active
-                      ? 'bg-[#18181B] text-white shadow-xs'
-                      : 'border border-stone-200 bg-[#FAF8F5] text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B]'
-                  }`}
-                >
-                  <span>{translateZone(zone)}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                      active ? 'bg-[#EA580C] text-white' : 'bg-stone-200 text-stone-700'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 text-[11px]">
-            {(['available', 'occupied', 'reserved', 'cleaning'] as TableStatus[]).map((st) => {
-              const meta = TABLE_STATUS_META[st];
-              return (
-                <span
-                  key={st}
-                  className="inline-flex items-center gap-1.5 font-semibold text-stone-600 whitespace-nowrap"
-                >
-                  <span className={`h-2 w-2 rounded-full ${meta.dotClass} border border-black/15`} />
-                  <span>{statusLabels[st]}:</span>
-                  <strong className="text-[#18181B]">{statusCounts[st]}</strong>
-                </span>
-              );
-            })}
           </div>
         </div>
       </div>
@@ -1315,7 +1332,7 @@ export function FloorPlanWorkspace({
                           </span>
                         )}
                         <span>
-                          {formatPrice(Number(tableOrder.total || 0), restaurant.currency || 'USD')}
+                          {formatPrice(Number(tableOrder.total || 0), restaurant.currency || 'HUF')}
                         </span>
                         <span className={tableOrder.status === 'paid' ? 'text-emerald-200' : 'text-stone-400'}>
                           •
@@ -1598,8 +1615,8 @@ export function FloorPlanWorkspace({
                               ? t('floor.seatAndOpenPos')
                               : activePosOrder
                                 ? isPaidTicket
-                                  ? `${t('floor.viewPaidCheckQr')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
-                                  : `${t('floor.openPosOrder')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'USD')})`
+                                  ? `${t('floor.viewPaidCheckQr')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'HUF')})`
+                                  : `${t('floor.openPosOrder')} (${formatPrice(Number(activePosOrder.total || 0), restaurant.currency || 'HUF')})`
                                 : t('floor.openPosOrder')}
                           </span>
                         </button>
@@ -1780,7 +1797,7 @@ export function FloorPlanWorkspace({
                             <p className="text-[10px] text-stone-500">
                               {bk.time_slot} · {bk.party_size}G · {bk.reference_code}
                               {bk.deposit_status === 'paid' && Number(bk.deposit_amount ?? 0) > 0
-                                ? ` · ${formatPrice(Number(bk.deposit_amount), restaurant.currency || 'USD')}`
+                                ? ` · ${formatPrice(Number(bk.deposit_amount), restaurant.currency || 'HUF')}`
                                 : ''}
                             </p>
                           </div>
@@ -1956,7 +1973,7 @@ export function FloorPlanWorkspace({
               <span className="font-mono text-[#EA580C]">{ticket.tracking_code}</span>
               <span>{ticket.guest_name || 'Counter'}</span>
               <span className="font-black">
-                {formatPrice(Number(ticket.total || 0), restaurant.currency || 'USD')}
+                {formatPrice(Number(ticket.total || 0), restaurant.currency || 'HUF')}
               </span>
             </button>
           ))}
@@ -2034,7 +2051,7 @@ export function FloorPlanWorkspace({
           onSaved={(rep) => {
             setToast({
               type: 'success',
-              text: `Z-Report saved for ${rep.report_date} (Gross sales: ${formatPrice(rep.total_gross_sales, restaurant.currency || 'USD')})`,
+              text: `Z-Report saved for ${rep.report_date} (Gross sales: ${formatPrice(rep.total_gross_sales, restaurant.currency || 'HUF')})`,
             });
           }}
         />
