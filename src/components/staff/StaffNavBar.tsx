@@ -14,6 +14,7 @@ import {
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { OurTabloLogo } from '@/components/Logo';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { AppBackButton } from '@/components/ui/AppBackButton';
 import { useLanguage } from '@/lib/i18n';
 
 interface StaffNavBarProps {
@@ -68,7 +69,8 @@ export function StaffNavBar({
       <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         {/* Left Brand + Venue */}
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/" className="shrink-0">
+          <AppBackButton fallbackHref="/admin" />
+          <Link href="/admin" className="shrink-0" aria-label="OurTablo home">
             <OurTabloLogo tone="on-dark" subtitle={subtitle} />
           </Link>
           <span className="hidden h-7 w-px bg-white/15 md:block" aria-hidden="true" />

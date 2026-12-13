@@ -51,11 +51,36 @@ import { AddBranchModal, MultiBranchOverview } from '@/components/admin/MultiBra
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { AppBackButton } from '@/components/ui/AppBackButton';
 import { useLanguage } from '@/lib/i18n';
 import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
 type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
+
+const ADMIN_TABS: readonly AdminTab[] = [
+  'overview',
+  'chain',
+  'bookings',
+  'floor',
+  'menu',
+  'payroll',
+  'finance',
+  'wheel',
+  'crm',
+  'qr',
+  'settings',
+];
+
+function parseAdminTab(value: unknown): AdminTab | null {
+  return typeof value === 'string' && (ADMIN_TABS as readonly string[]).includes(value)
+    ? (value as AdminTab)
+    : null;
+}
+
+function adminTabUrl(tab: AdminTab): string {
+  return tab === 'overview' ? '/admin' : `/admin?tab=${tab}`;
+}
 
 interface AdminDashboardClientProps {
   userEmail: string;
@@ -129,7 +154,7 @@ export function AdminDashboardClient({
     useState<NegativeFeedbackAlert[]>(initialNegativeAlerts);
   const [metrics, setMetrics] = useState<AnalyticsMetrics>(initialMetrics);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTabState] = useState<AdminTab>('overview');
   const [openDropdown, setOpenDropdown] = useState<'operations' | 'business' | null>(null);
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
   const [addBranchOpen, setAddBranchOpen] = useState(false);
@@ -138,6 +163,62 @@ export function AdminDashboardClient({
   const navRef = useRef<HTMLElement | null>(null);
   const branchDropdownRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const activeTabRef = useRef<AdminTab>('overview');
+
+  // In-app tab history so the standalone Desktop App can step back tab-by-tab.
+  function setActiveTab(tab: AdminTab, options?: { replace?: boolean }) {
+    if (typeof window === 'undefined') {
+      setActiveTabState(tab);
+      return;
+    }
+    if (tab === activeTabRef.current && !options?.replace) return;
+    const currentState = (window.history.state ?? {}) as Record<string, unknown>;
+    const currentDepth = typeof currentState.adminDepth === 'number' ? currentState.adminDepth : 0;
+    if (options?.replace) {
+      window.history.replaceState(
+        { ...currentState, adminTab: tab, adminDepth: currentDepth },
+        '',
+        adminTabUrl(tab)
+      );
+    } else {
+      window.history.pushState(
+        { ...currentState, adminTab: tab, adminDepth: currentDepth + 1 },
+        '',
+        adminTabUrl(tab)
+      );
+    }
+    activeTabRef.current = tab;
+    setActiveTabState(tab);
+  }
+
+  function goBackInApp() {
+    const state = (window.history.state ?? {}) as Record<string, unknown>;
+    const depth = typeof state.adminDepth === 'number' ? state.adminDepth : 0;
+    if (depth > 0) {
+      window.history.back();
+    } else {
+      setActiveTab('overview', { replace: true });
+    }
+  }
+
+  useEffect(() => {
+    const initialTab = parseAdminTab(new URLSearchParams(window.location.search).get('tab'));
+    if (initialTab && initialTab !== activeTabRef.current) {
+      activeTabRef.current = initialTab;
+      setActiveTabState(initialTab);
+    }
+    function handlePopState(event: PopStateEvent) {
+      const state = (event.state ?? {}) as Record<string, unknown>;
+      const tab =
+        parseAdminTab(state.adminTab) ??
+        parseAdminTab(new URLSearchParams(window.location.search).get('tab')) ??
+        'overview';
+      activeTabRef.current = tab;
+      setActiveTabState(tab);
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent | TouchEvent) {
@@ -370,7 +451,7 @@ export function AdminDashboardClient({
           appUrl={appUrl}
           mode="admin"
           fullViewport
-          onBackToAdmin={() => setActiveTab('overview')}
+          onBackToAdmin={goBackInApp}
           onBookingSynced={(bookingId, tableLabel) => {
             setBookings((prev) =>
               prev.map((row) =>
@@ -396,7 +477,15 @@ export function AdminDashboardClient({
       <header className="print:hidden sticky top-0 z-30 bg-[#18181B] text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 py-3.5 border-b border-white/10">
           <div className="flex items-center gap-3.5 min-w-0">
-            <OurTabloLogo tone="on-dark" />
+            {activeTab !== 'overview' && <AppBackButton onBack={goBackInApp} />}
+            <button
+              type="button"
+              onClick={() => selectNavTab('overview')}
+              aria-label="OurTablo home"
+              className="shrink-0 rounded-xl transition hover:opacity-90"
+            >
+              <OurTabloLogo tone="on-dark" />
+            </button>
 
             <span className="hidden sm:block h-7 w-px bg-white/15" aria-hidden="true" />
 
