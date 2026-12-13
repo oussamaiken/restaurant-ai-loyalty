@@ -8,6 +8,7 @@ import {
   CalendarRange,
   Check,
   ChefHat,
+  ChevronDown,
   Clock,
   Copy,
   ExternalLink,
@@ -30,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
+import { OurTabloMark } from '@/components/Logo';
 import { FLOOR_TEMPLATES, FLOOR_ZONES, type FloorTemplateDefinition } from '@/components/floor/floorTemplates';
 import {
   TABLE_SHAPE_META,
@@ -150,6 +152,26 @@ export function FloorPlanWorkspace({
     normalizedInitialTables[0]?.id ?? null
   );
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    function handleOutside(event: MouseEvent) {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(event.target as Node)) {
+        setActionsMenuOpen(false);
+      }
+    }
+    function handleEsc(event: KeyboardEvent) {
+      if (event.key === 'Escape') setActionsMenuOpen(false);
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [actionsMenuOpen]);
 
   // Dragging state for pointer-based 10px snap-to-grid dragging
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -794,91 +816,78 @@ export function FloorPlanWorkspace({
             : 'w-full max-w-full overflow-x-hidden space-y-4'
       }
     >
-      {/* Compact Top Bar: Back Button + Zone Tabs + Status Counters + Action Buttons */}
-      <div className="shrink-0 rounded-2xl border border-stone-200/80 bg-white px-3.5 py-2.5 shadow-xs space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Left: Back to Admin + 2D Floor / Timeline Toggle + Zone Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* Clean 2-Row Top Toolbar */}
+      <div className="shrink-0 rounded-2xl border border-stone-200/80 bg-white px-4 py-2.5 shadow-xs space-y-2.5">
+        {/* Row 1: Primary Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Left: Back to Admin + OurTablo Mark + 2D Floor / Timeline Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
             {onBackToAdmin && (
               <button
                 type="button"
                 onClick={onBackToAdmin}
-                className="mr-1 inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition whitespace-nowrap"
               >
                 <ArrowLeft className="h-3.5 w-3.5 text-[#EA580C]" />
                 {t('floor.backToAdmin')}
               </button>
             )}
+
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-stone-200 shadow-2xs">
+              <OurTabloMark className="h-6 w-6" />
+            </div>
+
             <div
               role="group"
-              aria-label="Reservations View Mode"
-              className="mr-1 inline-flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5] p-0.5"
+              aria-label="Floor and Reservations View Mode"
+              className="inline-flex items-center rounded-xl border border-stone-200 bg-[#FAF8F5] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setViewMode('2d')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
                   viewMode === '2d'
                     ? 'bg-[#18181B] text-white shadow-xs'
                     : 'text-stone-600 hover:text-[#18181B]'
                 }`}
               >
-                <Grid className="h-3 w-3 text-[#EA580C]" />
+                <Grid className="h-3.5 w-3.5 text-[#EA580C]" />
                 2D Floor
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('timeline')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
                   viewMode === 'timeline'
                     ? 'bg-[#EA580C] text-white shadow-xs'
                     : 'text-stone-600 hover:text-[#18181B]'
                 }`}
               >
-                <CalendarRange className="h-3 w-3" />
+                <CalendarRange className="h-3.5 w-3.5" />
                 Timeline
               </button>
             </div>
-            {FLOOR_ZONES.map((zone) => {
-              const active = activeZone === zone;
-              const count = zoneCounts[zone] ?? 0;
-              return active ? (
-                <button
-                  key={zone}
-                  type="button"
-                  onClick={() => setActiveZone(zone)}
-                  className="focus:outline-none"
-                >
-                  <BrushBadge
-                    variant="tag"
-                    brushClassName="text-[#18181B]"
-                    className="px-3.5 py-1"
-                    contentClassName="gap-1.5 text-[11px] font-black uppercase tracking-wide text-white whitespace-nowrap"
-                  >
-                    <span>{translateZone(zone)}</span>
-                    <span className="rounded-full bg-[#EA580C] px-1.5 py-0.5 text-[10px] text-white">
-                      {count}
-                    </span>
-                  </BrushBadge>
-                </button>
-              ) : (
-                <button
-                  key={zone}
-                  type="button"
-                  onClick={() => setActiveZone(zone)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#FAF8F5] px-3 py-1 text-[11px] font-bold text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B] transition"
-                >
-                  <span>{translateZone(zone)}</span>
-                  <span className="rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-black text-stone-700">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
           </div>
 
-          {/* Right Controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Right: + New Takeaway, Kitchen Display, Actions Dropdown, Language Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            {designMode && mode === 'admin' && (
+              <ActionTooltip
+                text="Saves your updated table positions, names, and room assignments to the floor map."
+                placement="bottom"
+              >
+                <button
+                  type="button"
+                  disabled={savingLayout}
+                  onClick={() => void saveFloorLayout()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 transition whitespace-nowrap"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingLayout ? t('floor.saving') : t('floor.saveLayout')}
+                </button>
+              </ActionTooltip>
+            )}
+
             {!designMode && (
               <>
                 <ActionTooltip
@@ -894,9 +903,9 @@ export function FloorPlanWorkspace({
                         initialOrder: null,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#C2410C] transition whitespace-nowrap"
                   >
-                    <ShoppingBag className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
                     {t('floor.newTakeawayOrder')}
                   </button>
                 </ActionTooltip>
@@ -907,127 +916,152 @@ export function FloorPlanWorkspace({
                 >
                   <Link
                     href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-1.5 text-xs font-black text-[#F59E0B] shadow-xs hover:bg-stone-800 transition whitespace-nowrap"
                   >
                     <ChefHat className="h-3.5 w-3.5" />
                     {t('floor.kitchenDisplay')}
                   </Link>
                 </ActionTooltip>
+              </>
+            )}
 
-                <ActionTooltip
-                  text="Counts the cash drawer at closing time and compares expected vs. actual cash."
-                  placement="bottom"
-                >
+            {/* Secondary Tools Dropdown: Actions ▾ */}
+            <div ref={actionsMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setActionsMenuOpen((prev) => !prev)}
+                aria-expanded={actionsMenuOpen}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition whitespace-nowrap ${
+                  actionsMenuOpen || designMode
+                    ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#EA580C]'
+                    : 'border-stone-200 bg-[#FAF8F5] text-[#18181B] hover:border-[#EA580C]/50'
+                }`}
+              >
+                <span>Actions</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${actionsMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {actionsMenuOpen && (
+                <div className="absolute right-0 z-[80] mt-1.5 w-60 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xl">
                   <button
                     type="button"
-                    onClick={() => setShowZReportModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-black text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                    onClick={() => {
+                      setActionsMenuOpen(false);
+                      setShowZReportModal(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
                   >
-                    <Receipt className="h-3.5 w-3.5 text-[#EA580C]" />
-                    {t('floor.endOfDayZReport')}
+                    <Receipt className="h-4 w-4 text-[#EA580C]" />
+                    <span>{t('floor.endOfDayZReport')}</span>
                   </button>
-                </ActionTooltip>
 
-                {!onBackToAdmin && (
-                  <ActionTooltip
-                    text="Expands or exits edge-to-edge full-screen POS mode for cashier monitors."
-                    placement="bottom"
-                  >
+                  {mode === 'admin' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          setDesignMode((prev) => !prev);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
+                      >
+                        <Pencil className="h-4 w-4 text-[#EA580C]" />
+                        <span>
+                          {designMode ? t('floor.exitDesignMode') : t('floor.editDesignFloor')}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          setShowTemplatePicker(true);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
+                      >
+                        <LayoutTemplate className="h-4 w-4 text-[#EA580C]" />
+                        <span>{t('floor.loadDefaultTemplate')}</span>
+                      </button>
+                    </>
+                  )}
+
+                  {!onBackToAdmin && (
                     <button
                       type="button"
-                      onClick={() => setFullScreenPos((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        setFullScreenPos((prev) => !prev);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#18181B] hover:bg-[#FAF8F5] hover:text-[#EA580C] transition"
                     >
                       {fullScreenPos ? (
                         <>
-                          <Minimize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                          {t('floor.exitFullScreen')}
+                          <Minimize2 className="h-4 w-4 text-[#EA580C]" />
+                          <span>{t('floor.exitFullScreen')}</span>
                         </>
                       ) : (
                         <>
-                          <Maximize2 className="h-3.5 w-3.5 text-[#EA580C]" />
-                          {t('floor.fullScreenPos')}
+                          <Maximize2 className="h-4 w-4 text-[#EA580C]" />
+                          <span>{t('floor.fullScreenPos')}</span>
                         </>
                       )}
                     </button>
-                  </ActionTooltip>
-                )}
-              </>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
 
-            {mode === 'admin' && (
-              <>
-                <ActionTooltip
-                  text="Places a ready-made sample table layout onto your floor map."
-                  placement="bottom"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplatePicker(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-[#18181B] hover:border-[#EA580C] hover:text-[#EA580C] transition"
-                  >
-                    <LayoutTemplate className="h-3.5 w-3.5 text-[#EA580C]" />
-                    {t('floor.loadDefaultTemplate')}
-                  </button>
-                </ActionTooltip>
-
-                <ActionTooltip
-                  text="Lets you drag, rotate, add, or delete tables and rooms on your floor map."
-                  placement="bottom"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setDesignMode((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
-                      designMode
-                        ? 'bg-[#18181B] text-[#F59E0B] shadow-xs'
-                        : 'border border-[#EA580C]/40 bg-[#EA580C]/10 text-[#EA580C] hover:bg-[#EA580C]/15'
-                    }`}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    {designMode ? t('floor.exitDesignMode') : t('floor.editDesignFloor')}
-                  </button>
-                </ActionTooltip>
-
-                {designMode && (
-                  <ActionTooltip
-                    text="Saves your updated table positions, names, and room assignments to the floor map."
-                    placement="bottom"
-                  >
-                    <button
-                      type="button"
-                      disabled={savingLayout}
-                      onClick={() => void saveFloorLayout()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3.5 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-xs hover:bg-[#C2410C] disabled:opacity-50 transition"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      {savingLayout ? t('floor.saving') : t('floor.saveLayout')}
-                    </button>
-                  </ActionTooltip>
-                )}
-
-                {onBackToAdmin && <LanguageToggle />}
-              </>
-            )}
+            {onBackToAdmin && <LanguageToggle />}
           </div>
         </div>
 
-        {/* Compact Status Counters Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* Row 2: Clean Sub-Bar (Room Filter Pills + Compact Status Legend) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {FLOOR_ZONES.map((zone) => {
+              const active = activeZone === zone;
+              const count = zoneCounts[zone] ?? 0;
+              return (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setActiveZone(zone)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                    active
+                      ? 'bg-[#18181B] text-white shadow-xs'
+                      : 'border border-stone-200 bg-[#FAF8F5] text-stone-600 hover:border-[#EA580C]/40 hover:text-[#18181B]'
+                  }`}
+                >
+                  <span>{translateZone(zone)}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+                      active ? 'bg-[#EA580C] text-white' : 'bg-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
             {(['available', 'occupied', 'reserved', 'cleaning'] as TableStatus[]).map((st) => {
               const meta = TABLE_STATUS_META[st];
               return (
-                <span key={st} className="inline-flex items-center gap-1.5 font-semibold text-stone-600">
-                  <span className={`h-2.5 w-2.5 rounded-full ${meta.dotClass} border border-black/15`} />
-                  {statusLabels[st]}: <strong className="text-[#18181B]">{statusCounts[st]}</strong>
+                <span
+                  key={st}
+                  className="inline-flex items-center gap-1.5 font-semibold text-stone-600 whitespace-nowrap"
+                >
+                  <span className={`h-2 w-2 rounded-full ${meta.dotClass} border border-black/15`} />
+                  <span>{statusLabels[st]}:</span>
+                  <strong className="text-[#18181B]">{statusCounts[st]}</strong>
                 </span>
               );
             })}
           </div>
-          <span className="font-semibold text-stone-500">
-            {designMode ? t('floor.hintDesign') : t('floor.hintLive')}
-          </span>
         </div>
       </div>
 
