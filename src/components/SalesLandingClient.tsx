@@ -89,32 +89,149 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
-const STARTER_FEATURES = [
+const PRICING_TIERS = [
   {
-    en: '24/7 Online Table Reservations & /book/[slug] Link',
-    hu: '0–24 online asztalfoglalás és /book/[slug] link',
+    id: 'starter',
+    popular: false,
+    nameEn: 'Starter Package',
+    nameHu: 'Starter csomag',
+    taglineEn: 'For cafés, bistros & single-location venues',
+    taglineHu: 'Kávézóknak, bisztróknak és 1 üzlethelyiségnek',
+    priceHuf: '12 900',
+    periodEn: 'HUF / month + VAT',
+    periodHu: 'Ft / hó + ÁFA',
+    headerClass: 'bg-gradient-to-br from-sky-100 via-cyan-50 to-teal-100 text-[#18181B]',
+    subtitleClass: 'text-teal-900/75',
+    priceClass: 'text-[#18181B]',
+    periodClass: 'text-teal-900/70',
+    ctaClass: 'bg-[#18181B] text-white hover:bg-stone-800',
+    mailtoSubject: 'OurTablo%20Starter%20Package%20(12%20900%20HUF%2Fmo)',
+    features: [
+      {
+        en: '1 Branch included (Main Branch)',
+        hu: '1 üzlethelyiség benne van (Fő üzlet)',
+      },
+      {
+        en: '24/7 Online Table Reservations, Waitlist & Reservation Timeline Grid',
+        hu: '0–24 online asztalfoglalás, várólista és idővonalas foglalási nézet',
+      },
+      {
+        en: 'Bilingual QR Digital Menu (EN / HU) with dietary & allergen filters',
+        hu: 'Kétnyelvű QR digitális étlap (EN / HU) diéta- és allergénszűrőkkel',
+      },
+      {
+        en: 'Interactive 2D Floor Plan & Room/Table management (per-chair status)',
+        hu: 'Interaktív 2D asztaltérkép és terem/asztalkezelés (székszintű foglaltság)',
+      },
+      {
+        en: 'Guest CRM Database, VIP Phone Lookup & Dietary/Allergy notes',
+        hu: 'Vendég CRM adatbázis, VIP telefonszám-keresés és allergia-megjegyzések',
+      },
+      {
+        en: 'VIP Spin-the-Wheel Loyalty, Digital Wallet Stamp Card & Google Review Booster',
+        hu: 'VIP szerencsekerék, digitális pecsétkártya (Wallet) és Google értékelésnövelő',
+      },
+      {
+        en: 'Basic Daily Sales Summary & EN / HU email support (hello@ourtablo.com)',
+        hu: 'Alap napi forgalmi összesítő és magyar/angol e-mail támogatás (hello@ourtablo.com)',
+      },
+    ],
   },
   {
-    en: 'Interactive Dining Floor Plan & Walk-In Waitlist Alerts',
-    hu: 'Interaktív éttermi asztaltérkép és várólista-értesítések',
+    id: 'professional',
+    popular: true,
+    nameEn: 'Professional Package',
+    nameHu: 'Professional csomag',
+    taglineEn: 'Full POS, Kitchen Display & Hungarian NAV / NTAK compliance',
+    taglineHu: 'Teljes POS, konyhai kijelző és magyar NAV / NTAK megfelelés',
+    priceHuf: '24 900',
+    periodEn: 'HUF / month + VAT',
+    periodHu: 'Ft / hó + ÁFA',
+    headerClass: 'bg-gradient-to-br from-cyan-500 via-teal-500 to-emerald-600 text-white',
+    subtitleClass: 'text-cyan-50/90',
+    priceClass: 'text-white',
+    periodClass: 'text-cyan-50/90',
+    ctaClass: 'bg-[#EA580C] text-white hover:bg-[#DC4A05]',
+    mailtoSubject: 'OurTablo%20Professional%20Package%20(24%20900%20HUF%2Fmo)',
+    features: [
+      {
+        en: 'Everything in the Starter Package',
+        hu: 'Minden, ami a Starter csomagban benne van',
+      },
+      {
+        en: 'Built-in Touch POS, Slide-Over Orders Drawer, Split Bill & 80mm Receipts',
+        hu: 'Beépített érintőképernyős POS, Rendelések fiók, számlafelosztás és 80 mm-es blokk',
+      },
+      {
+        en: 'Live Kitchen Display System (KDS) with bright red allergy guardrails & Order QR Buzzer',
+        hu: 'Élő konyhai kijelző (KDS) piros allergia-figyelmeztetéssel és vendég QR hívóval',
+      },
+      {
+        en: 'Hungarian Tax & E-Invoicing (Számlázz.hu / NAV Online — Nyugta & Áfás Számla with Adószám, 5% / 27% / AAM)',
+        hu: 'Magyar NAV / Számlázz.hu e-számlázás (Nyugta és Áfás Számla adószámmal, 5% / 27% / AAM)',
+      },
+      {
+        en: 'Legal NTAK Hospitality Reporting & 1-Click End-of-Day Close & Auto-Reconcile (Z-Report / Zárás)',
+        hu: 'Jogszabályi NTAK jelentés és 1-kattintásos napi zárás / automata kasszaegyeztetés (Zárás)',
+      },
+      {
+        en: 'No-Show Booking Deposits (auto-credited on POS) & Installable Desktop App (PWA)',
+        hu: 'Foglalási előleg (automatikusan jóváírva a POS-on) és telepíthető Desktop App (PWA)',
+      },
+      {
+        en: 'Add extra branches anytime (+ 14 900 HUF/month per branch) & priority EN / HU phone + email support',
+        hu: 'Extra üzletek bármikor hozzáadhatók (+14 900 Ft/hó/üzlet) és kiemelt EN / HU telefonos + e-mail támogatás',
+      },
+    ],
   },
   {
-    en: 'Unlimited Printable Table & Counter QR Digital Menus',
-    hu: 'Korlátlan nyomtatható asztali és pultos QR digitális étlap',
+    id: 'ultimate',
+    popular: false,
+    nameEn: 'Ultimate Package',
+    nameHu: 'Ultimate csomag',
+    taglineEn: 'For restaurant groups, chains & data-driven operators',
+    taglineHu: 'Étteremláncoknak, több üzletnek és adatvezérelt üzemeltetőknek',
+    priceHuf: '49 900',
+    periodEn: 'HUF / month + VAT',
+    periodHu: 'Ft / hó + ÁFA',
+    headerClass: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 text-white',
+    subtitleClass: 'text-amber-50/95',
+    priceClass: 'text-white',
+    periodClass: 'text-amber-50/90',
+    ctaClass: 'bg-[#18181B] text-white hover:bg-stone-800',
+    mailtoSubject: 'OurTablo%20Ultimate%20Package%20(49%20900%20HUF%2Fmo)',
+    features: [
+      {
+        en: 'Everything in the Professional Package',
+        hu: 'Minden, ami a Professional csomagban benne van',
+      },
+      {
+        en: 'Multi-Branch Management: Up to 3 Branches Included + All Branches (Chain Summary) combined sales, profit & stock alerts',
+        hu: 'Több üzlet kezelése: akár 3 üzlet az árban + Összes üzlet (lánc-összesítő) forgalom, profit és készletriasztások',
+      },
+      {
+        en: 'Staff Shifts, Schedule Builder & Automated Monthly HUF Payroll (advances, bonuses, CSV)',
+        hu: 'Személyzeti műszakbeosztás, munkaidő-követés és automatizált havi HUF bérszámfejtés',
+      },
+      {
+        en: 'Inventory & Recipe Food-Costing (auto-stock deduction, auto-sold-out, Supplier Invoices & Net Profit / Accountant VAT Export)',
+        hu: 'Készlet- és receptúra-költségszámítás (automata készletlevonás, kifogyás-kezelés, beszállítói számlák, nettó profit és könyvelői ÁFA export)',
+      },
+      {
+        en: 'Deep POS & Consumption Analytics (top dishes, peak hours, dine-in vs. takeaway, per-guest spending profile)',
+        hu: 'Mély POS és fogyasztási analitika (top ételek, csúcsórák, helyben vs. elvitel, vendégenkénti költés)',
+      },
+      {
+        en: 'AI Review Manager (centralized reviews with AI reply suggestions) & 24/7 AI Guest Menu/Allergy Assistant',
+        hu: 'AI értékeléskezelő (központi vélemények AI válaszjavaslatokkal) és 0–24 AI étlap/allergia asszisztens',
+      },
+      {
+        en: 'Unlimited POS/KDS terminals & dedicated Budapest onboarding',
+        hu: 'Korlátlan POS/KDS terminál és dedikált budapesti bevezetés',
+      },
+    ],
   },
-  {
-    en: 'VIP Spin-the-Wheel Loyalty & Digital Pass',
-    hu: 'VIP szerencsekerék-hűségprogram és digitális bérlet',
-  },
-  {
-    en: 'Gemini AI Menu Server (Dish Pairings & Allergen Safe)',
-    hu: 'Gemini AI étlap-asszisztens (ételpárosítás és allergén-infók)',
-  },
-  {
-    en: 'Host Stand PIN Check-In & Pre-Shift Briefing Report',
-    hu: 'Hostpult PIN-es beléptetés és műszak előtti összefoglaló',
-  },
-];
+] as const;
 
 const DEMO_WHEEL_PRIZES = [
   { labelEn: 'Free Dessert', labelHu: 'Ingyen desszert', code: 'WIN-8X92' },
@@ -832,9 +949,9 @@ export function SalesLandingClient({
 
       <BrushDivider fillColor="#FAF8F5" bgClass="bg-[#EA580C]" />
 
-      {/* 6. Transparent SaaS Pricing Section (#pricing) */}
+      {/* 6. Transparent 3-Tier HUF SaaS Pricing Section (#pricing) */}
       <section id="pricing" className="bg-[#FAF8F5] text-stone-900 py-16 sm:py-24">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
           <div className="text-center space-y-4">
             <div className="flex flex-wrap items-center justify-center gap-3">
               <BrushBadge
@@ -843,7 +960,7 @@ export function SalesLandingClient({
                 className="px-8 py-2.5"
                 contentClassName="text-[11px] font-black uppercase tracking-widest text-amber-300"
               >
-                {tr('Simple Self-Serve SaaS Pricing', 'Átlátható önkiszolgáló SaaS árazás')}
+                {tr('Transparent HUF SaaS Pricing', 'Átlátható havi HUF csomagok')}
               </BrushBadge>
               <TiltedSticker
                 tilt={3}
@@ -856,136 +973,117 @@ export function SalesLandingClient({
               </TiltedSticker>
             </div>
             <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight leading-none text-[#18181B]">
-              {tr('One Flat Plan.', 'Egy fix csomag.')}{' '}
+              {tr('Choose Your', 'Válaszd ki a')}{' '}
               <DoubleUnderline color="#EA580C">
                 <span className="text-stroke-orange">
-                  {tr('Every Growth Tool Included.', 'Minden növekedési eszköz benne van.')}
+                  {tr('OurTablo Package.', 'hozzád illő csomagot.')}
                 </span>
               </DoubleUnderline>
             </h2>
-            <p className="text-sm sm:text-base text-stone-600 max-w-xl mx-auto">
+            <p className="text-sm sm:text-base text-stone-600 max-w-2xl mx-auto">
               {tr(
-                'Launch via Stripe Checkout, pick your Restaurant or Café floor template, and publish table reservations and QR digital menus in minutes.',
-                'Indulj el a Stripe fizetéssel, válaszd ki az éttermi vagy kávézói asztaltérkép-sablont, és tedd közzé az asztalfoglalást és a QR étlapot percek alatt.'
+                'Built for Hungarian & European restaurants, cafés, and multi-branch chains — zero per-cover fees, built-in Touch POS, Számlázz.hu NAV e-invoicing, and NTAK daily closing.',
+                'Magyar és európai éttermeknek, kávézóknak és étteremláncoknak tervezve — vendégenkénti jutalék nélkül, beépített POS-szal, Számlázz.hu NAV e-számlázással és NTAK napi zárással.'
               )}
             </p>
-
-            {/* Billing Interval Pill Toggle + Hand-Drawn Arrow Accent */}
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <div className="inline-flex items-center rounded-full bg-stone-200/80 p-1.5 border border-stone-300">
-                <button
-                  type="button"
-                  onClick={() => setPricingInterval('monthly')}
-                  className={`rounded-full px-5 py-2 text-xs font-black transition ${
-                    pricingInterval === 'monthly'
-                      ? 'bg-[#18181B] text-white shadow-sm'
-                      : 'text-stone-700 hover:text-stone-950'
-                  }`}
-                >
-                  {tr('Monthly', 'Havi')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPricingInterval('quarterly')}
-                  className={`rounded-full px-5 py-2 text-xs font-black transition inline-flex items-center gap-1.5 ${
-                    pricingInterval === 'quarterly'
-                      ? 'bg-[#18181B] text-white shadow-sm'
-                      : 'text-stone-700 hover:text-stone-950'
-                  }`}
-                >
-                  {tr('3 Months', '3 hónapos')}
-                  <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
-                    {tr('Save 20,000 Ft', '20 000 Ft megtakarítás')}
-                  </span>
-                </button>
-              </div>
-              <CurvedHandArrow
-                color="#EA580C"
-                direction="down-left"
-                className="hidden sm:inline-flex"
-              />
-            </div>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            className="relative rounded-[36px] bg-white text-stone-900 p-8 sm:p-10 shadow-2xl border-4 border-[#18181B] grid grid-cols-1 gap-8 lg:grid-cols-12 items-center"
-          >
-            <SparkleDoodleBurst
-              color="#EA580C"
-              className="hidden lg:block absolute -top-10 -right-8 h-20 w-20 z-10"
-            />
-            <div className="lg:col-span-6 space-y-5">
-              <BrushBadge
-                variant="stroke3"
-                brushClassName="text-[#FDE68A]"
-                className="px-7 py-2.5"
-                contentClassName="text-xs font-black text-[#18181B] uppercase tracking-wider"
+          <div className="grid grid-cols-1 gap-7 lg:grid-cols-3 lg:items-stretch pt-2">
+            {PRICING_TIERS.map((tier) => (
+              <motion.div
+                key={tier.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                className={`relative flex flex-col overflow-hidden rounded-[32px] bg-white text-stone-900 transition-transform ${
+                  tier.popular
+                    ? 'lg:-translate-y-4 border-2 border-teal-500 shadow-[0_24px_60px_-15px_rgba(13,148,136,0.28)] ring-4 ring-teal-500/15'
+                    : 'border border-stone-200/90 shadow-xl hover:-translate-y-1'
+                }`}
               >
-                {tr('Starter Plan · 1 Business Location', 'Starter csomag · 1 üzlethelyiség')}
-              </BrushBadge>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#18181B]">
-                  {pricingInterval === 'monthly'
-                    ? tr('40,000 Ft', '40 000 Ft')
-                    : tr('100,000 Ft', '100 000 Ft')}
-                </span>
-                <span className="text-sm font-bold text-stone-500">
-                  {pricingInterval === 'monthly'
-                    ? tr('/ month', '/ hó')
-                    : tr('/ 3 months (33,333 Ft/mo)', '/ 3 hó (33 333 Ft/hó)')}
-                </span>
-              </div>
-              <p className="text-sm text-stone-600 leading-relaxed">
-                {tr(
-                  'Everything needed for one restaurant or café—24/7 table reservations, drag-and-drop dining floor plans, walk-in waitlists, Table QR digital menus, and VIP Spin-the-Wheel loyalty—zero per-cover commissions.',
-                  'Minden, ami egy étteremhez vagy kávézóhoz kell — 0–24 asztalfoglalás, fogd-és-vidd asztaltérkép, helyszíni várólista, asztali QR digitális étlap és VIP szerencsekerék — vendégenkénti jutalék nélkül.'
-                )}
-              </p>
+                {/* Colored Header Block with Subtle Decorative Shapes */}
+                <div className={`relative overflow-hidden px-7 pt-7 pb-8 ${tier.headerClass}`}>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/15"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-10 right-10 h-24 w-24 rounded-full bg-white/10"
+                  />
 
-              {hasRestaurant || hasActiveAccess ? (
-                <BrushButton
-                  href={hasRestaurant ? '/admin' : '/onboarding'}
-                  variant="dark-orange"
-                  brushStyle="alt"
-                  size="lg"
-                  className="w-full sm:w-auto"
-                >
-                  {primaryCtaLabel}
-                  <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                </BrushButton>
-              ) : (
-                <BrushButton
-                  onClick={() => openCheckout(pricingInterval)}
-                  variant="dark-orange"
-                  brushStyle="alt"
-                  size="lg"
-                  className="w-full sm:w-auto"
-                >
-                  {tr('Start My Business', 'Vállalkozás indítása')}
-                  <ArrowRight3 size={17} variant="Bulk" color="currentColor" />
-                </BrushButton>
-              )}
-            </div>
+                  <div className="relative flex items-center justify-between gap-2">
+                    <h3 className="text-xl font-black tracking-tight">
+                      {tr(tier.nameEn, tier.nameHu)}
+                    </h3>
+                    {tier.popular && (
+                      <span className="inline-flex items-center rounded-full bg-[#F59E0B] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#18181B] shadow-sm">
+                        {tr('Most Popular', 'Legnépszerűbb')}
+                      </span>
+                    )}
+                  </div>
+                  <p className={`relative mt-1.5 text-xs font-semibold ${tier.subtitleClass}`}>
+                    {tr(tier.taglineEn, tier.taglineHu)}
+                  </p>
 
-            <div className="lg:col-span-6 rounded-3xl bg-[#FAF8F5] border border-stone-200 p-6 space-y-3.5">
-              <p className="text-xs font-black uppercase tracking-widest text-stone-400">
-                {tr('Included With Your Account', 'A csomag tartalma')}
-              </p>
-              <ul className="space-y-3">
-                {STARTER_FEATURES.map((feature) => (
-                  <li key={feature.en} className="flex items-start gap-2.5 text-sm font-bold text-stone-800">
-                    <span className="mt-0.5 shrink-0">
-                      <TickCircle size={19} variant="Bulk" color="#059669" />
+                  <div className="relative mt-5 flex flex-wrap items-baseline gap-1.5">
+                    <span className={`text-4xl font-black tracking-tight ${tier.priceClass}`}>
+                      {tier.priceHuf}
                     </span>
-                    <span>{tr(feature.en, feature.hu)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </motion.div>
+                    <span className={`text-xs font-extrabold uppercase tracking-wide ${tier.periodClass}`}>
+                      {tr(tier.periodEn, tier.periodHu)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Feature Checklist */}
+                <div className="flex flex-1 flex-col justify-between p-7 space-y-6">
+                  <ul className="space-y-3">
+                    {tier.features.map((feature) => (
+                      <li
+                        key={feature.en}
+                        className="flex items-start gap-2.5 text-[13px] font-semibold leading-snug text-stone-700"
+                      >
+                        <span className="mt-0.5 shrink-0">
+                          <TickCircle size={18} variant="Bulk" color="#F59E0B" />
+                        </span>
+                        <span>{tr(feature.en, feature.hu)}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* CTA Buttons */}
+                  <div className="space-y-2.5 pt-2 border-t border-stone-100">
+                    {hasRestaurant || hasActiveAccess ? (
+                      <Link
+                        href={hasRestaurant ? '/admin' : '/onboarding'}
+                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-black uppercase tracking-wide shadow-sm transition ${tier.ctaClass}`}
+                      >
+                        {primaryCtaLabel}
+                        <ArrowRight3 size={16} variant="Bulk" color="currentColor" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openCheckout('monthly')}
+                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-black uppercase tracking-wide shadow-sm transition cursor-pointer ${tier.ctaClass}`}
+                      >
+                        {tr('Get Started', 'Indulás most')}
+                        <ArrowRight3 size={16} variant="Bulk" color="currentColor" />
+                      </button>
+                    )}
+
+                    <a
+                      href={`mailto:hello@ourtablo.com?subject=${tier.mailtoSubject}`}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-[#FAF8F5] px-4 py-2.5 text-xs font-bold text-stone-700 transition hover:border-[#EA580C] hover:text-[#EA580C]"
+                    >
+                      {tr('Contact Sales (hello@ourtablo.com)', 'Kapcsolatfelvétel (hello@ourtablo.com)')}
+                    </a>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
 
