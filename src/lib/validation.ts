@@ -19,6 +19,16 @@ export const deleteByUuidQuerySchema = z
   })
   .strict();
 
+export const posAddItemSchema = z
+  .object({
+    menuItemId: z.string().uuid().nullable().optional(),
+    name: z.string().trim().max(140).nullable().optional(),
+    unitPrice: z.coerce.number().min(0).max(999999).nullable().optional(),
+    quantity: z.coerce.number().int().min(1).max(99).default(1),
+    notes: z.string().trim().max(240).nullable().optional().default(''),
+  })
+  .strict();
+
 export function formatZodError(error: z.ZodError, fallback = 'Invalid request input'): string {
   const first = error.issues[0];
   if (!first) return fallback;

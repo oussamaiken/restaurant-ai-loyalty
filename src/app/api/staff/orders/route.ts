@@ -6,6 +6,7 @@ import { deductOrderStockIfNeeded } from '@/lib/inventory';
 import { getStaffCookieName, verifyStaffSession } from '@/lib/promo';
 import { sanitizeText } from '@/lib/sanitize';
 import { parseUuidParam } from '@/lib/sqlSafe';
+import { posAddItemSchema } from '@/lib/validation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type {
   Customer,
@@ -311,13 +312,7 @@ const posPostSchema = z.object({
   guestPhone: z.string().trim().max(40).nullable().optional(),
   allergyNotes: z.string().trim().max(400).nullable().optional(),
   includeServiceCharge: z.boolean().optional().default(true),
-  addItem: z
-    .object({
-      menuItemId: z.string().uuid().nullable().optional(),
-      quantity: z.coerce.number().int().min(1).max(99).default(1),
-      notes: z.string().trim().max(240).nullable().optional().default(''),
-    }).strict()
-    .optional(),
+  addItem: posAddItemSchema.optional(),
   updateItem: z
     .object({
       itemId: z.string().uuid(),
