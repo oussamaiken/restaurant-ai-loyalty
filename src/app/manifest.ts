@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'OurTablo',
     description:
       'Restaurant POS, interactive floor plan, table reservations, kitchen display, and dining loyalty.',
-    start_url: '/staff',
+    start_url: '/admin',
     scope: '/',
     display: 'standalone',
     background_color: '#FFFBF7',
