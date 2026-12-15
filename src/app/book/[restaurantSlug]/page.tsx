@@ -54,15 +54,26 @@ export default async function PublicRestaurantBookingPage({
   const query = await searchParams;
   const supabase = createAdminClient();
 
-  const { data: restaurant } = await supabase
+  const { data: restaurantBase } = await supabase
     .from('public_restaurants')
     .select('*')
     .eq('slug', restaurantSlug)
     .maybeSingle<PublicRestaurant>();
 
-  if (!restaurant) {
+  if (!restaurantBase) {
     notFound();
   }
+
+  const { data: bgRow } = await supabase
+    .from('restaurants')
+    .select('reservation_bg_url')
+    .eq('id', restaurantBase.id)
+    .maybeSingle<{ reservation_bg_url?: string | null }>();
+
+  const restaurant: PublicRestaurant = {
+    ...restaurantBase,
+    reservation_bg_url: bgRow?.reservation_bg_url ?? restaurantBase.reservation_bg_url ?? null,
+  };
 
   const today = getTodayIsoDate();
   const initialDate =

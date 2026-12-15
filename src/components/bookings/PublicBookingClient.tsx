@@ -353,10 +353,31 @@ export function PublicBookingClient({
     setNotifySuccess('');
   }
 
+  const customBgUrl = (restaurant.reservation_bg_url || '').trim();
+  const hasCustomBg = customBgUrl.length > 0;
+
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
+    <div
+      className={`relative min-h-screen ${
+        hasCustomBg ? 'text-white' : 'bg-[#FAF8F5] text-[#18181B]'
+      }`}
+    >
+      {hasCustomBg && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${customBgUrl})` }}
+          />
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 -z-10 bg-black/45 backdrop-blur-[2px]"
+          />
+        </>
+      )}
+
       {/* Dark Charcoal Venue Header */}
-      <header className="bg-[#18181B] text-white">
+      <header className="relative z-10 border-b border-white/10 bg-[#18181B]/95 text-white backdrop-blur-xs">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <RestaurantAvatar
@@ -391,9 +412,9 @@ export function PublicBookingClient({
         </div>
       </header>
 
-      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
+      {!hasCustomBg && <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />}
 
-      <main className="mx-auto max-w-2xl px-4 pb-16 pt-2 sm:px-6">
+      <main className={`relative z-10 mx-auto max-w-2xl px-4 pb-16 sm:px-6 ${hasCustomBg ? 'pt-8' : 'pt-2'}`}>
         {confirmed ? (
           <div className="space-y-6 pt-2">
             <div className="text-center">
@@ -423,7 +444,11 @@ export function PublicBookingClient({
                 <SparkleDoodleBurst color="#F59E0B" className="h-7 w-7 shrink-0" />
               </div>
 
-              <h2 className="font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
+              <h2
+                className={`font-display text-2xl sm:text-3xl font-black uppercase tracking-tight ${
+                  hasCustomBg ? 'text-white drop-shadow' : 'text-[#18181B]'
+                }`}
+              >
                 {confirmed.status === 'cancelled' ? (
                   'Booking Cancelled'
                 ) : (
@@ -595,14 +620,25 @@ export function PublicBookingClient({
                 <SparkleDoodleBurst color="#F59E0B" className="h-7 w-7 shrink-0" />
               </div>
 
-              <h2 className="font-display text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#18181B]">
+              <h2
+                className={`font-display text-2xl sm:text-3xl font-black uppercase tracking-tight ${
+                  hasCustomBg ? 'text-white drop-shadow' : 'text-[#18181B]'
+                }`}
+              >
                 <DoubleUnderline color="#EA580C" className="pb-1">
                   {t('guest.bookYourVisit')}
                 </DoubleUnderline>
               </h2>
-              <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm text-stone-600">
-                Reserve directly with <strong className="text-[#18181B]">{restaurant.name}</strong> in
-                seconds — instant confirmation code, zero booking fees.
+              <p
+                className={`mx-auto mt-2 max-w-md text-xs sm:text-sm ${
+                  hasCustomBg ? 'text-stone-100 drop-shadow-xs' : 'text-stone-600'
+                }`}
+              >
+                Reserve directly with{' '}
+                <strong className={hasCustomBg ? 'text-white' : 'text-[#18181B]'}>
+                  {restaurant.name}
+                </strong>{' '}
+                in seconds — instant confirmation code, zero booking fees.
               </p>
             </div>
 
@@ -615,7 +651,7 @@ export function PublicBookingClient({
             {/* Mobile-First Reservation Form */}
             <form
               onSubmit={handleSubmit}
-              className="rounded-3xl border border-stone-200/90 bg-white p-5 sm:p-7 shadow-sm space-y-6"
+              className="rounded-3xl border border-stone-200/90 bg-white text-[#18181B] p-5 sm:p-7 shadow-xl space-y-6"
             >
               {/* Step 1: Date + Party Size */}
               <div className="grid gap-4 sm:grid-cols-2">

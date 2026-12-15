@@ -26,6 +26,7 @@ const restaurantUpsertSchema = z.object({
     .default('HUF'),
   logo_url: z.string().trim().max(1000).optional().default(''),
   cover_image_url: z.string().trim().max(1000).optional().default(''),
+  reservation_bg_url: z.string().trim().max(1000).nullable().optional(),
   instagram_url: z.string().trim().max(500).optional().default(''),
   facebook_url: z.string().trim().max(500).optional().default(''),
   tiktok_url: z.string().trim().max(500).optional().default(''),
@@ -190,7 +191,8 @@ export async function PATCH(request: NextRequest) {
         error.message?.includes('vat_mode') ||
         error.message?.includes('ntak_reg_number') ||
         error.message?.includes('subscription_plan') ||
-        error.message?.includes('max_branches'))
+        error.message?.includes('max_branches') ||
+        error.message?.includes('reservation_bg_url'))
     ) {
       const restPayload = { ...updatePayload };
       if (error.message?.includes('payment_timing')) {
@@ -214,6 +216,7 @@ export async function PATCH(request: NextRequest) {
         delete restPayload.ntak_reg_number;
         delete restPayload.subscription_plan;
         delete restPayload.max_branches;
+        delete restPayload.reservation_bg_url;
       }
       const retry = await admin
         .from('restaurants')

@@ -300,6 +300,7 @@ export type Restaurant = {
   currency: string;
   logo_url: string;
   cover_image_url: string;
+  reservation_bg_url?: string | null;
   gamification_enabled: boolean;
   instagram_url: string;
   facebook_url: string;
@@ -355,6 +356,7 @@ export type PublicRestaurant = Pick<
   | 'currency'
   | 'logo_url'
   | 'cover_image_url'
+  | 'reservation_bg_url'
   | 'gamification_enabled'
   | 'instagram_url'
   | 'facebook_url'
@@ -520,6 +522,7 @@ export type Database = {
           currency?: string;
           logo_url?: string;
           cover_image_url?: string;
+          reservation_bg_url?: string | null;
           gamification_enabled?: boolean;
           instagram_url?: string;
           facebook_url?: string;
@@ -575,6 +578,7 @@ export type Database = {
           currency: string;
           logo_url: string;
           cover_image_url: string;
+          reservation_bg_url: string | null;
           gamification_enabled: boolean;
           instagram_url: string;
           facebook_url: string;

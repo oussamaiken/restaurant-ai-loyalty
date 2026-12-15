@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const file = formData.get('file');
     const kindParsed = z
-      .enum(['logo', 'cover', 'menu', 'receipt', 'stamp_bg'])
+      .enum(['logo', 'cover', 'reservation_bg', 'menu', 'receipt', 'stamp_bg'])
       .optional()
       .default('logo')
       .safeParse(formData.get('kind') ? String(formData.get('kind')).toLowerCase() : undefined);
@@ -137,12 +137,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         logo_url: kind === 'logo' ? publicUrl : '',
         cover_image_url: kind === 'cover' ? publicUrl : '',
+        reservation_bg_url: kind === 'reservation_bg' ? publicUrl : '',
         restaurant: null,
       });
     }
 
     const updateFields =
-      kind === 'cover' ? { cover_image_url: publicUrl } : { logo_url: publicUrl };
+      kind === 'cover'
+        ? { cover_image_url: publicUrl }
+        : kind === 'reservation_bg'
+          ? { reservation_bg_url: publicUrl }
+          : { logo_url: publicUrl };
 
     const { data: updatedRestaurant, error: updateError } = await admin
       .from('restaurants')
@@ -162,6 +167,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       logo_url: kind === 'logo' ? publicUrl : updatedRestaurant.logo_url,
       cover_image_url: kind === 'cover' ? publicUrl : updatedRestaurant.cover_image_url,
+      reservation_bg_url:
+        kind === 'reservation_bg' ? publicUrl : updatedRestaurant.reservation_bg_url ?? '',
       restaurant: updatedRestaurant,
     });
   } catch (err) {
@@ -172,7 +179,7 @@ export async function POST(request: NextRequest) {
 
 const deleteLogoQuerySchema = z
   .object({
-    kind: z.enum(['logo', 'cover']).optional().default('logo'),
+    kind: z.enum(['logo', 'cover', 'reservation_bg']).optional().default('logo'),
   })
   .strict();
 
@@ -188,7 +195,12 @@ export async function DELETE(request: NextRequest) {
   }
 
   const kind = parsedQuery.data.kind;
-  const updateFields = kind === 'cover' ? { cover_image_url: '' } : { logo_url: '' };
+  const updateFields =
+    kind === 'cover'
+      ? { cover_image_url: '' }
+      : kind === 'reservation_bg'
+        ? { reservation_bg_url: null }
+        : { logo_url: '' };
 
   const admin = createAdminClient();
   const { data: updatedRestaurant, error } = await admin

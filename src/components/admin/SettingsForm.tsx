@@ -65,6 +65,7 @@ export function SettingsForm({
   const [currency, setCurrency] = useState(restaurant?.currency || 'HUF');
   const [logoUrl, setLogoUrl] = useState(restaurant?.logo_url || '');
   const [coverImageUrl, setCoverImageUrl] = useState(restaurant?.cover_image_url || '');
+  const [reservationBgUrl, setReservationBgUrl] = useState(restaurant?.reservation_bg_url || '');
   const [instagramUrl, setInstagramUrl] = useState(restaurant?.instagram_url || '');
   const [facebookUrl, setFacebookUrl] = useState(restaurant?.facebook_url || '');
   const [tiktokUrl, setTiktokUrl] = useState(restaurant?.tiktok_url || '');
@@ -100,12 +101,13 @@ export function SettingsForm({
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingReservationBg, setUploadingReservationBg] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
   async function handleImageUpload(
     e: ChangeEvent<HTMLInputElement>,
-    kind: 'logo' | 'cover'
+    kind: 'logo' | 'cover' | 'reservation_bg'
   ) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -114,6 +116,7 @@ export function SettingsForm({
     setError(null);
     setSavedNotice(false);
     if (kind === 'cover') setUploadingCover(true);
+    else if (kind === 'reservation_bg') setUploadingReservationBg(true);
     else setUploadingLogo(true);
 
     try {
@@ -133,6 +136,8 @@ export function SettingsForm({
 
       if (kind === 'cover') {
         setCoverImageUrl(data.cover_image_url);
+      } else if (kind === 'reservation_bg') {
+        setReservationBgUrl(data.reservation_bg_url || '');
       } else {
         setLogoUrl(data.logo_url);
       }
@@ -144,20 +149,23 @@ export function SettingsForm({
       );
     } finally {
       if (kind === 'cover') setUploadingCover(false);
+      else if (kind === 'reservation_bg') setUploadingReservationBg(false);
       else setUploadingLogo(false);
     }
   }
 
-  async function handleRemoveImage(kind: 'logo' | 'cover') {
+  async function handleRemoveImage(kind: 'logo' | 'cover' | 'reservation_bg') {
     setError(null);
     setSavedNotice(false);
     if (mode === 'create') {
       if (kind === 'cover') setCoverImageUrl('');
+      else if (kind === 'reservation_bg') setReservationBgUrl('');
       else setLogoUrl('');
       return;
     }
 
     if (kind === 'cover') setUploadingCover(true);
+    else if (kind === 'reservation_bg') setUploadingReservationBg(true);
     else setUploadingLogo(true);
     try {
       const res = await fetch(`/api/admin/logo?kind=${kind}`, { method: 'DELETE' });
@@ -167,6 +175,7 @@ export function SettingsForm({
         return;
       }
       if (kind === 'cover') setCoverImageUrl('');
+      else if (kind === 'reservation_bg') setReservationBgUrl('');
       else setLogoUrl('');
       setSavedNotice(true);
       onSaved(data.restaurant);
@@ -176,6 +185,7 @@ export function SettingsForm({
       );
     } finally {
       if (kind === 'cover') setUploadingCover(false);
+      else if (kind === 'reservation_bg') setUploadingReservationBg(false);
       else setUploadingLogo(false);
     }
   }
@@ -266,6 +276,7 @@ export function SettingsForm({
           currency,
           logo_url: logoUrl,
           cover_image_url: coverImageUrl,
+          reservation_bg_url: reservationBgUrl.trim() || null,
           instagram_url: normalizeSocialUrl(instagramUrl, 'instagram'),
           facebook_url: normalizeSocialUrl(facebookUrl, 'facebook'),
           tiktok_url: normalizeSocialUrl(tiktokUrl, 'tiktok'),
@@ -578,6 +589,94 @@ export function SettingsForm({
           placeholder={tr(
             'Or paste cover photo URL (https://...)',
             'Vagy illeszd be a borítókép URL-jét (https://...)'
+          )}
+          className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
+        />
+      </div>
+
+      {/* Reservation Page Background Image (/book/[slug]) */}
+      <div className="rounded-3xl border border-stone-200 bg-[#FAF8F5] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-black text-[#18181B]">
+              {tr('Reservation Page Background Image', 'Asztalfoglalási oldal háttérképe')}
+            </p>
+            <p className="text-xs text-stone-500">
+              {tr(
+                'Full-bleed background photo behind your public /book/[slug] reservation page (JPG, PNG, or WebP).',
+                'Teljes képernyős háttérfotó a nyilvános /book/[slug] foglalási oldal mögött (JPG, PNG vagy WebP).'
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#18181B] px-3.5 py-2 text-xs font-black text-white hover:bg-stone-800 transition">
+              {uploadingReservationBg ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5 text-[#F59E0B]" />
+              )}
+              <span>
+                {uploadingReservationBg
+                  ? tr('Uploading...', 'Feltöltés...')
+                  : tr('Upload Background', 'Háttérkép feltöltése')}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={uploadingReservationBg}
+                onChange={(e) => void handleImageUpload(e, 'reservation_bg')}
+                className="sr-only"
+              />
+            </label>
+            {reservationBgUrl && (
+              <button
+                type="button"
+                disabled={uploadingReservationBg}
+                onClick={() => void handleRemoveImage('reservation_bg')}
+                className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100 transition disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {tr('Remove Image', 'Kép eltávolítása')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="relative h-32 w-full overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF8F5]">
+          {reservationBgUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={reservationBgUrl}
+                alt={tr(
+                  `${name || 'Restaurant'} reservation page background`,
+                  `${name || 'Étterem'} foglalási oldal háttere`
+                )}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[1px]">
+                <span className="text-xs font-black uppercase tracking-wider text-white drop-shadow">
+                  {tr('BOOK YOUR VISIT · Preview', 'FOGLALJ ASZTALT · Előnézet')}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-full items-center justify-center text-xs font-semibold text-stone-500">
+              {tr(
+                'Default warm cream background (upload an interior or ambiance photo above)',
+                'Alapértelmezett meleg krém háttér (tölts fel egy belső tér vagy hangulatfotót fent)'
+              )}
+            </div>
+          )}
+        </div>
+
+        <input
+          type="url"
+          value={reservationBgUrl}
+          onChange={(e) => setReservationBgUrl(e.target.value)}
+          placeholder={tr(
+            'Or paste reservation background image URL (https://...)',
+            'Vagy illeszd be a foglalási háttérkép URL-jét (https://...)'
           )}
           className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs"
         />
