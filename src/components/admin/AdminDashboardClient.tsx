@@ -21,6 +21,7 @@ import {
   Disc,
   CalendarCheck,
   ExternalLink,
+  FileText,
   LayoutGrid,
   TrendingUp,
   Wallet,
@@ -47,6 +48,7 @@ import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
 import { StaffPayrollManager } from '@/components/admin/StaffPayrollManager';
 import { FinanceManager } from '@/components/admin/FinanceManager';
+import { SzamlaTaxManager } from '@/components/admin/SzamlaTaxManager';
 import { AddBranchModal, MultiBranchOverview } from '@/components/admin/MultiBranchOverview';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { ActionTooltip } from '@/components/ui/ActionTooltip';
@@ -63,7 +65,7 @@ import {
 import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'fiscal' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 const ADMIN_TABS: readonly AdminTab[] = [
   'overview',
@@ -71,6 +73,7 @@ const ADMIN_TABS: readonly AdminTab[] = [
   'bookings',
   'floor',
   'menu',
+  'fiscal',
   'payroll',
   'finance',
   'wheel',
@@ -279,6 +282,12 @@ export function AdminDashboardClient({
   }
 
   function selectNavTab(tab: AdminTab) {
+    if (tab === 'fiscal' && !hasFeature(currentPlan, 'szamlazz_nav')) {
+      setOpenDropdown(null);
+      setBranchDropdownOpen(false);
+      setUpgradeFeature('szamlazz_nav');
+      return;
+    }
     if (tab === 'chain' && !hasFeature(currentPlan, 'multi_branch')) {
       setOpenDropdown(null);
       setBranchDropdownOpen(false);
@@ -419,7 +428,7 @@ export function AdminDashboardClient({
   }
 
   const operationsItems: {
-    id: 'bookings' | 'menu';
+    id: 'bookings' | 'menu' | 'fiscal';
     label: string;
     description: string;
     icon: typeof CalendarCheck;
@@ -435,6 +444,12 @@ export function AdminDashboardClient({
       label: t('nav.menuInventoryFull'),
       description: t('nav.menuInventoryDesc'),
       icon: UtensilsCrossed,
+    },
+    {
+      id: 'fiscal',
+      label: 'Számla & Tax (NTAK)',
+      description: 'Számlázz.hu NAV e-invoicing & NTAK',
+      icon: FileText,
     },
   ];
 
@@ -482,7 +497,8 @@ export function AdminDashboardClient({
     },
   ];
 
-  const isOperationsActive = activeTab === 'bookings' || activeTab === 'menu';
+  const isOperationsActive =
+    activeTab === 'bookings' || activeTab === 'menu' || activeTab === 'fiscal';
   const isBusinessActive =
     activeTab === 'finance' ||
     activeTab === 'payroll' ||
@@ -769,6 +785,8 @@ export function AdminDashboardClient({
                     {operationsItems.map((item) => {
                       const ItemIcon = item.icon;
                       const active = activeTab === item.id;
+                      const isLockedPro =
+                        item.id === 'fiscal' && !hasFeature(currentPlan, 'szamlazz_nav');
                       return (
                         <button
                           key={item.id}
@@ -789,7 +807,15 @@ export function AdminDashboardClient({
                               <ItemIcon className="h-3.5 w-3.5" />
                             </span>
                             <div>
-                              <p className="text-xs font-black text-[#18181B]">{item.label}</p>
+                              <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+                                {item.label}
+                                {isLockedPro && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-cyan-800 border border-cyan-300">
+                                    <Lock className="h-2.5 w-2.5" />
+                                    PRO
+                                  </span>
+                                )}
+                              </p>
                               <p className="text-[10px] text-stone-500">{item.description}</p>
                             </div>
                           </div>
@@ -1056,6 +1082,16 @@ export function AdminDashboardClient({
             }
           />
         )}
+        {activeTab === 'fiscal' && (
+          <SzamlaTaxManager
+            restaurant={restaurant}
+            onSaved={(updated) => {
+              setRestaurant(updated);
+              setBranches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            }}
+          />
+        )}
+
         {activeTab === 'payroll' && (
           <StaffPayrollManager
             currency={restaurant.currency || 'USD'}
