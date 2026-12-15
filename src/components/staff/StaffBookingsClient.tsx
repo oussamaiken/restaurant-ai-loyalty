@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, Gift, KeyRound, ShieldCheck } from 'lucide-react';
 import { BrushBadge } from '@/components/BrushBadge';
-import { BrushDivider } from '@/components/BrushDivider';
 import { CurvedHandArrow, SparkleDoodleBurst } from '@/components/HandDrawnAccents';
 import { RestaurantAvatar } from '@/components/RestaurantAvatar';
 import { StaffNavBar } from '@/components/staff/StaffNavBar';
@@ -220,8 +219,7 @@ export function StaffBookingsClient({
               </div>
             </div>
           </header>
-          <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
-        </>
+            </>
       )}
 
       <main

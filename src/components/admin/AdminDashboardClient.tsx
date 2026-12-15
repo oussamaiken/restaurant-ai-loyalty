@@ -25,9 +25,8 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { OurTabloLogo } from '@/components/Logo';
+import { OurTabloLogo, OurTabloMark } from '@/components/Logo';
 import { BrushBadge } from '@/components/BrushBadge';
-import { BrushDivider } from '@/components/BrushDivider';
 import { createClient } from '@/lib/supabase/client';
 import {
   AnalyticsOverview,
@@ -387,30 +386,22 @@ export function AdminDashboardClient({
   if (!restaurant) {
     return (
       <div className="min-h-screen bg-[#FAF8F5] text-stone-900">
-        <div className="bg-[#18181B] text-white">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 py-4">
+        <div className="border-b border-zinc-800 bg-[#18181B] text-white">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
             <OurTabloLogo tone="on-dark" subtitle="Owner Setup" />
             <div className="flex items-center gap-2.5">
               <LanguageToggle />
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="group cursor-pointer transition-transform hover:-translate-y-0.5"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white hover:bg-[#DC4A05] transition cursor-pointer"
               >
-                <BrushBadge
-                  variant="eyebrow"
-                  brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
-                  className="px-6 py-2"
-                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  {t('nav.signOut')}
-                </BrushBadge>
+                <LogOut className="h-3.5 w-3.5" />
+                {t('nav.signOut')}
               </button>
             </div>
           </div>
         </div>
-        <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip />
 
         <div className="mx-auto max-w-3xl px-4 py-8">
           <SettingsForm
@@ -533,57 +524,32 @@ export function AdminDashboardClient({
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 pb-16 overflow-x-clip">
-      {/* Editorial Charcoal Brand Header & Brush-Stroke Nav */}
-      <header className="print:hidden sticky top-0 z-30 bg-[#18181B] text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 py-3.5 border-b border-white/10">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {activeTab !== 'overview' && <AppBackButton onBack={goBackInApp} />}
+      {/* Compact Single-Row Charcoal Admin Header */}
+      <header className="print:hidden sticky top-0 z-30 border-b border-zinc-800 bg-[#18181B] text-white">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+          {/* LEFT: Back Arrow + Compact Logo + Combined Restaurant & Branch Switcher */}
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            {activeTab !== 'overview' && (
+              <AppBackButton onBack={goBackInApp} className="!px-2 !py-1.5" />
+            )}
+
             <button
               type="button"
               onClick={() => selectNavTab('overview')}
               aria-label="OurTablo home"
-              className="shrink-0 rounded-xl transition hover:opacity-90"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-1 py-1 transition hover:opacity-90"
             >
-              <OurTabloLogo tone="on-dark" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-xs">
+                <OurTabloMark className="h-6 w-6" />
+              </span>
+              <span className="hidden xl:inline text-xs font-black uppercase tracking-[0.18em] text-[#FF6B00]">
+                OURTABLO
+              </span>
             </button>
 
-            <span className="hidden sm:block h-7 w-px bg-white/15" aria-hidden="true" />
+            <span className="hidden sm:block h-5 w-px bg-white/15" aria-hidden="true" />
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('settings')}
-                title="Update business profile image"
-                className="rounded-xl ring-2 ring-[#EA580C]/40 transition hover:ring-[#EA580C]"
-              >
-                <RestaurantAvatar
-                  name={restaurant.name}
-                  logoUrl={restaurant.logo_url}
-                  primaryColor={restaurant.brand_primary_color || '#EA580C'}
-                  sizeClass="h-9 w-9"
-                />
-              </button>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-sm sm:text-base font-black tracking-tight text-white">
-                    {restaurant.name}
-                  </h1>
-                  <BrushBadge
-                    variant="tag"
-                    brushClassName="text-[#EA580C]/25"
-                    className="hidden sm:inline-flex px-4 py-1"
-                    contentClassName="text-[10px] font-black uppercase tracking-wider text-amber-300"
-                  >
-                    {t('nav.owner')}
-                  </BrushBadge>
-                </div>
-                <p className="truncate text-[11px] font-medium text-stone-400">
-                  {userEmail}
-                </p>
-              </div>
-            </div>
-
-            {/* 1-Click Branch Switcher Dropdown */}
+            {/* Combined Restaurant & Branch Switcher Dropdown */}
             <div ref={branchDropdownRef} className="relative">
               <ActionTooltip
                 text="Switch between your restaurant branches or view combined Chain totals across all locations."
@@ -592,21 +558,28 @@ export function AdminDashboardClient({
                 <button
                   type="button"
                   onClick={() => setBranchDropdownOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-black text-white hover:border-[#EA580C] hover:bg-white/15 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs font-black text-white hover:border-[#EA580C] hover:bg-white/15 transition cursor-pointer"
                 >
                   {switchingBranchId ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F59E0B]" />
                   ) : (
-                    <Building2 className="h-3.5 w-3.5 text-[#F59E0B]" />
+                    <RestaurantAvatar
+                      name={restaurant.name}
+                      logoUrl={restaurant.logo_url}
+                      primaryColor={restaurant.brand_primary_color || '#EA580C'}
+                      sizeClass="h-5 w-5"
+                    />
                   )}
-                  <span className="max-w-[150px] truncate">
+                  <span className="max-w-[140px] sm:max-w-[190px] truncate">
                     {activeTab === 'chain'
                       ? `${t('nav.allBranches')} (${branches.length})`
-                      : restaurant.branch_label?.trim() ||
-                        (restaurant.is_primary ? t('nav.mainBranch') : restaurant.name)}
+                      : `${restaurant.name} • ${
+                          restaurant.branch_label?.trim() ||
+                          (restaurant.is_primary ? t('nav.mainBranch') : 'Main')
+                        }`}
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-stone-400 transition-transform ${
+                    className={`h-3.5 w-3.5 shrink-0 text-stone-400 transition-transform ${
                       branchDropdownOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -677,7 +650,7 @@ export function AdminDashboardClient({
                             <div className="min-w-0">
                               <p className="truncate text-xs font-black text-[#18181B]">{label}</p>
                               <p className="truncate text-[10px] text-stone-500">
-                                {b.name} · {b.currency || 'USD'}
+                                {b.name} · {b.currency || 'HUF'}
                               </p>
                             </div>
                           </div>
@@ -718,14 +691,263 @@ export function AdminDashboardClient({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* CENTER: Inline Navigation Items */}
+          <nav
+            ref={navRef}
+            aria-label="Admin Dashboard Navigation"
+            className="flex items-center gap-1"
+          >
+            {/* 1. Analytics */}
+            <ActionTooltip
+              text="Shows live KPIs, guest scans, redemptions, and revenue insights."
+              placement="bottom"
+            >
+              <button
+                type="button"
+                onClick={() => selectNavTab('overview')}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  activeTab === 'overview'
+                    ? 'bg-[#EA580C] text-white shadow-xs'
+                    : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span>{t('nav.analyticsOverview')}</span>
+              </button>
+            </ActionTooltip>
+
+            {/* 2. Floor Plan */}
+            <ActionTooltip
+              text="Opens the full-screen interactive floor map, table seating, and live POS."
+              placement="bottom"
+            >
+              <button
+                type="button"
+                onClick={() => selectNavTab('floor')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap cursor-pointer"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-[#F59E0B]" />
+                <span>{t('nav.floorPlan')}</span>
+              </button>
+            </ActionTooltip>
+
+            {/* 3. Operations Dropdown */}
+            <div
+              className="relative"
+              onMouseEnter={() => openDropdownMenu('operations')}
+              onMouseLeave={scheduleCloseDropdown}
+            >
+              <button
+                type="button"
+                aria-expanded={openDropdown === 'operations'}
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === 'operations' ? null : 'operations'))
+                }
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  isOperationsActive
+                    ? 'bg-[#EA580C] text-white shadow-xs'
+                    : openDropdown === 'operations'
+                      ? 'bg-white/10 text-white'
+                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                <span>{t('nav.operations')}</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform duration-150 ${
+                    openDropdown === 'operations' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openDropdown === 'operations' && (
+                <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
+                  <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
+                    {t('nav.dailyService')}
+                  </div>
+                  <div className="space-y-1">
+                    {operationsItems.map((item) => {
+                      const ItemIcon = item.icon;
+                      const active = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectNavTab(item.id)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+                            active
+                              ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
+                              : 'hover:bg-white text-stone-700'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                                active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
+                              }`}
+                            >
+                              <ItemIcon className="h-3.5 w-3.5" />
+                            </span>
+                            <div>
+                              <p className="text-xs font-black text-[#18181B]">{item.label}</p>
+                              <p className="text-[10px] text-stone-500">{item.description}</p>
+                            </div>
+                          </div>
+                          {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                        </button>
+                      );
+                    })}
+
+                    <ActionTooltip
+                      text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
+                      placement="right"
+                      className="w-full"
+                    >
+                      {hasFeature(currentPlan, 'kds') ? (
+                        <Link
+                          href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
+                          onClick={() => setOpenDropdown(null)}
+                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
+                              <ChefHat className="h-3.5 w-3.5" />
+                            </span>
+                            <div>
+                              <p className="text-xs font-black text-[#18181B]">{t('nav.kds')}</p>
+                              <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
+                            </div>
+                          </div>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenDropdown(null);
+                            setUpgradeFeature('kds');
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-200 text-stone-600">
+                              <ChefHat className="h-3.5 w-3.5" />
+                            </span>
+                            <div>
+                              <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+                                {t('nav.kds')}
+                                <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-cyan-800 border border-cyan-300">
+                                  <Lock className="h-2.5 w-2.5" />
+                                  PRO
+                                </span>
+                              </p>
+                              <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
+                            </div>
+                          </div>
+                          <Lock className="h-3.5 w-3.5 shrink-0 text-cyan-600" />
+                        </button>
+                      )}
+                    </ActionTooltip>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 4. Business & Growth Dropdown */}
+            <div
+              className="relative"
+              onMouseEnter={() => openDropdownMenu('business')}
+              onMouseLeave={scheduleCloseDropdown}
+            >
+              <button
+                type="button"
+                aria-expanded={openDropdown === 'business'}
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === 'business' ? null : 'business'))
+                }
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 lg:px-3 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  isBusinessActive
+                    ? 'bg-[#EA580C] text-white shadow-xs'
+                    : openDropdown === 'business'
+                      ? 'bg-white/10 text-white'
+                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <TrendingUp className="h-3.5 w-3.5" />
+                <span>{t('nav.businessGrowth')}</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform duration-150 ${
+                    openDropdown === 'business' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {openDropdown === 'business' && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
+                  <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
+                    {t('nav.financeTeamMarketing')}
+                  </div>
+                  <div className="space-y-1">
+                    {businessItems.map((item) => {
+                      const ItemIcon = item.icon;
+                      const active = activeTab === item.id;
+                      const lockedBadge =
+                        item.id === 'finance' && !hasFeature(currentPlan, 'inventory_profit')
+                          ? 'ULTIMATE'
+                          : item.id === 'payroll' && !hasFeature(currentPlan, 'payroll')
+                            ? 'ULTIMATE'
+                            : null;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectNavTab(item.id)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
+                            active
+                              ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
+                              : 'hover:bg-white text-stone-700'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                                active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
+                              }`}
+                            >
+                              <ItemIcon className="h-3.5 w-3.5" />
+                            </span>
+                            <div>
+                              <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
+                                {item.label}
+                                {lockedBadge && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 border border-amber-300">
+                                    <Lock className="h-2.5 w-2.5" />
+                                    {lockedBadge}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[10px] text-stone-500">{item.description}</p>
+                            </div>
+                          </div>
+                          {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </nav>
+
+          {/* RIGHT: Compact Super-Admin Controls + EN/HU + Sign Out */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {isSuperAdmin && (
               <>
                 <Link
                   href="/super-admin"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap"
+                  className="inline-flex items-center rounded-xl border border-amber-400/50 bg-amber-400/15 px-2.5 py-1.5 text-[11px] font-black uppercase tracking-wide text-amber-300 hover:bg-amber-400/25 transition whitespace-nowrap"
                 >
-                  <span>Boss Panel</span>
+                  Boss Panel
                 </Link>
                 <select
                   aria-label="Super-Admin Plan Switcher"
@@ -734,16 +956,16 @@ export function AdminDashboardClient({
                   onChange={(e) =>
                     void handleSuperAdminPlanChange(e.target.value as SubscriptionPlan)
                   }
-                  className="rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-[11px] font-black text-amber-200 outline-none hover:bg-white/15"
+                  className="rounded-xl border border-amber-400/40 bg-white/10 px-2 py-1.5 text-[11px] font-black text-amber-200 outline-none hover:bg-white/15"
                 >
                   <option value="starter" className="text-stone-900">
-                    Plan: Starter (12 900 Ft)
+                    Starter
                   </option>
                   <option value="professional" className="text-stone-900">
-                    Plan: Pro (24 900 Ft)
+                    Pro
                   </option>
                   <option value="ultimate" className="text-stone-900">
-                    Plan: Ultimate (49 900 Ft)
+                    Ultimate
                   </option>
                 </select>
               </>
@@ -752,322 +974,15 @@ export function AdminDashboardClient({
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="group cursor-pointer transition-transform hover:-translate-y-0.5 shrink-0"
+              title={t('nav.signOut')}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#EA580C] px-2.5 py-1.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-[#DC4A05] cursor-pointer whitespace-nowrap"
             >
-              <BrushBadge
-                variant="eyebrow"
-                brushClassName="text-[#EA580C] group-hover:text-[#F97316] transition-colors"
-                className="px-6 py-2.5"
-                contentClassName="gap-1.5 text-xs font-black uppercase tracking-wider text-white whitespace-nowrap"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                {t('nav.signOut')}
-              </BrushBadge>
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">{t('nav.signOut')}</span>
             </button>
           </div>
         </div>
-
-        {/* Compact Navigation Bar with Hover/Click Dropdown Menus */}
-        <nav
-          ref={navRef}
-          aria-label="Admin Dashboard Navigation"
-          className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 sm:px-6 py-2.5"
-        >
-          {/* 1. Analytics Overview */}
-          <ActionTooltip
-            text="Shows live KPIs, guest scans, redemptions, and revenue insights."
-            placement="bottom"
-          >
-            <button
-              type="button"
-              onClick={() => selectNavTab('overview')}
-              className="shrink-0 cursor-pointer transition"
-            >
-              {activeTab === 'overview' ? (
-                <BrushBadge
-                  variant="eyebrow"
-                  brushClassName="text-[#EA580C]"
-                  className="px-5 py-2"
-                  contentClassName="gap-2 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
-                >
-                  <BarChart3 className="h-4 w-4 text-amber-200" />
-                  {t('nav.analyticsOverview')}
-                </BrushBadge>
-              ) : (
-                <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
-                  <BarChart3 className="h-4 w-4" />
-                  {t('nav.analyticsOverview')}
-                </span>
-              )}
-            </button>
-          </ActionTooltip>
-
-          {/* 2. Floor Plan */}
-          <ActionTooltip
-            text="Opens the full-screen interactive floor map, table seating, and live POS."
-            placement="bottom"
-          >
-            <button
-              type="button"
-              onClick={() => selectNavTab('floor')}
-              className="shrink-0 cursor-pointer transition"
-            >
-              <span className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-stone-300 hover:bg-white/10 hover:text-white transition whitespace-nowrap">
-                <LayoutGrid className="h-4 w-4 text-[#F59E0B]" />
-                {t('nav.floorPlan')}
-              </span>
-            </button>
-          </ActionTooltip>
-
-          {/* 3. Operations Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => openDropdownMenu('operations')}
-            onMouseLeave={scheduleCloseDropdown}
-          >
-            <button
-              type="button"
-              aria-expanded={openDropdown === 'operations'}
-              onClick={() =>
-                setOpenDropdown((prev) => (prev === 'operations' ? null : 'operations'))
-              }
-              className="shrink-0 cursor-pointer transition"
-            >
-              {isOperationsActive ? (
-                <BrushBadge
-                  variant="eyebrow"
-                  brushClassName="text-[#EA580C]"
-                  className="px-5 py-2"
-                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
-                >
-                  <UtensilsCrossed className="h-4 w-4 text-amber-200" />
-                  <span>{t('nav.operations')}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      openDropdown === 'operations' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </BrushBadge>
-              ) : (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
-                    openDropdown === 'operations'
-                      ? 'bg-white/10 text-white'
-                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <UtensilsCrossed className="h-4 w-4" />
-                  <span>{t('nav.operations')}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      openDropdown === 'operations' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </span>
-              )}
-            </button>
-
-            {openDropdown === 'operations' && (
-              <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
-                <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
-                  {t('nav.dailyService')}
-                </div>
-                <div className="space-y-1">
-                  {operationsItems.map((item) => {
-                    const ItemIcon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => selectNavTab(item.id)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
-                          active
-                            ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
-                            : 'hover:bg-white text-stone-700'
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <span
-                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                              active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
-                            }`}
-                          >
-                            <ItemIcon className="h-3.5 w-3.5" />
-                          </span>
-                          <div>
-                            <p className="text-xs font-black text-[#18181B]">{item.label}</p>
-                            <p className="text-[10px] text-stone-500">{item.description}</p>
-                          </div>
-                        </div>
-                        {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
-                      </button>
-                    );
-                  })}
-
-                  <ActionTooltip
-                    text="Opens the live kitchen screen where chefs mark orders as Preparing or Ready."
-                    placement="right"
-                    className="w-full"
-                  >
-                    {hasFeature(currentPlan, 'kds') ? (
-                      <Link
-                        href={`/staff/kitchen?slug=${encodeURIComponent(restaurant.slug)}`}
-                        onClick={() => setOpenDropdown(null)}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#F59E0B]">
-                            <ChefHat className="h-3.5 w-3.5" />
-                          </span>
-                          <div>
-                            <p className="text-xs font-black text-[#18181B]">{t('nav.kds')}</p>
-                            <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
-                          </div>
-                        </div>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(null);
-                          setUpgradeFeature('kds');
-                        }}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition hover:bg-white text-stone-700"
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone-200 text-stone-600">
-                            <ChefHat className="h-3.5 w-3.5" />
-                          </span>
-                          <div>
-                            <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
-                              {t('nav.kds')}
-                              <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-cyan-800 border border-cyan-300">
-                                <Lock className="h-2.5 w-2.5" />
-                                PRO
-                              </span>
-                            </p>
-                            <p className="text-[10px] text-stone-500">{t('nav.kdsDesc')}</p>
-                          </div>
-                        </div>
-                        <Lock className="h-3.5 w-3.5 shrink-0 text-cyan-600" />
-                      </button>
-                    )}
-                  </ActionTooltip>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* 4. Business & Growth Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => openDropdownMenu('business')}
-            onMouseLeave={scheduleCloseDropdown}
-          >
-            <button
-              type="button"
-              aria-expanded={openDropdown === 'business'}
-              onClick={() =>
-                setOpenDropdown((prev) => (prev === 'business' ? null : 'business'))
-              }
-              className="shrink-0 cursor-pointer transition"
-            >
-              {isBusinessActive ? (
-                <BrushBadge
-                  variant="eyebrow"
-                  brushClassName="text-[#EA580C]"
-                  className="px-5 py-2"
-                  contentClassName="gap-1.5 text-xs font-black uppercase tracking-wide text-white whitespace-nowrap"
-                >
-                  <TrendingUp className="h-4 w-4 text-amber-200" />
-                  <span>{t('nav.businessGrowth')}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      openDropdown === 'business' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </BrushBadge>
-              ) : (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap ${
-                    openDropdown === 'business'
-                      ? 'bg-white/10 text-white'
-                      : 'text-stone-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <TrendingUp className="h-4 w-4" />
-                  <span>{t('nav.businessGrowth')}</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      openDropdown === 'business' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </span>
-              )}
-            </button>
-
-            {openDropdown === 'business' && (
-              <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-stone-200/90 bg-[#FAF8F5] p-2 text-[#18181B] shadow-2xl ring-1 ring-black/10">
-                <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">
-                  {t('nav.financeTeamMarketing')}
-                </div>
-                <div className="space-y-1">
-                  {businessItems.map((item) => {
-                    const ItemIcon = item.icon;
-                    const active = activeTab === item.id;
-                    const lockedBadge =
-                      item.id === 'finance' && !hasFeature(currentPlan, 'inventory_profit')
-                        ? 'ULTIMATE'
-                        : item.id === 'payroll' && !hasFeature(currentPlan, 'payroll')
-                          ? 'ULTIMATE'
-                          : null;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => selectNavTab(item.id)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition ${
-                          active
-                            ? 'bg-[#EA580C]/12 text-[#18181B] ring-1 ring-[#EA580C]/30'
-                            : 'hover:bg-white text-stone-700'
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <span
-                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                              active ? 'bg-[#EA580C] text-white' : 'bg-white text-[#EA580C] border border-stone-200'
-                            }`}
-                          >
-                            <ItemIcon className="h-3.5 w-3.5" />
-                          </span>
-                          <div>
-                            <p className="flex items-center gap-1.5 text-xs font-black text-[#18181B]">
-                              {item.label}
-                              {lockedBadge && (
-                                <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800 border border-amber-300">
-                                  <Lock className="h-2.5 w-2.5" />
-                                  {lockedBadge}
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-[10px] text-stone-500">{item.description}</p>
-                          </div>
-                        </div>
-                        {active && <Check className="h-4 w-4 shrink-0 text-[#EA580C]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </nav>
       </header>
-
-      {/* Hand-Drawn Dark Brush Transition into Warm Cream Workspace */}
-      <BrushDivider fillColor="#18181B" bgClass="bg-[#FAF8F5]" flip className="print:hidden" />
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
