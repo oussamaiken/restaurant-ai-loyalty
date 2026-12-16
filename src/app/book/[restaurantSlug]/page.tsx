@@ -48,6 +48,9 @@ export default async function PublicRestaurantBookingPage({
     time?: string;
     party?: string;
     ref?: string;
+    deposit_success?: string;
+    deposit_canceled?: string;
+    session_id?: string;
   }>;
 }) {
   const { restaurantSlug } = await params;
@@ -64,15 +67,52 @@ export default async function PublicRestaurantBookingPage({
     notFound();
   }
 
-  const { data: bgRow } = await supabase
+  let { data: extraRow, error: extraErr } = await supabase
     .from('restaurants')
-    .select('reservation_bg_url')
+    .select(
+      'reservation_bg_url, booking_deposit_enabled, booking_deposit_min_guests, booking_deposit_amount, booking_deposit_per_guest, booking_deposit_cutoff_hours'
+    )
     .eq('id', restaurantBase.id)
-    .maybeSingle<{ reservation_bg_url?: string | null }>();
+    .maybeSingle<{
+      reservation_bg_url?: string | null;
+      booking_deposit_enabled?: boolean;
+      booking_deposit_min_guests?: number;
+      booking_deposit_amount?: number;
+      booking_deposit_per_guest?: boolean;
+      booking_deposit_cutoff_hours?: number;
+    }>();
+
+  if (extraErr && (extraErr.code === '42703' || extraErr.code === 'PGRST204')) {
+    const fallback = await supabase
+      .from('restaurants')
+      .select(
+        'reservation_bg_url, booking_deposit_enabled, booking_deposit_min_guests, booking_deposit_amount, booking_deposit_per_guest'
+      )
+      .eq('id', restaurantBase.id)
+      .maybeSingle<{
+        reservation_bg_url?: string | null;
+        booking_deposit_enabled?: boolean;
+        booking_deposit_min_guests?: number;
+        booking_deposit_amount?: number;
+        booking_deposit_per_guest?: boolean;
+      }>();
+    extraRow = fallback.data;
+    extraErr = fallback.error;
+  }
 
   const restaurant: PublicRestaurant = {
     ...restaurantBase,
-    reservation_bg_url: bgRow?.reservation_bg_url ?? restaurantBase.reservation_bg_url ?? null,
+    reservation_bg_url: extraRow?.reservation_bg_url ?? restaurantBase.reservation_bg_url ?? null,
+    booking_deposit_enabled:
+      extraRow?.booking_deposit_enabled ?? restaurantBase.booking_deposit_enabled,
+    booking_deposit_min_guests:
+      extraRow?.booking_deposit_min_guests ?? restaurantBase.booking_deposit_min_guests,
+    booking_deposit_amount:
+      extraRow?.booking_deposit_amount ?? restaurantBase.booking_deposit_amount,
+    booking_deposit_per_guest:
+      extraRow?.booking_deposit_per_guest ?? restaurantBase.booking_deposit_per_guest,
+    booking_deposit_cutoff_hours:
+      extraRow?.booking_deposit_cutoff_hours ?? restaurantBase.booking_deposit_cutoff_hours ?? 24,
   };
 
   const today = getTodayIsoDate();
@@ -140,7 +180,16 @@ export default async function PublicRestaurantBookingPage({
         initialPartySize={query.party ? Number(query.party) : null}
         initialPacing={pacing}
         initialSlots={initialSlots}
-        initialManagedBooking={initialManagedBooking}
+        initialManagedBooking={
+          query.deposit_success === '1' ? null : initialManagedBooking
+        }
+        depositReturnSessionId={
+          query.deposit_success === '1' ? query.session_id?.trim() || null : null
+        }
+        depositReturnRef={
+          query.deposit_success === '1' ? query.ref?.trim().toUpperCase() || null : null
+        }
+        depositCanceled={query.deposit_canceled === '1'}
       />
     </VenueLanguageScope>
   );

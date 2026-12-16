@@ -319,6 +319,7 @@ export type Restaurant = {
   booking_deposit_min_guests?: number;
   booking_deposit_amount?: number;
   booking_deposit_per_guest?: boolean;
+  booking_deposit_cutoff_hours?: number;
   vat_dine_in_percent?: number;
   vat_takeaway_percent?: number;
   stamp_card_enabled?: boolean;
@@ -372,6 +373,7 @@ export type PublicRestaurant = Pick<
   | 'booking_deposit_min_guests'
   | 'booking_deposit_amount'
   | 'booking_deposit_per_guest'
+  | 'booking_deposit_cutoff_hours'
   | 'vat_dine_in_percent'
   | 'vat_takeaway_percent'
   | 'stamp_card_enabled'
@@ -541,6 +543,7 @@ export type Database = {
           booking_deposit_min_guests?: number;
           booking_deposit_amount?: number;
           booking_deposit_per_guest?: boolean;
+          booking_deposit_cutoff_hours?: number;
           vat_dine_in_percent?: number;
           vat_takeaway_percent?: number;
           stamp_card_enabled?: boolean;
@@ -597,6 +600,7 @@ export type Database = {
           booking_deposit_min_guests: number;
           booking_deposit_amount: number;
           booking_deposit_per_guest: boolean;
+          booking_deposit_cutoff_hours: number;
           vat_dine_in_percent: number;
           vat_takeaway_percent: number;
           stamp_card_enabled: boolean;

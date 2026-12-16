@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   Crown,
   ExternalLink,
   FileText,
@@ -44,6 +45,7 @@ import {
   getTodayIsoDate,
   type RestaurantPacingConfig,
 } from '@/lib/bookings';
+import { formatPrice } from '@/lib/currency';
 import { useLanguage } from '@/lib/i18n';
 import type {
   Booking,
@@ -1091,6 +1093,33 @@ export function BookingsManager({
                             </span>
                           );
                         })()}
+                        {booking.deposit_required && booking.deposit_status === 'paid' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-800">
+                            <CreditCard className="h-3 w-3" />
+                            {tr(
+                              `Deposit Paid (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`,
+                              `Előleg fizetve (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`
+                            )}
+                          </span>
+                        )}
+                        {booking.deposit_required && booking.deposit_status === 'forfeited' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-black text-red-700">
+                            <CreditCard className="h-3 w-3" />
+                            {tr(
+                              `Deposit Retained (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`,
+                              `Előleg megtartva (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`
+                            )}
+                          </span>
+                        )}
+                        {booking.deposit_required && booking.deposit_status === 'pending' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            <CreditCard className="h-3 w-3" />
+                            {tr(
+                              `Deposit Pending (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`,
+                              `Előleg függőben (${formatPrice(Number(booking.deposit_amount || 0), restaurant.currency || 'HUF')})`
+                            )}
+                          </span>
+                        )}
                       </div>
 
                       {/* Contact & Party / Service */}
@@ -1182,7 +1211,9 @@ export function BookingsManager({
                           className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition"
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          {tr('No-Show', 'Nem jelent meg')}
+                          {booking.deposit_required && booking.deposit_status === 'paid'
+                            ? tr('Mark No-Show (Retain Deposit)', 'Nem jelent meg (Előleg megtartása)')
+                            : tr('No-Show', 'Nem jelent meg')}
                         </button>
                         <button
                           type="button"
@@ -1421,7 +1452,7 @@ export function BookingsManager({
       {showPacingModal && mode === 'admin' && (
         <PacingSettingsModal
           initialPacing={pacing}
-          currency={restaurant.currency || 'USD'}
+          currency={restaurant.currency || 'HUF'}
           onSaved={(nextPacing) => {
             setPacing(nextPacing);
             setFeedbackBanner({

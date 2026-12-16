@@ -161,10 +161,10 @@ export async function PATCH(request: NextRequest) {
   const admin = createAdminClient();
   const { data: previous } = await admin
     .from('bookings')
-    .select('status, thank_you_sent')
+    .select('status, thank_you_sent, deposit_status')
     .eq('id', id)
     .eq('restaurant_id', ctx.restaurant.id)
-    .maybeSingle<{ status: string; thank_you_sent?: boolean }>();
+    .maybeSingle<{ status: string; thank_you_sent?: boolean; deposit_status?: string }>();
 
   const payload: Database['public']['Tables']['bookings']['Update'] = {
     ...updates,
@@ -176,6 +176,9 @@ export async function PATCH(request: NextRequest) {
   };
   if (updates.status === 'checked_in') {
     payload.checked_in_at = new Date().toISOString();
+  }
+  if (updates.status === 'no_show' && previous?.deposit_status === 'paid') {
+    payload.deposit_status = 'forfeited';
   }
 
   const { data: booking, error } = await admin

@@ -66,6 +66,9 @@ interface PublicBookingClientProps {
   initialPacing?: RestaurantPacingConfig;
   initialSlots?: SlotAvailabilityItem[];
   initialManagedBooking?: PublicBookingSummary | null;
+  depositReturnSessionId?: string | null;
+  depositReturnRef?: string | null;
+  depositCanceled?: boolean;
 }
 
 const DEFAULT_TIME_SLOTS = ['12:00', '13:30', '17:30', '18:30', '19:30', '20:30', '21:15'];
@@ -101,12 +104,16 @@ export function PublicBookingClient({
     depositEnabled: false,
     depositMinGuests: 4,
     depositAmount: 0,
-    depositPerGuest: false,
+    depositPerGuest: true,
+    depositCutoffHours: 24,
   },
   initialSlots = [],
   initialManagedBooking = null,
+  depositReturnSessionId = null,
+  depositReturnRef = null,
+  depositCanceled = false,
 }: PublicBookingClientProps) {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const today = getTodayIsoDate();
   const tomorrow = addDaysIsoDate(1);
   const seatingMeta = getSuggestedSeatingOptions(restaurant.business_category);
@@ -137,11 +144,53 @@ export function PublicBookingClient({
   const [loadingSlots, setLoadingSlots] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(
+    depositCanceled
+      ? 'Deposit payment was cancelled. Your table is not yet confirmed — submit below to try again.'
+      : ''
+  );
   const [confirmed, setConfirmed] = useState<PublicBookingSummary | null>(initialManagedBooking);
+  const [verifyingDeposit, setVerifyingDeposit] = useState(
+    Boolean(depositReturnSessionId && depositReturnRef)
+  );
   const [cancellingBooking, setCancellingBooking] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [depositPaid, setDepositPaid] = useState(true);
+
+  // Confirm Stripe deposit return
+  useEffect(() => {
+    if (!depositReturnSessionId || !depositReturnRef) return;
+    let ignore = false;
+    async function verifyDepositReturn() {
+      setVerifyingDeposit(true);
+      try {
+        const res = await fetch(
+          `/api/bookings/deposit-checkout?session_id=${encodeURIComponent(
+            depositReturnSessionId!
+          )}&ref=${encodeURIComponent(depositReturnRef!)}`
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          paid?: boolean;
+          booking?: PublicBookingSummary;
+          error?: string;
+        };
+        if (!ignore && res.ok && data.paid && data.booking) {
+          setConfirmed(data.booking);
+        } else if (!ignore && data.error) {
+          setErrorMessage(data.error);
+        }
+      } catch {
+        if (!ignore) {
+          setErrorMessage('Could not verify your deposit payment. Please refresh the page.');
+        }
+      } finally {
+        if (!ignore) setVerifyingDeposit(false);
+      }
+    }
+    void verifyDepositReturn();
+    return () => {
+      ignore = true;
+    };
+  }, [depositReturnSessionId, depositReturnRef]);
 
   // Notify Me state when a slot is full
   const [showNotifyForm, setShowNotifyForm] = useState(false);
@@ -205,7 +254,7 @@ export function PublicBookingClient({
     () => computeBookingDeposit(initialPacing, partySize),
     [initialPacing, partySize]
   );
-  const currency = restaurant.currency || 'USD';
+  const currency = restaurant.currency || 'HUF';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -236,7 +285,6 @@ export function PublicBookingClient({
           serviceOrTable: serviceOrTable.trim(),
           notes: notes.trim(),
           bookingSource: initialSource,
-          depositPaid: depositCheck.depositRequired ? depositPaid : false,
         }),
       });
 
@@ -251,6 +299,37 @@ export function PublicBookingClient({
           setShowNotifyForm(true);
         }
         setErrorMessage(data.error || 'Could not confirm your reservation. Please try again.');
+        return;
+      }
+
+      if (depositCheck.depositRequired && depositCheck.depositAmount > 0) {
+        const checkoutRes = await fetch('/api/bookings/deposit-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookingId: data.booking.id,
+            restaurantSlug: restaurant.slug,
+          }),
+        });
+        const checkoutData = (await checkoutRes.json().catch(() => ({}))) as {
+          url?: string;
+          noDepositRequired?: boolean;
+          alreadyPaid?: boolean;
+          error?: string;
+        };
+
+        if (checkoutRes.ok && checkoutData.url) {
+          window.location.href = checkoutData.url;
+          return;
+        }
+        if (checkoutRes.ok && (checkoutData.noDepositRequired || checkoutData.alreadyPaid)) {
+          setConfirmed(data.booking);
+          return;
+        }
+        setErrorMessage(
+          checkoutData.error ||
+            'Reservation saved, but Stripe deposit checkout could not be started. Please try again.'
+        );
         return;
       }
 
@@ -980,33 +1059,34 @@ export function PublicBookingClient({
               </div>
 
               {depositCheck.depositRequired && (
-                <div className="rounded-2xl border-2 border-[#EA580C]/30 bg-orange-50/70 p-4 space-y-2.5">
+                <div className="rounded-2xl border-2 border-[#EA580C]/30 bg-orange-50/75 p-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#EA580C]">
                       <CreditCard className="h-4 w-4" />
-                      Table Deposit Required ({formatPrice(depositCheck.depositAmount, currency)})
+                      {tr(
+                        `Reservation Deposit: ${formatPrice(depositCheck.depositAmount, currency)}`,
+                        `Foglalási előleg: ${formatPrice(depositCheck.depositAmount, currency)}`
+                      )}
                     </div>
                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800">
-                      100% Credited to Final Bill
+                      {tr('100% Credited to Final Bill', '100%-ban jóváírva a végszámlában')}
                     </span>
                   </div>
-                  <p className="text-xs text-stone-600">
-                    Parties of {initialPacing.depositMinGuests}+ guests require a refundable{' '}
-                    <strong>{formatPrice(depositCheck.depositAmount, currency)}</strong> table hold
-                    deposit. It is automatically deducted from your restaurant check.
+                  <p className="text-xs leading-relaxed text-stone-700">
+                    {initialPacing.depositPerGuest
+                      ? tr(
+                          `Groups of ${initialPacing.depositMinGuests}+ guests require a ${formatPrice(initialPacing.depositAmount, currency)}/person deposit (${partySize} × ${formatPrice(initialPacing.depositAmount, currency)} = ${formatPrice(depositCheck.depositAmount, currency)}).`,
+                          `${initialPacing.depositMinGuests}+ fős társaságoknál ${formatPrice(initialPacing.depositAmount, currency)}/fő előleg szükséges (${partySize} × ${formatPrice(initialPacing.depositAmount, currency)} = ${formatPrice(depositCheck.depositAmount, currency)}).`
+                        )
+                      : tr(
+                          `Groups of ${initialPacing.depositMinGuests}+ guests require a flat ${formatPrice(depositCheck.depositAmount, currency)} table deposit.`,
+                          `${initialPacing.depositMinGuests}+ fős társaságoknál fix ${formatPrice(depositCheck.depositAmount, currency)} asztalelőleg szükséges.`
+                        )}{' '}
+                    {tr(
+                      `The deposit is credited toward your final bill upon arrival, and is non-refundable in case of no-show or cancellation within ${initialPacing.depositCutoffHours ?? 24} hours.`,
+                      `Az előleg érkezéskor teljes egészében levonásra kerül a végszámlából; meg nem jelenés vagy ${initialPacing.depositCutoffHours ?? 24} órán belüli lemondás esetén nem visszatéríthető.`
+                    )}
                   </p>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#EA580C]/25 bg-white px-3.5 py-2.5 text-xs font-bold text-[#18181B]">
-                    <input
-                      type="checkbox"
-                      checked={depositPaid}
-                      onChange={(e) => setDepositPaid(e.target.checked)}
-                      className="h-4 w-4 accent-[#EA580C]"
-                    />
-                    <span>
-                      Authorize instant {formatPrice(depositCheck.depositAmount, currency)} table
-                      deposit now (recommended)
-                    </span>
-                  </label>
                 </div>
               )}
 
@@ -1018,16 +1098,26 @@ export function PublicBookingClient({
 
               <button
                 type="submit"
-                disabled={submitting || isSelectedSlotFull}
+                disabled={submitting || verifyingDeposit || isSelectedSlotFull}
                 className="w-full rounded-2xl bg-[#EA580C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-sm hover:bg-[#C2410C] disabled:opacity-50 transition"
               >
-                {submitting
-                  ? 'Confirming Reservation...'
-                  : isSelectedSlotFull
-                    ? 'Slot Full — Pick Another Time or Join Notify Me'
-                    : depositCheck.depositRequired && depositPaid
-                      ? `Pay ${formatPrice(depositCheck.depositAmount, currency)} Deposit & Confirm Table`
-                      : t('guest.confirmBooking')}
+                {verifyingDeposit
+                  ? tr('Verifying Deposit Payment...', 'Előleg fizetés ellenőrzése...')
+                  : submitting
+                    ? depositCheck.depositRequired
+                      ? tr('Opening Secure Stripe Checkout...', 'Biztonságos Stripe fizetés megnyitása...')
+                      : tr('Confirming Reservation...', 'Foglalás véglegesítése...')
+                    : isSelectedSlotFull
+                      ? tr(
+                          'Slot Full — Pick Another Time or Join Notify Me',
+                          'Idősáv betelt — Válasszon másikat vagy kérjen értesítést'
+                        )
+                      : depositCheck.depositRequired
+                        ? tr(
+                            `Pay ${formatPrice(depositCheck.depositAmount, currency)} Deposit & Confirm`,
+                            `${formatPrice(depositCheck.depositAmount, currency)} előleg fizetése és véglegesítés`
+                          )
+                        : t('guest.confirmBooking')}
               </button>
             </form>
           </div>

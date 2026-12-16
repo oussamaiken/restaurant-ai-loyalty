@@ -21,7 +21,7 @@ interface PacingSettingsModalProps {
 
 export function PacingSettingsModal({
   initialPacing,
-  currency = 'USD',
+  currency = 'HUF',
   onSaved,
   onClose,
 }: PacingSettingsModalProps) {
@@ -32,9 +32,14 @@ export function PacingSettingsModal({
   const [maxPartySize, setMaxPartySize] = useState(initialPacing.maxPartySize);
   const [autoAssignTable, setAutoAssignTable] = useState(initialPacing.autoAssignTable);
   const [depositEnabled, setDepositEnabled] = useState(initialPacing.depositEnabled);
-  const [depositMinGuests, setDepositMinGuests] = useState(initialPacing.depositMinGuests);
-  const [depositAmount, setDepositAmount] = useState(String(initialPacing.depositAmount || 20));
+  const [depositMinGuests, setDepositMinGuests] = useState(initialPacing.depositMinGuests || 4);
+  const [depositAmount, setDepositAmount] = useState(
+    String(initialPacing.depositAmount > 0 ? initialPacing.depositAmount : 2500)
+  );
   const [depositPerGuest, setDepositPerGuest] = useState(initialPacing.depositPerGuest);
+  const [depositCutoffHours, setDepositCutoffHours] = useState(
+    initialPacing.depositCutoffHours ?? 24
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,6 +60,7 @@ export function PacingSettingsModal({
           booking_deposit_min_guests: Math.max(1, Number(depositMinGuests) || 4),
           booking_deposit_amount: Math.max(0, Number(depositAmount) || 0),
           booking_deposit_per_guest: depositPerGuest,
+          booking_deposit_cutoff_hours: Math.max(0, Number(depositCutoffHours) || 24),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -184,12 +190,12 @@ export function PacingSettingsModal({
             </div>
           </label>
 
-          {/* No-Show Deposit Protection */}
+          {/* Large-Group Reservation Deposit */}
           <div className="rounded-2xl border border-stone-200 bg-white p-3.5 space-y-3">
             <ActionTooltip
               text={tr(
-                'Requires guests to pay an advance deposit (credited to their bill) when booking large tables.',
-                'Nagyobb asztalok foglalásakor előleg fizetését kéri a vendégektől (amelyet levonunk a végszámlából).'
+                'Requires guests to pay an advance deposit via Stripe (credited to their bill) when booking large tables.',
+                'Nagyobb asztalok foglalásakor Stripe-on keresztül előleg fizetését kéri a vendégektől (amely levonódik a végszámlából).'
               )}
               className="w-full"
             >
@@ -203,12 +209,12 @@ export function PacingSettingsModal({
                 <div className="text-xs">
                   <span className="inline-flex items-center gap-1 font-black text-[#18181B]">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#EA580C]" />
-                    {tr('No-Show Deposit Protection', 'Meg nem jelenés elleni előlegvédelem')}
+                    {tr('Large-Group Reservation Deposit', 'Nagy létszámú foglalási előleg')}
                   </span>
                   <p className="mt-0.5 text-stone-500">
                     {tr(
-                      'Collect a booking deposit on larger tables and automatically subtract it from their POS check.',
-                      'Kérjen foglalási előleget a nagyobb asztaloknál, amely automatikusan levonódik a kasszában a számlából.'
+                      'OFF by default. Collect a Stripe deposit on large bookings; credited to the final bill upon arrival.',
+                      'Alapértelmezés szerint KI. Nagyobb foglalásoknál Stripe előleget kér, amely érkezéskor jóváíródik a végszámlában.'
                     )}
                   </p>
                 </div>
@@ -216,45 +222,81 @@ export function PacingSettingsModal({
             </ActionTooltip>
 
             {depositEnabled && (
-              <div className="grid grid-cols-2 gap-2.5 border-t border-stone-100 pt-2.5">
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                    {tr('Starting From (Guests)', 'Minimum létszám (fő)')}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={depositMinGuests}
-                    onChange={(e) => setDepositMinGuests(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
-                  />
+              <div className="space-y-2.5 border-t border-stone-100 pt-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                      {tr('Minimum Guests', 'Minimum létszám (fő)')}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={depositMinGuests}
+                      onChange={(e) => setDepositMinGuests(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                      {tr('Deposit Amount', 'Előleg összege')} ({currencySymbol})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={depositAmount}
+                      onChange={(e) => setDepositAmount(e.target.value)}
+                      className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
+                    />
+                  </div>
                 </div>
+
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-stone-600">
-                    {tr('Deposit', 'Előleg')} ({currencySymbol})
+                    {tr('Pricing Type', 'Számítási mód')}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setDepositPerGuest(true)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        depositPerGuest
+                          ? 'bg-[#EA580C] text-white shadow-xs'
+                          : 'text-stone-600 hover:text-[#18181B]'
+                      }`}
+                    >
+                      {tr('Per Person', 'Főnként')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDepositPerGuest(false)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        !depositPerGuest
+                          ? 'bg-[#EA580C] text-white shadow-xs'
+                          : 'text-stone-600 hover:text-[#18181B]'
+                      }`}
+                    >
+                      {tr('Flat per Group / Table', 'Fix összeg / Asztal')}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-stone-600">
+                    {tr('Free Cancellation Cutoff (Hours)', 'Ingyenes lemondási határidő (óra)')}
                   </label>
                   <input
                     type="number"
                     min={0}
-                    step="0.01"
-                    value={depositAmount}
-                    onChange={(e) => setDepositAmount(e.target.value)}
+                    max={168}
+                    value={depositCutoffHours}
+                    onChange={(e) =>
+                      setDepositCutoffHours(Math.max(0, Math.min(168, Number(e.target.value) || 0)))
+                    }
                     className="w-full rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs font-bold outline-none focus:border-[#EA580C]"
                   />
                 </div>
-                <label className="col-span-2 inline-flex cursor-pointer items-center gap-2 text-[11px] font-bold text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={depositPerGuest}
-                    onChange={(e) => setDepositPerGuest(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded accent-[#EA580C]"
-                  />
-                  {tr(
-                    'Charge per guest (unchecked = flat rate per booking)',
-                    'Vendégenként számítva (bejelöletlenül = fix összeg foglalásonként)'
-                  )}
-                </label>
               </div>
             )}
           </div>

@@ -15,6 +15,7 @@ const pacingSettingsSchema = z
     booking_deposit_min_guests: z.coerce.number().int().min(1).max(50).optional(),
     booking_deposit_amount: z.coerce.number().min(0).max(999999).optional(),
     booking_deposit_per_guest: z.boolean().optional(),
+    booking_deposit_cutoff_hours: z.coerce.number().int().min(0).max(168).optional(),
   })
   .strict()
   .refine((d) => d.booking_max_party_size >= d.booking_min_party_size, {
@@ -67,6 +68,9 @@ export async function PATCH(request: NextRequest) {
   if (parsed.data.booking_deposit_per_guest !== undefined) {
     updateFields.booking_deposit_per_guest = parsed.data.booking_deposit_per_guest;
   }
+  if (parsed.data.booking_deposit_cutoff_hours !== undefined) {
+    updateFields.booking_deposit_cutoff_hours = parsed.data.booking_deposit_cutoff_hours;
+  }
 
   let { data: updated, error } = await admin
     .from('restaurants')
@@ -74,6 +78,19 @@ export async function PATCH(request: NextRequest) {
     .eq('id', ctx.restaurant.id)
     .select('*')
     .single<Restaurant>();
+
+  if (error && (error.code === '42703' || error.code === 'PGRST204') && error.message?.includes('booking_deposit_cutoff_hours')) {
+    const withoutCutoff = { ...updateFields };
+    delete withoutCutoff.booking_deposit_cutoff_hours;
+    const retry = await admin
+      .from('restaurants')
+      .update(withoutCutoff)
+      .eq('id', ctx.restaurant.id)
+      .select('*')
+      .single<Restaurant>();
+    updated = retry.data;
+    error = retry.error;
+  }
 
   if (error && (error.code === '42703' || error.message?.includes('booking_deposit'))) {
     const coreOnly = {

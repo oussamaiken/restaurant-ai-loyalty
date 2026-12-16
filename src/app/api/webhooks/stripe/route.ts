@@ -39,6 +39,27 @@ export async function POST(request: NextRequest) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
+
+        // Handle reservation deposit payments
+        if (
+          session.metadata?.checkout_kind === 'booking_deposit' &&
+          session.metadata?.booking_id
+        ) {
+          const { error: depositErr } = await admin
+            .from('bookings')
+            .update({
+              status: 'confirmed',
+              deposit_status: 'paid',
+              deposit_payment_ref: session.id,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', session.metadata.booking_id);
+          if (depositErr) {
+            console.error('[Stripe Webhook] Failed updating booking deposit_status:', depositErr);
+          }
+          break;
+        }
+
         const userId = session.client_reference_id || session.metadata?.user_id || null;
         const subscriptionId =
           typeof session.subscription === 'string'

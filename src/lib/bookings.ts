@@ -29,6 +29,7 @@ export interface RestaurantPacingConfig {
   depositMinGuests: number;
   depositAmount: number;
   depositPerGuest: boolean;
+  depositCutoffHours: number;
 }
 
 export function getRestaurantPacingConfig(
@@ -42,6 +43,7 @@ export function getRestaurantPacingConfig(
     | 'booking_deposit_min_guests'
     | 'booking_deposit_amount'
     | 'booking_deposit_per_guest'
+    | 'booking_deposit_cutoff_hours'
   >> | null
 ): RestaurantPacingConfig {
   const maxGuests = Number(restaurant?.booking_max_guests_per_slot);
@@ -49,6 +51,7 @@ export function getRestaurantPacingConfig(
   const maxParty = Number(restaurant?.booking_max_party_size);
   const depMinGuests = Number(restaurant?.booking_deposit_min_guests);
   const depAmount = Number(restaurant?.booking_deposit_amount);
+  const depCutoff = Number(restaurant?.booking_deposit_cutoff_hours);
 
   return {
     maxGuestsPerSlot: Number.isFinite(maxGuests) && maxGuests > 0 ? maxGuests : 24,
@@ -58,7 +61,11 @@ export function getRestaurantPacingConfig(
     depositEnabled: Boolean(restaurant?.booking_deposit_enabled),
     depositMinGuests: Number.isFinite(depMinGuests) && depMinGuests >= 1 ? depMinGuests : 4,
     depositAmount: Number.isFinite(depAmount) && depAmount >= 0 ? depAmount : 0,
-    depositPerGuest: Boolean(restaurant?.booking_deposit_per_guest),
+    depositPerGuest:
+      restaurant?.booking_deposit_per_guest === undefined
+        ? true
+        : Boolean(restaurant.booking_deposit_per_guest),
+    depositCutoffHours: Number.isFinite(depCutoff) && depCutoff >= 0 ? depCutoff : 24,
   };
 }
 

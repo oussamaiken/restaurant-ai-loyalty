@@ -210,10 +210,9 @@ export async function POST(request: NextRequest) {
   const bookingSource = normalizeBookingSource(input.bookingSource);
   const { depositRequired, depositAmount } = computeBookingDeposit(pacing, input.partySize);
   const refCode = generateBookingRefCode();
-  const depositStatus = depositRequired ? (input.depositPaid ? 'paid' : 'pending') : 'none';
-  const depositRef = depositRequired && input.depositPaid
-    ? input.depositPaymentRef || `DEP-${refCode}`
-    : '';
+  // Never trust client-supplied depositPaid — payment is confirmed exclusively via Stripe Checkout
+  const depositStatus = depositRequired ? 'pending' : 'none';
+  const depositRef = '';
 
   let { data: booking, error } = await admin
     .from('bookings')
