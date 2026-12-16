@@ -124,6 +124,23 @@ export async function POST(request: NextRequest) {
         break;
       }
 
+      case 'account.updated': {
+        const account = event.data.object as Stripe.Account;
+        if (account.id) {
+          const { error: acctErr } = await admin
+            .from('restaurants')
+            .update({
+              stripe_onboarding_complete: Boolean(account.charges_enabled),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('stripe_account_id', account.id);
+          if (acctErr && acctErr.code !== '42703' && acctErr.code !== 'PGRST204') {
+            console.error('[Stripe Webhook] Failed updating stripe_onboarding_complete:', acctErr);
+          }
+        }
+        break;
+      }
+
       default:
         break;
     }

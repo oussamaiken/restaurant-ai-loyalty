@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   const { data: restaurant, error: restErr } = await admin
     .from('restaurants')
     .select(
-      'id, name, slug, currency, booking_max_guests_per_slot, booking_min_party_size, booking_max_party_size, booking_auto_assign_table, booking_deposit_enabled, booking_deposit_min_guests, booking_deposit_amount, booking_deposit_per_guest, booking_deposit_cutoff_hours'
+      'id, name, slug, currency, booking_max_guests_per_slot, booking_min_party_size, booking_max_party_size, booking_auto_assign_table, booking_deposit_enabled, booking_deposit_min_guests, booking_deposit_amount, booking_deposit_per_guest, booking_deposit_cutoff_hours, stripe_account_id, stripe_onboarding_complete'
     )
     .eq('slug', parsed.data.restaurantSlug)
     .maybeSingle<Restaurant>();
@@ -81,6 +81,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (!resolvedRestaurant.stripe_account_id || !resolvedRestaurant.stripe_onboarding_complete) {
+    return NextResponse.json(
+      {
+        error:
+          'This restaurant has not completed Stripe Payouts onboarding yet. Please contact the venue directly.',
+      },
+      { status: 503 }
+    );
+  }
+
   const currency = (resolvedRestaurant.currency || 'HUF').toLowerCase();
   const origin = (request.nextUrl.origin || env.appUrl() || 'https://ourtablo.com').replace(
     /\/+$/,
@@ -93,6 +103,11 @@ export async function POST(request: NextRequest) {
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       customer_email: booking.guest_email || undefined,
+      payment_intent_data: {
+        transfer_data: {
+          destination: resolvedRestaurant.stripe_account_id,
+        },
+      },
       line_items: [
         {
           price_data: {

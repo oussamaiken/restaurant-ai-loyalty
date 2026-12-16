@@ -9,6 +9,7 @@ import {
   Check,
   ChefHat,
   ChevronDown,
+  Landmark,
   Layers,
   Loader2,
   Lock,
@@ -43,6 +44,7 @@ import { MenuManager } from './MenuManager';
 import { CrmTable, type CrmCustomerRow } from './CrmTable';
 import { QrGenerator } from './QrGenerator';
 import { SettingsForm } from './SettingsForm';
+import { StripePayoutsManager } from './StripePayoutsManager';
 import { WheelManager } from './WheelManager';
 import { BookingsManager } from '@/components/bookings/BookingsManager';
 import { FloorPlanWorkspace } from '@/components/floor/FloorPlanWorkspace';
@@ -65,7 +67,7 @@ import {
 import type { LoyaltyAssetOption } from '@/lib/loyalty-cards';
 import type { Booking, MenuItem, Restaurant, SlotAlert, VenueTable, WheelPrize } from '@/types/database';
 
-type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'fiscal' | 'payroll' | 'finance' | 'wheel' | 'crm' | 'qr' | 'settings';
+type AdminTab = 'overview' | 'chain' | 'bookings' | 'floor' | 'menu' | 'fiscal' | 'payroll' | 'finance' | 'payouts' | 'wheel' | 'crm' | 'qr' | 'settings';
 
 const ADMIN_TABS: readonly AdminTab[] = [
   'overview',
@@ -76,6 +78,7 @@ const ADMIN_TABS: readonly AdminTab[] = [
   'fiscal',
   'payroll',
   'finance',
+  'payouts',
   'wheel',
   'crm',
   'qr',
@@ -150,7 +153,7 @@ export function AdminDashboardClient({
   maxRestaurants = 1,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
   const [branches, setBranches] = useState<Restaurant[]>(
     initialRestaurants && initialRestaurants.length > 0
@@ -454,7 +457,7 @@ export function AdminDashboardClient({
   ];
 
   const businessItems: {
-    id: 'finance' | 'payroll' | 'wheel' | 'crm' | 'qr' | 'settings';
+    id: 'finance' | 'payouts' | 'payroll' | 'wheel' | 'crm' | 'qr' | 'settings';
     label: string;
     description: string;
     icon: typeof TrendingUp;
@@ -464,6 +467,12 @@ export function AdminDashboardClient({
       label: t('nav.financeProfit'),
       description: t('nav.financeDesc'),
       icon: TrendingUp,
+    },
+    {
+      id: 'payouts',
+      label: tr('Stripe Payouts', 'Stripe kifizetések'),
+      description: tr('Direct bank payouts & deposit routing', 'Közvetlen banki utalások és előlegek'),
+      icon: Landmark,
     },
     {
       id: 'payroll',
@@ -501,6 +510,7 @@ export function AdminDashboardClient({
     activeTab === 'bookings' || activeTab === 'menu' || activeTab === 'fiscal';
   const isBusinessActive =
     activeTab === 'finance' ||
+    activeTab === 'payouts' ||
     activeTab === 'payroll' ||
     activeTab === 'wheel' ||
     activeTab === 'crm' ||
@@ -1105,6 +1115,15 @@ export function AdminDashboardClient({
             restaurantName={restaurant.name}
             restaurantSlug={restaurant.slug}
             restaurantId={restaurant.id}
+          />
+        )}
+        {activeTab === 'payouts' && (
+          <StripePayoutsManager
+            restaurant={restaurant}
+            onRestaurantUpdated={(updated) => {
+              setRestaurant(updated);
+              setBranches((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            }}
           />
         )}
         {activeTab === 'wheel' && (

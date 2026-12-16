@@ -320,6 +320,8 @@ export type Restaurant = {
   booking_deposit_amount?: number;
   booking_deposit_per_guest?: boolean;
   booking_deposit_cutoff_hours?: number;
+  stripe_account_id?: string | null;
+  stripe_onboarding_complete?: boolean;
   vat_dine_in_percent?: number;
   vat_takeaway_percent?: number;
   stamp_card_enabled?: boolean;
@@ -544,6 +546,8 @@ export type Database = {
           booking_deposit_amount?: number;
           booking_deposit_per_guest?: boolean;
           booking_deposit_cutoff_hours?: number;
+          stripe_account_id?: string | null;
+          stripe_onboarding_complete?: boolean;
           vat_dine_in_percent?: number;
           vat_takeaway_percent?: number;
           stamp_card_enabled?: boolean;
@@ -601,6 +605,8 @@ export type Database = {
           booking_deposit_amount: number;
           booking_deposit_per_guest: boolean;
           booking_deposit_cutoff_hours: number;
+          stripe_account_id: string | null;
+          stripe_onboarding_complete: boolean;
           vat_dine_in_percent: number;
           vat_takeaway_percent: number;
           stamp_card_enabled: boolean;
