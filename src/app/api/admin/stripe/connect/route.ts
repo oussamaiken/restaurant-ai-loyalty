@@ -98,9 +98,13 @@ export async function POST(request: NextRequest) {
   try {
     if (!stripeAccountId) {
       const account = await stripe.accounts.create({
-        type: 'express',
         country: 'HU',
         email: restaurant.owner_email || undefined,
+        controller: {
+          losses: { payments: 'stripe' },
+          fees: { payer: 'account' },
+          stripe_dashboard: { type: 'express' },
+        },
         capabilities: {
           card_payments: { requested: true },
           transfers: { requested: true },
