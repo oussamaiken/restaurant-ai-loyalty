@@ -100,7 +100,6 @@ export async function POST(request: NextRequest) {
       const account = await stripe.accounts.create({
         type: 'express',
         country: 'HU',
-        business_type: 'company',
         email: restaurant.owner_email || undefined,
         capabilities: {
           card_payments: { requested: true },
@@ -159,9 +158,10 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     console.error('[API /admin/stripe/connect POST] Stripe error:', err);
-    return NextResponse.json(
-      { error: 'Could not start Stripe Connect onboarding. Please verify Stripe Connect is enabled.' },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error && err.message
+        ? err.message
+        : 'Could not start Stripe Connect onboarding';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@ import type { Database, SubscriptionStatus } from '@/types/database';
 let cachedStripeClient: Stripe | null = null;
 
 export function getStripeClient(): Stripe | null {
-  const secretKey = env.stripeSecretKey();
+  const secretKey = env.stripeSecretKey().trim();
   if (!secretKey) return null;
 
   if (!cachedStripeClient) {
